@@ -250,6 +250,37 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
     // Save Context
     SubDefinition* prev_sub = current_sub;
     int prev_jump = jump_target;
+    struct VgGotoCallGuard {
+        VisualGasicInstance *self;
+        bool active;
+        int serial;
+        int suppress;
+        Statement *label;
+        Vector<TryStatement *> frames;
+        Vector<int> phases;
+        VgGotoCallGuard(VisualGasicInstance *s) : self(s) {
+            active = s->goto_active;
+            serial = s->goto_serial;
+            suppress = s->goto_suppress_serial;
+            label = s->goto_label_stmt;
+            frames = s->ast_try_frames;
+            phases = s->ast_try_phases;
+            s->goto_active = false;
+            s->goto_serial = 0;
+            s->goto_suppress_serial = -1;
+            s->goto_label_stmt = nullptr;
+            s->ast_try_frames.clear();
+            s->ast_try_phases.clear();
+        }
+        ~VgGotoCallGuard() {
+            self->goto_active = active;
+            self->goto_serial = serial;
+            self->goto_suppress_serial = suppress;
+            self->goto_label_stmt = label;
+            self->ast_try_frames = frames;
+            self->ast_try_phases = phases;
+        }
+    } _vg_goto_guard(this);
     ErrorStateSnapshot prev_error;
     prev_error.capture(error_state);
     // The resolved callee's source file (see import_src_for_debug_p above).
@@ -816,7 +847,12 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
         // Execute Loop
         for (int i = 0; i < func->statements.size(); i++) {
             jump_target = -1;
+            if (!vg_goto_adjust(func->statements, i)) break;
             execute_statement(func->statements[i]);
+            if (vg_goto_pending()) {
+                if (!vg_goto_adjust(func->statements, i)) break;
+                i--;
+            }
 
             if (error_state.has_error) {
                 if (error_state.mode == ErrorState::RESUME_NEXT) {

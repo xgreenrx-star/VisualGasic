@@ -146,7 +146,7 @@ Each row is a real cross-mode bug. Status is the source fix on `main`
 ## Not done / next
 
 1. Phase 2 C1: model Variant/Double in IR/reference only after fixtures stay green; pairwise matrix.
-2. C2 harness corrections landed (gate, Variant/order asserts, bounded call model, detector negatives, contracts). CP4 ByRef generators stay blocked until review. Indexed ByRef once-eval is a strict fixture assert (the old `C2_KNOWN_FAIL index_evals=2` line is history). C3 and C4 deterministic gates are in place; `GoTo` out of `Try` and errors raised inside `Finally` are still exclusions.
+2. C2 harness corrections landed (gate, Variant/order asserts, bounded call model, detector negatives, contracts). CP4 ByRef generators stay blocked until review. Indexed ByRef once-eval is a strict fixture assert (the old `C2_KNOWN_FAIL index_evals=2` line is history). C3 and C4 deterministic gates are in place. `GoTo` out of `Try` or `Catch` is specified: exited `Finally` runs once, innermost first, then the label; a jump into a protected region raises error 5. Errors raised inside `Finally` remain excluded. The open list is `docs/KNOWN_ISSUES.md`.
 3. Longer scheduled campaigns / game-shaped integration (next handoff priority).
 4. Do not commit until review (per assignment).
 

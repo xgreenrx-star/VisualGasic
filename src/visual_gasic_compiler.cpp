@@ -294,7 +294,7 @@ bool VisualGasicCompiler::try_frame_encloses_loop(int loop_index) const {
     return loop_index < try_exit_frames[try_exit_frames.size() - 1].loop_depth_at_entry;
 }
 
-bool VisualGasicCompiler::begin_try_exit_frame() {
+bool VisualGasicCompiler::begin_try_exit_frame(int region_id) {
     int slot = get_or_add_local(String("__vg_try_exit_") + String::num_int64(temp_local_id++), VT_INT);
     if (slot < 0 || slot > 255) {
         bail_to_ast("Try exit slot");
@@ -305,6 +305,7 @@ bool VisualGasicCompiler::begin_try_exit_frame() {
     TryExitFrame fr;
     fr.loop_depth_at_entry = loop_exit_jumps.size();
     fr.exit_code_slot = slot;
+    fr.region_id = region_id;
     fr.handler_still_pushed = true;
     try_exit_frames.push_back(fr);
     return true;
@@ -418,7 +419,216 @@ void VisualGasicCompiler::emit_try_exit_dispatch(const TryExitFrame &fr) {
         }
         patch_jump(miss);
     }
+    for (int li = 0; li < goto_exit_labels.size(); li++) {
+        const String &lname = goto_exit_labels[li];
+        if (fr.region_id < 0 || goto_label_contains_region(lname, fr.region_id)) {
+            continue;
+        }
+        int miss = emit_if_code(4000 + li);
+        bool propagate = false;
+        if (!try_exit_frames.is_empty()) {
+            int outer_id = try_exit_frames[try_exit_frames.size() - 1].region_id;
+            if (!goto_label_contains_region(lname, outer_id)) {
+                propagate = true;
+            }
+        }
+        if (propagate) {
+            emit_leave_via_finally(4000 + li);
+        } else {
+            emit_plain_goto(lname);
+        }
+        patch_jump(miss);
+    }
     patch_jump(skip_all);
+}
+
+bool VisualGasicCompiler::goto_label_contains_region(const String &key, int region_id) const {
+    const GotoLabelRegion *reg = goto_label_regions.getptr(key);
+    if (!reg) {
+        return false;
+    }
+    for (int i = 0; i < reg->ids.size(); i++) {
+        if (reg->ids[i] == region_id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void VisualGasicCompiler::emit_plain_goto(const String &key) {
+    if (label_positions.has(key)) {
+        emit_loop(label_positions[key]);
+        return;
+    }
+    int jump_addr = emit_jump(OP_JUMP);
+    if (!goto_forward_jumps.has(key)) {
+        goto_forward_jumps[key] = Vector<int>();
+    }
+    goto_forward_jumps[key].push_back(jump_addr);
+}
+
+void VisualGasicCompiler::emit_protected_goto_error() {
+    emit_constant(Variant((int64_t)5));
+    emit_constant(String("GoTo cannot enter a protected region"));
+    emit_byte(OP_THROW);
+}
+
+void VisualGasicCompiler::emit_goto_label(const String &key) {
+    const GotoLabelRegion *reg = goto_label_regions.getptr(key);
+    if (!reg) {
+        emit_plain_goto(key);
+        return;
+    }
+    if ((int)reg->ids.size() > compile_goto_ids.size()) {
+        emit_protected_goto_error();
+        return;
+    }
+    for (int i = 0; i < reg->ids.size(); i++) {
+        if (reg->ids[i] != compile_goto_ids[i] || reg->phases[i] != compile_goto_phases[i]) {
+            emit_protected_goto_error();
+            return;
+        }
+    }
+    int need = 0;
+    for (int d = compile_goto_ids.size() - 1; d >= (int)reg->ids.size(); d--) {
+        if (compile_goto_phases[d] != 2) {
+            need++;
+        }
+    }
+    if (need == 0) {
+        emit_plain_goto(key);
+        return;
+    }
+    if (try_exit_frames.is_empty()) {
+        bail_to_ast("GoTo Finally unwind");
+        return;
+    }
+    int code = -1;
+    for (int i = 0; i < goto_exit_labels.size(); i++) {
+        if (goto_exit_labels[i] == key) {
+            code = 4000 + i;
+            break;
+        }
+    }
+    if (code < 0) {
+        bail_to_ast("GoTo Finally unwind");
+        return;
+    }
+    emit_leave_via_finally(code);
+}
+
+void VisualGasicCompiler::scan_goto_regions(const Vector<Statement *> &stmts) {
+    for (int i = 0; i < stmts.size(); i++) {
+        Statement *stmt = stmts[i];
+        if (!stmt) {
+            continue;
+        }
+        switch (stmt->type) {
+            case STMT_LABEL: {
+                GotoLabelRegion reg;
+                reg.ids = compile_goto_ids;
+                reg.phases = compile_goto_phases;
+                goto_label_regions[((LabelStatement *)stmt)->name.to_lower()] = reg;
+                break;
+            }
+            case STMT_GOTO: {
+                String key = ((GotoStatement *)stmt)->label_name.to_lower();
+                bool found = false;
+                for (int k = 0; k < goto_exit_labels.size(); k++) {
+                    if (goto_exit_labels[k] == key) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    goto_exit_labels.push_back(key);
+                }
+                break;
+            }
+            case STMT_TRY: {
+                TryStatement *s = (TryStatement *)stmt;
+                int id = next_goto_region_id++;
+                s->goto_region_id = id;
+                compile_goto_ids.push_back(id);
+                compile_goto_phases.push_back(0);
+                scan_goto_regions(s->try_block);
+                compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+                compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
+                if (s->has_catch) {
+                    compile_goto_ids.push_back(id);
+                    compile_goto_phases.push_back(1);
+                    scan_goto_regions(s->catch_block);
+                    compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+                    compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
+                }
+                compile_goto_ids.push_back(id);
+                compile_goto_phases.push_back(2);
+                scan_goto_regions(s->finally_block);
+                compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+                compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
+                break;
+            }
+            case STMT_IF: {
+                IfStatement *s = (IfStatement *)stmt;
+                scan_goto_regions(s->then_branch);
+                scan_goto_regions(s->else_branch);
+                break;
+            }
+            case STMT_FOR:
+                scan_goto_regions(((ForStatement *)stmt)->body);
+                break;
+            case STMT_FOR_EACH:
+                scan_goto_regions(((ForEachStatement *)stmt)->body);
+                break;
+            case STMT_WHILE:
+                scan_goto_regions(((WhileStatement *)stmt)->body);
+                break;
+            case STMT_DO:
+                scan_goto_regions(((DoStatement *)stmt)->body);
+                break;
+            case STMT_WITH:
+                scan_goto_regions(((WithStatement *)stmt)->body);
+                break;
+            case STMT_SELECT: {
+                SelectStatement *s = (SelectStatement *)stmt;
+                for (int c = 0; c < s->cases.size(); c++) {
+                    if (s->cases[c]) {
+                        scan_goto_regions(s->cases[c]->body);
+                    }
+                }
+                break;
+            }
+            case STMT_OSCILLATE:
+                scan_goto_regions(((OscillateStatement *)stmt)->body);
+                break;
+            case STMT_REPEAT:
+                scan_goto_regions(((RepeatStatement *)stmt)->body);
+                break;
+            case STMT_CYCLE:
+                scan_goto_regions(((CycleStatement *)stmt)->body);
+                break;
+            case STMT_EVERY:
+                scan_goto_regions(((EveryStatement *)stmt)->body);
+                break;
+            case STMT_PARALLEL_FOR:
+                scan_goto_regions(((ParallelForStatement *)stmt)->body);
+                break;
+            case STMT_PARALLEL_SECTION:
+                scan_goto_regions(((ParallelSectionStatement *)stmt)->section_body);
+                break;
+            case STMT_PATTERN_MATCH: {
+                PatternMatchStatement *s = (PatternMatchStatement *)stmt;
+                for (int c = 0; c < s->cases.size(); c++) {
+                    if (s->cases[c]) {
+                        scan_goto_regions(s->cases[c]->statements);
+                    }
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
 }
 
 int VisualGasicCompiler::emit_jump(uint8_t op) {
@@ -536,6 +746,13 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
     loop_continue_targets.clear();
     loop_continue_forward_jumps.clear();
     try_exit_frames.clear();
+    goto_label_regions.clear();
+    goto_exit_labels.clear();
+    compile_goto_ids.clear();
+    compile_goto_phases.clear();
+    next_goto_region_id = 1;
+    label_positions.clear();
+    goto_forward_jumps.clear();
     block_scope_stack.clear();
     temp_local_id = 0;
     current_sub = nullptr;
@@ -986,6 +1203,12 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
             sole_owner_dict_vars.erase(name);
         }
     }
+
+    compile_goto_ids.clear();
+    compile_goto_phases.clear();
+    scan_goto_regions(sub->statements);
+    compile_goto_ids.clear();
+    compile_goto_phases.clear();
     
     for (int i = 0; i < sub->statements.size(); i++) {
         Statement *stmt = sub->statements[i];
@@ -11801,20 +12024,9 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             break;
         }
         case STMT_GOTO: {
-            // GoTo label
-            GotoStatement* s = (GotoStatement*)stmt;
-            String key = s->label_name.to_lower();
-            if (label_positions.has(key)) {
-                // Backward jump — label already seen
-                emit_loop(label_positions[key]);
-            } else {
-                // Forward jump — emit a placeholder, patch when label is found
-                int jump_addr = emit_jump(OP_JUMP);
-                if (!goto_forward_jumps.has(key)) {
-                    goto_forward_jumps[key] = Vector<int>();
-                }
-                goto_forward_jumps[key].push_back(jump_addr);
-            }
+            // Leaving Try or Catch runs each exited Finally once, innermost
+            // first. A jump that stays in the same region is a plain jump.
+            emit_goto_label(((GotoStatement *)stmt)->label_name.to_lower());
             break;
         }
         case STMT_TRY: {
@@ -11827,7 +12039,11 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                     bail_to_ast("Try/Finally rethrow slot");
                     break;
                 }
-                if (!begin_try_exit_frame()) {
+                compile_goto_ids.push_back(s->goto_region_id);
+                compile_goto_phases.push_back(0);
+                if (!begin_try_exit_frame(s->goto_region_id)) {
+                    compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+                    compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
                     break;
                 }
                 emit_constant((int64_t)0);
@@ -11845,9 +12061,12 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 emit_bytes(OP_SET_LOCAL, (uint8_t)rethrow_slot);
                 patch_jump(jump_finally);
                 TryExitFrame exit_fr = close_try_exit_frame_at_finally();
+                compile_goto_phases.write[compile_goto_phases.size() - 1] = 2;
                 for (int i = 0; i < s->finally_block.size(); i++) {
                     compile_statement(s->finally_block[i]);
                 }
+                compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+                compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
                 emit_try_exit_dispatch(exit_fr);
                 emit_bytes(OP_GET_LOCAL, (uint8_t)rethrow_slot);
                 int skip_rethrow = emit_jump(OP_JUMP_IF_FALSE);
@@ -11865,7 +12084,11 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 dictionary_vars.insert(s->catch_var_name.to_lower());
             }
             
-            if (!begin_try_exit_frame()) {
+            compile_goto_ids.push_back(s->goto_region_id);
+            compile_goto_phases.push_back(0);
+            if (!begin_try_exit_frame(s->goto_region_id)) {
+                compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+                compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
                 break;
             }
             // OP_SETUP_TRY [offset_16] — offset to the catch handler
@@ -11894,6 +12117,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 emit_byte(OP_POP);
             }
             
+            compile_goto_phases.write[compile_goto_phases.size() - 1] = 1;
             for (int i = 0; i < s->catch_block.size(); i++) {
                 compile_statement(s->catch_block[i]);
             }
@@ -11901,10 +12125,13 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             // --- Finally block ---
             patch_jump(jump_to_finally);
             TryExitFrame exit_fr = close_try_exit_frame_at_finally();
+            compile_goto_phases.write[compile_goto_phases.size() - 1] = 2;
             
             for (int i = 0; i < s->finally_block.size(); i++) {
                 compile_statement(s->finally_block[i]);
             }
+            compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
+            compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
             emit_try_exit_dispatch(exit_fr);
             break;
         }

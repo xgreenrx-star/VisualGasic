@@ -501,12 +501,22 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             IfStatement* s = (IfStatement*)stmt;
             if (evaluate_expression(s->condition).booleanize()) {
                 for(int i=0; i<s->then_branch.size(); i++) {
+                    if (!vg_goto_adjust(s->then_branch, i)) break;
                     execute_statement(s->then_branch[i]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(s->then_branch, i)) break;
+                        i--;
+                    }
                     if (error_state.has_error || error_state.mode != ErrorState::NONE) break;
                 }
             } else {
                 for(int i=0; i<s->else_branch.size(); i++) {
+                    if (!vg_goto_adjust(s->else_branch, i)) break;
                     execute_statement(s->else_branch[i]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(s->else_branch, i)) break;
+                        i--;
+                    }
                     if (error_state.has_error || error_state.mode != ErrorState::NONE) break;
                 }
             }
@@ -518,7 +528,12 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
              with_stack.push_back(context);
              
              for(int i=0; i<s->body.size(); i++) {
+                 if (!vg_goto_adjust(s->body, i)) break;
                  execute_statement(s->body[i]);
+                 if (vg_goto_pending()) {
+                     if (!vg_goto_adjust(s->body, i)) break;
+                     i--;
+                 }
                  if (error_state.has_error || error_state.mode != ErrorState::NONE) break;
              }
              
@@ -549,11 +564,17 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                      if (has_index) assign_variable(s->index_variable_name, i);
                      
                      for(int b=0; b<s->body.size(); b++) {
+                         if (!vg_goto_adjust(s->body, b)) break;
                          execute_statement(s->body[b]);
+                         if (vg_goto_pending()) {
+                             if (!vg_goto_adjust(s->body, b)) break;
+                             b--;
+                         }
                          if (error_state.has_error) break;
                          if (error_state.mode == ErrorState::EXIT_FOR) break;
                          if (error_state.mode != ErrorState::NONE) break;
                      }
+                     if (vg_goto_pending()) break;
                      
                      if (error_state.mode == ErrorState::EXIT_FOR) {
                          error_state.has_error = false;
@@ -576,11 +597,17 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                      if (has_index) assign_variable(s->index_variable_name, i);
                      
                      for(int b=0; b<s->body.size(); b++) {
+                         if (!vg_goto_adjust(s->body, b)) break;
                          execute_statement(s->body[b]);
+                         if (vg_goto_pending()) {
+                             if (!vg_goto_adjust(s->body, b)) break;
+                             b--;
+                         }
                          if (error_state.has_error) break;
                          if (error_state.mode == ErrorState::EXIT_FOR) break;
                          if (error_state.mode != ErrorState::NONE) break;
                      }
+                     if (vg_goto_pending()) break;
                      
                      if (error_state.mode == ErrorState::EXIT_FOR) {
                          error_state.has_error = false;
@@ -603,11 +630,17 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                      if (has_index) assign_variable(s->index_variable_name, i);
                      
                      for(int b=0; b<s->body.size(); b++) {
+                         if (!vg_goto_adjust(s->body, b)) break;
                          execute_statement(s->body[b]);
+                         if (vg_goto_pending()) {
+                             if (!vg_goto_adjust(s->body, b)) break;
+                             b--;
+                         }
                          if (error_state.has_error) break;
                          if (error_state.mode == ErrorState::EXIT_FOR) break;
                          if (error_state.mode != ErrorState::NONE) break;
                      }
+                     if (vg_goto_pending()) break;
                      if (error_state.mode == ErrorState::EXIT_FOR) {
                          error_state.has_error = false;
                          error_state.mode = ErrorState::NONE;
@@ -658,9 +691,15 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                  if (!condition) break;
                  
                  for(int i=0; i<s->body.size(); i++) {
+                     if (!vg_goto_adjust(s->body, i)) break;
                      execute_statement(s->body[i]);
+                     if (vg_goto_pending()) {
+                         if (!vg_goto_adjust(s->body, i)) break;
+                         i--;
+                     }
                      if (error_state.has_error) break;
                  }
+                 if (vg_goto_pending()) break;
                  
                  if (error_state.has_error) {
                      if (error_state.mode == ErrorState::CONTINUE_FOR) {
@@ -694,9 +733,15 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             while (safety < 10000000) {
                 if (!evaluate_expression(s->condition).booleanize()) break;
                 for(int i=0; i<s->body.size(); i++) {
+                    if (!vg_goto_adjust(s->body, i)) break;
                     execute_statement(s->body[i]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(s->body, i)) break;
+                        i--;
+                    }
                     if (error_state.has_error) break;
                 }
+                if (vg_goto_pending()) break;
                 
                 if (error_state.has_error) {
                      if (error_state.mode == ErrorState::CONTINUE_WHILE || error_state.mode == ErrorState::CONTINUE_DO) {
@@ -730,9 +775,15 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                 }
                 
                 for(int i=0; i<s->body.size(); i++) {
+                    if (!vg_goto_adjust(s->body, i)) break;
                     execute_statement(s->body[i]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(s->body, i)) break;
+                        i--;
+                    }
                     if (error_state.has_error) break;
                 }
+                if (vg_goto_pending()) break;
                 
                 if (error_state.has_error) {
                      if (error_state.mode == ErrorState::CONTINUE_DO) {
@@ -787,9 +838,15 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             int safety = 0;
             while (safety < 10000000) {
                 for (int i = 0; i < os->body.size(); i++) {
+                    if (!vg_goto_adjust(os->body, i)) break;
                     execute_statement(os->body[i]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(os->body, i)) break;
+                        i--;
+                    }
                     if (error_state.has_error) break;
                 }
+                if (vg_goto_pending()) break;
                 if (error_state.has_error) {
                     if (error_state.mode == ErrorState::CONTINUE_OSCILLATE) {
                         error_state.has_error = false;
@@ -854,11 +911,17 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                     assign_variable(rp->counter_name, (int64_t)i);
                 }
                 for (int b = 0; b < rp->body.size(); b++) {
+                    if (!vg_goto_adjust(rp->body, b)) break;
                     execute_statement(rp->body[b]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(rp->body, b)) break;
+                        b--;
+                    }
                     if (error_state.has_error) {
                         break;
                     }
                 }
+                if (vg_goto_pending()) break;
                 if (error_state.has_error) {
                     if (error_state.mode == ErrorState::CONTINUE_REPEAT) {
                         error_state.has_error = false;
@@ -895,7 +958,12 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                 if (interval > 0 && counter >= interval) {
                     assign_variable(counter_name, (int64_t)0);
                     for (int i = 0; i < ev->body.size(); i++) {
+                        if (!vg_goto_adjust(ev->body, i)) break;
                         execute_statement(ev->body[i]);
+                        if (vg_goto_pending()) {
+                            if (!vg_goto_adjust(ev->body, i)) break;
+                            i--;
+                        }
                         if (error_state.has_error) {
                             break;
                         }
@@ -924,7 +992,12 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                 if (interval > 0.0 && elapsed >= interval) {
                     assign_variable(last_name, now);
                     for (int i = 0; i < ev->body.size(); i++) {
+                        if (!vg_goto_adjust(ev->body, i)) break;
                         execute_statement(ev->body[i]);
+                        if (vg_goto_pending()) {
+                            if (!vg_goto_adjust(ev->body, i)) break;
+                            i--;
+                        }
                         if (error_state.has_error) {
                             break;
                         }
@@ -982,11 +1055,17 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             for (int i = 0; i < n; i++) {
                 assign_variable(cy->element_name, arr[i % len]);
                 for (int b = 0; b < cy->body.size(); b++) {
+                    if (!vg_goto_adjust(cy->body, b)) break;
                     execute_statement(cy->body[b]);
+                    if (vg_goto_pending()) {
+                        if (!vg_goto_adjust(cy->body, b)) break;
+                        b--;
+                    }
                     if (error_state.has_error) {
                         break;
                     }
                 }
+                if (vg_goto_pending()) break;
                 if (error_state.has_error) {
                     if (error_state.mode == ErrorState::CONTINUE_CYCLE) {
                         error_state.has_error = false;
@@ -2669,15 +2748,22 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             
             // Execute Try Block
             active_try_depth++;
+            ast_try_frames.push_back(s);
+            ast_try_phases.push_back(0);
             for(int i=0; i<s->try_block.size(); i++) {
+                if (!vg_goto_adjust(s->try_block, i)) break;
                 execute_statement(s->try_block[i]);
+                if (vg_goto_pending()) {
+                    if (!vg_goto_adjust(s->try_block, i)) break;
+                    i--;
+                }
                 if (error_state.has_error && error_state.mode == ErrorState::NONE) break; // Runtime Error
                 if (error_state.mode != ErrorState::NONE && error_state.mode != ErrorState::GOTO_LABEL) break; // Break/Return/Exit
             }
             active_try_depth--;
             
             bool error_handled = false;
-            if (s->has_catch && error_state.has_error && error_state.mode == ErrorState::NONE) {
+            if (!vg_goto_pending() && s->has_catch && error_state.has_error && error_state.mode == ErrorState::NONE) {
                  // Check if we need to capture the exception in a variable
                  if (!s->catch_var_name.is_empty()) {
                       Dictionary ex;
@@ -2690,9 +2776,17 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
 
                  error_state.has_error = false; // Caught
                  error_handled = true;
+                 if (!ast_try_phases.is_empty()) {
+                     ast_try_phases.write[ast_try_phases.size() - 1] = 1;
+                 }
                  
                  for(int i=0; i<s->catch_block.size(); i++) {
+                     if (!vg_goto_adjust(s->catch_block, i)) break;
                      execute_statement(s->catch_block[i]);
+                     if (vg_goto_pending()) {
+                         if (!vg_goto_adjust(s->catch_block, i)) break;
+                         i--;
+                     }
                      if (error_state.has_error || error_state.mode != ErrorState::NONE) break;
                  }
             }
@@ -2703,13 +2797,30 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             // Temporarily clear state to run finally
             // If finally succeeds, we restore backup_state.
             // If finally fails/returns, it overwrites backup_state.
+            // A GoTo that entered this Finally does not skip the block; a GoTo
+            // issued inside it skips only the statements after that GoTo.
             
             error_state.has_error = false;
             error_state.mode = ErrorState::NONE;
+            if (!ast_try_phases.is_empty()) {
+                ast_try_phases.write[ast_try_phases.size() - 1] = 2;
+            }
+            int saved_goto_suppress = goto_suppress_serial;
+            goto_suppress_serial = goto_serial;
             
             for(int i=0; i<s->finally_block.size(); i++) {
+                 if (!vg_goto_adjust(s->finally_block, i)) break;
                  execute_statement(s->finally_block[i]);
+                 if (vg_goto_pending()) {
+                     if (!vg_goto_adjust(s->finally_block, i)) break;
+                     i--;
+                 }
                  if (error_state.has_error || error_state.mode != ErrorState::NONE) break;
+            }
+            goto_suppress_serial = saved_goto_suppress;
+            if (!ast_try_frames.is_empty()) {
+                ast_try_frames.remove_at(ast_try_frames.size() - 1);
+                ast_try_phases.remove_at(ast_try_phases.size() - 1);
             }
             
             if (!error_state.has_error && error_state.mode == ErrorState::NONE) {
@@ -2722,11 +2833,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
         case STMT_LABEL: break;
         case STMT_GOTO: {
              GotoStatement* s = (GotoStatement*)stmt;
-             if (current_sub && current_sub->label_map.has(s->label_name)) {
-                 jump_target = (int)current_sub->label_map[s->label_name] - 1;
-             } else {
-                 raise_error("Label not found: " + s->label_name);
-             }
+             vg_begin_ast_goto(s->label_name, true);
              break;
         }
         case STMT_GOSUB: {
@@ -2804,19 +2911,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             OnGotoStatement* s = (OnGotoStatement*)stmt;
             int idx = (int)evaluate_expression(s->index_expression);
             if (idx >= 1 && idx <= s->labels.size()) {
-                String target_label = s->labels[idx - 1]; // 1-based
-                // Jump to label
-                if (current_sub) {
-                    for (int li = 0; li < current_sub->statements.size(); li++) {
-                        if (current_sub->statements[li]->type == STMT_LABEL) {
-                            LabelStatement* ls = (LabelStatement*)current_sub->statements[li];
-                            if (ls->name.nocasecmp_to(target_label) == 0) {
-                                jump_target = li;
-                                break;
-                            }
-                        }
-                    }
-                }
+                vg_begin_ast_goto(s->labels[idx - 1], false);
             }
             // If out of range, falls through (VB6 behavior)
             break;
@@ -3025,7 +3120,14 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                 }
                 
                 if (match) {
-                    for(int k=0; k<block->body.size(); k++) execute_statement(block->body[k]);
+                    for(int k=0; k<block->body.size(); k++) {
+                        if (!vg_goto_adjust(block->body, k)) break;
+                        execute_statement(block->body[k]);
+                        if (vg_goto_pending()) {
+                            if (!vg_goto_adjust(block->body, k)) break;
+                            k--;
+                        }
+                    }
                     break;
                 }
             }

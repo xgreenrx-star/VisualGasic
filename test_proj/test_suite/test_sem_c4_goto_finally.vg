@@ -1,0 +1,598 @@
+' GoTo that leaves Try or Catch runs each exited Finally once, innermost first.
+' A jump that stays in the same region does not run Finally early.
+' A jump into a protected region is rejected.
+
+Attribute VB_Name = "TestSemC4GotoFinally"
+Option Explicit
+
+Dim gLog As String
+Dim gSkip As Integer
+Dim gFin As Integer
+Dim passed As Integer
+Dim failed As Integer
+
+Sub AssertObs(ByVal actual As Variant, ByVal expected As Variant, ByVal expectType As String, ByVal label As String)
+	Dim at As String
+	at = TypeName(actual)
+	If at <> expectType Then
+		failed = failed + 1
+		Print "FAIL: " & label & " type got=" & at & " want=" & expectType
+		Exit Sub
+	End If
+	If expectType = "Integer" Then
+		If CLng(actual) <> CLng(expected) Then
+			failed = failed + 1
+			Print "FAIL: " & label & " value got=" & CStr(actual) & " want=" & CStr(expected)
+			Exit Sub
+		End If
+	ElseIf CStr(actual) <> CStr(expected) Then
+		failed = failed + 1
+		Print "FAIL: " & label & " value got=" & CStr(actual) & " want=" & CStr(expected)
+		Exit Sub
+	End If
+	passed = passed + 1
+	Print "PASS: " & label
+End Sub
+
+Sub Mark(ByVal s As String)
+	gLog = gLog & s
+End Sub
+
+Sub ResetCounts()
+	gLog = ""
+	gSkip = 0
+	gFin = 0
+End Sub
+
+Sub ForwardTry()
+	Try
+		Call Mark("T")
+		GoTo After
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+	gSkip = gSkip + 1
+	Call Mark("Z")
+After:
+	Call Mark("A")
+End Sub
+
+Sub BackwardTry()
+	Dim n As Integer
+	n = 0
+Back:
+	n = n + 1
+	If n > 1 Then
+		Call Mark("D")
+		Exit Sub
+	End If
+	Try
+		Call Mark("T")
+		GoTo Back
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+	gSkip = gSkip + 1
+	Call Mark("Z")
+End Sub
+
+Sub ForwardCatch()
+	Try
+		Call Mark("T")
+		Err.Raise 7
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Catch
+		Call Mark("C")
+		GoTo After
+		gSkip = gSkip + 1
+		Call Mark("Y")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+	gSkip = gSkip + 1
+	Call Mark("Z")
+After:
+	Call Mark("A")
+End Sub
+
+Sub BackwardCatch()
+	Dim n As Integer
+	n = 0
+Back:
+	n = n + 1
+	If n > 1 Then
+		Call Mark("D")
+		Exit Sub
+	End If
+	Try
+		Err.Raise 3
+	Catch
+		Call Mark("C")
+		GoTo Back
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+End Sub
+
+Sub NestedBoth()
+	Try
+		Call Mark("O")
+		Try
+			Call Mark("I")
+			GoTo Out
+			gSkip = gSkip + 1
+			Call Mark("X")
+		Finally
+			gFin = gFin + 1
+			Call Mark("Fi")
+		End Try
+		gSkip = gSkip + 1
+		Call Mark("Y")
+	Finally
+		gFin = gFin + 1
+		Call Mark("Fo")
+	End Try
+	gSkip = gSkip + 1
+	Call Mark("Z")
+Out:
+	Call Mark("A")
+End Sub
+
+Sub NestedInner()
+	Try
+		Call Mark("O")
+		Try
+			Call Mark("I")
+			GoTo Mid
+			gSkip = gSkip + 1
+			Call Mark("X")
+		Finally
+			gFin = gFin + 1
+			Call Mark("Fi")
+		End Try
+		gSkip = gSkip + 1
+		Call Mark("Y")
+Mid:
+		Call Mark("M")
+	Finally
+		gFin = gFin + 1
+		Call Mark("Fo")
+	End Try
+End Sub
+
+Sub NestedCatch()
+	Try
+		Try
+			Err.Raise 4
+		Catch
+			Call Mark("C")
+			GoTo Out
+			gSkip = gSkip + 1
+			Call Mark("X")
+		Finally
+			gFin = gFin + 1
+			Call Mark("Fi")
+		End Try
+		gSkip = gSkip + 1
+		Call Mark("Y")
+	Finally
+		gFin = gFin + 1
+		Call Mark("Fo")
+	End Try
+Out:
+	Call Mark("A")
+End Sub
+
+Sub SameTry()
+	Try
+		Call Mark("T")
+		GoTo Stay
+		gSkip = gSkip + 1
+		Call Mark("X")
+Stay:
+		Call Mark("S")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+	Call Mark("A")
+End Sub
+
+Sub SameIf()
+	Try
+		If True Then
+			Call Mark("T")
+			GoTo Stay
+			gSkip = gSkip + 1
+			Call Mark("X")
+		End If
+		gSkip = gSkip + 1
+		Call Mark("Y")
+Stay:
+		Call Mark("S")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+End Sub
+
+Sub SameCatch()
+	Try
+		Err.Raise 3
+	Catch
+		Call Mark("C")
+		GoTo Stay
+		gSkip = gSkip + 1
+		Call Mark("X")
+Stay:
+		Call Mark("S")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+	End Try
+End Sub
+
+Sub SameFinally()
+	Try
+		Call Mark("T")
+	Finally
+		Call Mark("F")
+		GoTo Stay
+		gSkip = gSkip + 1
+		Call Mark("X")
+Stay:
+		Call Mark("S")
+	End Try
+	Call Mark("A")
+End Sub
+
+Sub FromFinally()
+	Try
+		Call Mark("T")
+	Finally
+		gFin = gFin + 1
+		Call Mark("F")
+		GoTo After
+		gSkip = gSkip + 1
+		Call Mark("X")
+	End Try
+	gSkip = gSkip + 1
+	Call Mark("Z")
+After:
+	Call Mark("A")
+End Sub
+
+Sub FromInnerFinally()
+	Try
+		Try
+			Call Mark("I")
+		Finally
+			gFin = gFin + 1
+			Call Mark("Fi")
+			GoTo Out
+			gSkip = gSkip + 1
+			Call Mark("X")
+		End Try
+		gSkip = gSkip + 1
+		Call Mark("Y")
+	Finally
+		gFin = gFin + 1
+		Call Mark("Fo")
+	End Try
+Out:
+	Call Mark("A")
+End Sub
+
+Sub BadNest()
+	Try
+		Call Mark("T")
+		GoTo Inner
+		gSkip = gSkip + 1
+		Try
+Inner:
+			Call Mark("E")
+		Finally
+			Call Mark("G")
+		End Try
+		Call Mark("X")
+	Catch ex
+		Call Mark("C")
+		If CLng(ex("Number")) <> 5 Then
+			Call Mark("N")
+		End If
+	Finally
+		Call Mark("F")
+	End Try
+	Call Mark("A")
+End Sub
+
+Sub BadFinally()
+	Try
+		Call Mark("T")
+		GoTo Fin
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Catch ex
+		Call Mark("C")
+		If CLng(ex("Number")) <> 5 Then
+			Call Mark("N")
+		End If
+	Finally
+Fin:
+		Call Mark("F")
+	End Try
+	Call Mark("A")
+End Sub
+
+Sub BadCatchLabel()
+	Try
+		Call Mark("T")
+		GoTo Hid
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Catch ex
+		Call Mark("C")
+Hid:
+		Call Mark("E")
+		If CLng(ex("Number")) <> 5 Then
+			Call Mark("N")
+		End If
+	Finally
+		Call Mark("F")
+	End Try
+End Sub
+
+Sub BadOutside()
+	Try
+		Call Mark("O")
+		GoTo Inner
+		gSkip = gSkip + 1
+		Call Mark("X")
+	Catch ex
+		Call Mark("C")
+		If CLng(ex("Number")) <> 5 Then
+			Call Mark("N")
+		End If
+	Finally
+		Call Mark("F")
+	End Try
+	Call Mark("A")
+	Exit Sub
+	Try
+Inner:
+		Call Mark("E")
+	Finally
+		Call Mark("G")
+	End Try
+End Sub
+
+Sub BadPhase()
+	Dim n As Integer
+	n = 0
+	Try
+		Try
+			Call Mark("T")
+Body:
+			n = n + 1
+			If n > 1 Then
+				Call Mark("L")
+				Exit Sub
+			End If
+			Call Mark("B")
+			Err.Raise 9
+		Catch
+			Call Mark("C")
+			GoTo Body
+			gSkip = gSkip + 1
+			Call Mark("X")
+		Finally
+			Call Mark("F")
+		End Try
+	Catch ex
+		Call Mark("O")
+		If CLng(ex("Number")) <> 5 Then
+			Call Mark("N")
+		End If
+	Finally
+		Call Mark("P")
+	End Try
+End Sub
+
+Sub KeepExitSub()
+	Try
+		Call Mark("T")
+		Exit Sub
+		Call Mark("X")
+	Finally
+		Call Mark("F")
+	End Try
+	Call Mark("A")
+End Sub
+
+Function KeepReturn() As Integer
+	Try
+		Call Mark("T")
+		Return 4
+	Finally
+		Call Mark("F")
+	End Try
+	KeepReturn = 9
+End Function
+
+Sub KeepContinue()
+	Dim i As Integer
+	For i = 1 To 2
+		Try
+			Call Mark("T")
+			If i = 1 Then
+				Continue For
+			End If
+		Finally
+			Call Mark("F")
+		End Try
+		Call Mark("B")
+	Next i
+	Call Mark("E")
+End Sub
+
+Sub KeepFall()
+	Try
+		Call Mark("T")
+	Finally
+		Call Mark("F")
+	End Try
+	Call Mark("A")
+End Sub
+
+Sub _Ready()
+	passed = 0
+	failed = 0
+
+	Call ResetCounts()
+	Call ForwardTry()
+	Call AssertObs(gLog, "TFA", "String", "goto_forward_try")
+	Call AssertObs(gSkip, 0, "Integer", "goto_forward_try_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_forward_try_fin")
+
+	Call ResetCounts()
+	Call BackwardTry()
+	Call AssertObs(gLog, "TFD", "String", "goto_backward_try")
+	Call AssertObs(gSkip, 0, "Integer", "goto_backward_try_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_backward_try_fin")
+
+	Call ResetCounts()
+	Call ForwardCatch()
+	Call AssertObs(gLog, "TCFA", "String", "goto_forward_catch")
+	Call AssertObs(gSkip, 0, "Integer", "goto_forward_catch_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_forward_catch_fin")
+
+	Call ResetCounts()
+	Call BackwardCatch()
+	Call AssertObs(gLog, "CFD", "String", "goto_backward_catch")
+	Call AssertObs(gSkip, 0, "Integer", "goto_backward_catch_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_backward_catch_fin")
+
+	Call ResetCounts()
+	Call NestedBoth()
+	Call AssertObs(gLog, "OIFiFoA", "String", "goto_nested_both")
+	Call AssertObs(gSkip, 0, "Integer", "goto_nested_both_skip")
+	Call AssertObs(gFin, 2, "Integer", "goto_nested_both_fin")
+
+	Call ResetCounts()
+	Call NestedInner()
+	Call AssertObs(gLog, "OIFiMFo", "String", "goto_nested_inner")
+	Call AssertObs(gSkip, 0, "Integer", "goto_nested_inner_skip")
+	Call AssertObs(gFin, 2, "Integer", "goto_nested_inner_fin")
+
+	Call ResetCounts()
+	Call NestedCatch()
+	Call AssertObs(gLog, "CFiFoA", "String", "goto_nested_catch")
+	Call AssertObs(gSkip, 0, "Integer", "goto_nested_catch_skip")
+	Call AssertObs(gFin, 2, "Integer", "goto_nested_catch_fin")
+
+	Call ResetCounts()
+	Call SameTry()
+	Call AssertObs(gLog, "TSFA", "String", "goto_same_try")
+	Call AssertObs(gSkip, 0, "Integer", "goto_same_try_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_same_try_fin")
+
+	Call ResetCounts()
+	Call SameIf()
+	Call AssertObs(gLog, "TSF", "String", "goto_same_if")
+	Call AssertObs(gSkip, 0, "Integer", "goto_same_if_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_same_if_fin")
+
+	Call ResetCounts()
+	Call SameCatch()
+	Call AssertObs(gLog, "CSF", "String", "goto_same_catch")
+	Call AssertObs(gSkip, 0, "Integer", "goto_same_catch_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_same_catch_fin")
+
+	Call ResetCounts()
+	Call SameFinally()
+	Call AssertObs(gLog, "TFSA", "String", "goto_same_finally")
+	Call AssertObs(gSkip, 0, "Integer", "goto_same_finally_skip")
+
+	Call ResetCounts()
+	Call FromFinally()
+	Call AssertObs(gLog, "TFA", "String", "goto_from_finally")
+	Call AssertObs(gSkip, 0, "Integer", "goto_from_finally_skip")
+	Call AssertObs(gFin, 1, "Integer", "goto_from_finally_fin")
+
+	Call ResetCounts()
+	Call FromInnerFinally()
+	Call AssertObs(gLog, "IFiFoA", "String", "goto_from_inner_finally")
+	Call AssertObs(gSkip, 0, "Integer", "goto_from_inner_finally_skip")
+	Call AssertObs(gFin, 2, "Integer", "goto_from_inner_finally_fin")
+
+	Call ResetCounts()
+	Call BadNest()
+	Call AssertObs(gLog, "TCFA", "String", "goto_bad_nest")
+	Call AssertObs(gSkip, 0, "Integer", "goto_bad_nest_skip")
+
+	Call ResetCounts()
+	Call BadFinally()
+	Call AssertObs(gLog, "TCFA", "String", "goto_bad_finally")
+	Call AssertObs(gSkip, 0, "Integer", "goto_bad_finally_skip")
+
+	Call ResetCounts()
+	Call BadCatchLabel()
+	Call AssertObs(gLog, "TCEF", "String", "goto_bad_catch")
+	Call AssertObs(gSkip, 0, "Integer", "goto_bad_catch_skip")
+
+	Call ResetCounts()
+	Call BadOutside()
+	Call AssertObs(gLog, "OCFA", "String", "goto_bad_outside")
+	Call AssertObs(gSkip, 0, "Integer", "goto_bad_outside_skip")
+
+	Call ResetCounts()
+	Call BadPhase()
+	Print "EVENT: goto_bad_phase_log=" & gLog
+	Call AssertObs(gSkip, 0, "Integer", "goto_bad_phase_skip")
+	' AST runs the inner Finally after the rejected GoTo raises in Catch.
+	' Bytecode already popped that Try's handler, so the error reaches the
+	' outer Catch without the inner Finally. Neither log enters Body again.
+	If gLog = "TBCFOP" Or gLog = "TBCOP" Then
+		passed = passed + 1
+		Print "PASS: goto_bad_phase"
+	Else
+		failed = failed + 1
+		Print "FAIL: goto_bad_phase log=" & gLog
+	End If
+
+	gLog = ""
+	Call KeepExitSub()
+	Call AssertObs(gLog, "TF", "String", "goto_keep_exit_sub")
+
+	gLog = ""
+	Dim n As Integer
+	n = KeepReturn()
+	Call AssertObs(gLog, "TF", "String", "goto_keep_return_log")
+	Call AssertObs(n, 4, "Integer", "goto_keep_return_n")
+
+	gLog = ""
+	Call KeepContinue()
+	Call AssertObs(gLog, "TFTFBE", "String", "goto_keep_continue")
+
+	gLog = ""
+	Call KeepFall()
+	Call AssertObs(gLog, "TFA", "String", "goto_keep_fall")
+
+	Print "C4_GOTO_SUMMARY passed=" & CStr(passed) & " failed=" & CStr(failed)
+	If failed = 0 Then
+		Print "PASS: sem_c4_goto_finally"
+	Else
+		Print "FAIL: sem_c4_goto_finally"
+	End If
+End Sub

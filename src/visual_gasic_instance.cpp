@@ -5903,6 +5903,243 @@ bool VisualGasicInstance::try_call_enum_method(const String &p_enum, const Strin
 	return false;
 }
 
+static bool vg_list_contains_label(const Vector<Statement *> &vec, Statement *label);
+
+static bool vg_node_contains_label(Statement *stmt, Statement *label) {
+	if (!stmt || !label || stmt == label) {
+		return false;
+	}
+	switch (stmt->type) {
+		case STMT_IF: {
+			IfStatement *s = (IfStatement *)stmt;
+			return vg_list_contains_label(s->then_branch, label) || vg_list_contains_label(s->else_branch, label);
+		}
+		case STMT_FOR:
+			return vg_list_contains_label(((ForStatement *)stmt)->body, label);
+		case STMT_FOR_EACH:
+			return vg_list_contains_label(((ForEachStatement *)stmt)->body, label);
+		case STMT_WHILE:
+			return vg_list_contains_label(((WhileStatement *)stmt)->body, label);
+		case STMT_DO:
+			return vg_list_contains_label(((DoStatement *)stmt)->body, label);
+		case STMT_WITH:
+			return vg_list_contains_label(((WithStatement *)stmt)->body, label);
+		case STMT_TRY: {
+			TryStatement *s = (TryStatement *)stmt;
+			return vg_list_contains_label(s->try_block, label) || vg_list_contains_label(s->catch_block, label) ||
+					vg_list_contains_label(s->finally_block, label);
+		}
+		case STMT_SELECT: {
+			SelectStatement *s = (SelectStatement *)stmt;
+			for (int i = 0; i < s->cases.size(); i++) {
+				if (s->cases[i] && vg_list_contains_label(s->cases[i]->body, label)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		case STMT_OSCILLATE:
+			return vg_list_contains_label(((OscillateStatement *)stmt)->body, label);
+		case STMT_REPEAT:
+			return vg_list_contains_label(((RepeatStatement *)stmt)->body, label);
+		case STMT_CYCLE:
+			return vg_list_contains_label(((CycleStatement *)stmt)->body, label);
+		case STMT_EVERY:
+			return vg_list_contains_label(((EveryStatement *)stmt)->body, label);
+		case STMT_PARALLEL_FOR:
+			return vg_list_contains_label(((ParallelForStatement *)stmt)->body, label);
+		case STMT_PARALLEL_SECTION:
+			return vg_list_contains_label(((ParallelSectionStatement *)stmt)->section_body, label);
+		case STMT_PATTERN_MATCH: {
+			PatternMatchStatement *s = (PatternMatchStatement *)stmt;
+			for (int i = 0; i < s->cases.size(); i++) {
+				if (s->cases[i] && vg_list_contains_label(s->cases[i]->statements, label)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		default:
+			return false;
+	}
+}
+
+static bool vg_list_contains_label(const Vector<Statement *> &vec, Statement *label) {
+	for (int i = 0; i < vec.size(); i++) {
+		if (vec[i] == label || vg_node_contains_label(vec[i], label)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void vg_collect_goto_sites(SubDefinition *sub, const Vector<Statement *> &stmts, Vector<TryStatement *> &frames, Vector<int> &phases) {
+	for (int i = 0; i < stmts.size(); i++) {
+		Statement *stmt = stmts[i];
+		if (!stmt) {
+			continue;
+		}
+		if (stmt->type == STMT_LABEL) {
+			VgGotoSite site;
+			site.label = stmt;
+			site.frames = frames;
+			site.phases = phases;
+			sub->goto_sites[((LabelStatement *)stmt)->name.to_lower()] = site;
+		}
+		switch (stmt->type) {
+			case STMT_TRY: {
+				TryStatement *s = (TryStatement *)stmt;
+				frames.push_back(s);
+				phases.push_back(0);
+				vg_collect_goto_sites(sub, s->try_block, frames, phases);
+				frames.remove_at(frames.size() - 1);
+				phases.remove_at(phases.size() - 1);
+				if (s->has_catch) {
+					frames.push_back(s);
+					phases.push_back(1);
+					vg_collect_goto_sites(sub, s->catch_block, frames, phases);
+					frames.remove_at(frames.size() - 1);
+					phases.remove_at(phases.size() - 1);
+				}
+				frames.push_back(s);
+				phases.push_back(2);
+				vg_collect_goto_sites(sub, s->finally_block, frames, phases);
+				frames.remove_at(frames.size() - 1);
+				phases.remove_at(phases.size() - 1);
+				break;
+			}
+			case STMT_IF: {
+				IfStatement *s = (IfStatement *)stmt;
+				vg_collect_goto_sites(sub, s->then_branch, frames, phases);
+				vg_collect_goto_sites(sub, s->else_branch, frames, phases);
+				break;
+			}
+			case STMT_FOR:
+				vg_collect_goto_sites(sub, ((ForStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_FOR_EACH:
+				vg_collect_goto_sites(sub, ((ForEachStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_WHILE:
+				vg_collect_goto_sites(sub, ((WhileStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_DO:
+				vg_collect_goto_sites(sub, ((DoStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_WITH:
+				vg_collect_goto_sites(sub, ((WithStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_SELECT: {
+				SelectStatement *s = (SelectStatement *)stmt;
+				for (int c = 0; c < s->cases.size(); c++) {
+					if (s->cases[c]) {
+						vg_collect_goto_sites(sub, s->cases[c]->body, frames, phases);
+					}
+				}
+				break;
+			}
+			case STMT_OSCILLATE:
+				vg_collect_goto_sites(sub, ((OscillateStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_REPEAT:
+				vg_collect_goto_sites(sub, ((RepeatStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_CYCLE:
+				vg_collect_goto_sites(sub, ((CycleStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_EVERY:
+				vg_collect_goto_sites(sub, ((EveryStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_PARALLEL_FOR:
+				vg_collect_goto_sites(sub, ((ParallelForStatement *)stmt)->body, frames, phases);
+				break;
+			case STMT_PARALLEL_SECTION:
+				vg_collect_goto_sites(sub, ((ParallelSectionStatement *)stmt)->section_body, frames, phases);
+				break;
+			case STMT_PATTERN_MATCH: {
+				PatternMatchStatement *s = (PatternMatchStatement *)stmt;
+				for (int c = 0; c < s->cases.size(); c++) {
+					if (s->cases[c]) {
+						vg_collect_goto_sites(sub, s->cases[c]->statements, frames, phases);
+					}
+				}
+				break;
+			}
+			default:
+				break;
+		}
+	}
+}
+
+bool VisualGasicInstance::vg_goto_pending() const {
+	return goto_active && goto_serial != goto_suppress_serial;
+}
+
+bool VisualGasicInstance::vg_stmt_contains_label(Statement *stmt, Statement *label) const {
+	return vg_node_contains_label(stmt, label);
+}
+
+bool VisualGasicInstance::vg_goto_adjust(const Vector<Statement *> &vec, int &i) {
+	if (!goto_active || goto_serial == goto_suppress_serial) {
+		return true;
+	}
+	for (int k = 0; k < vec.size(); k++) {
+		if (vec[k] == goto_label_stmt) {
+			i = k;
+			goto_active = false;
+			return true;
+		}
+	}
+	for (int k = 0; k < vec.size(); k++) {
+		if (vg_node_contains_label(vec[k], goto_label_stmt)) {
+			i = k;
+			return true;
+		}
+	}
+	return false;
+}
+
+void VisualGasicInstance::vg_ensure_goto_sites(SubDefinition *sub) {
+	if (!sub || sub->goto_sites_ready) {
+		return;
+	}
+	Vector<TryStatement *> frames;
+	Vector<int> phases;
+	vg_collect_goto_sites(sub, sub->statements, frames, phases);
+	sub->goto_sites_ready = true;
+}
+
+bool VisualGasicInstance::vg_begin_ast_goto(const String &label_name, bool missing_is_error) {
+	if (!current_sub) {
+		if (missing_is_error) {
+			raise_error("Label not found: " + label_name);
+		}
+		return false;
+	}
+	vg_ensure_goto_sites(current_sub);
+	const VgGotoSite *site = current_sub->goto_sites.getptr(label_name.to_lower());
+	if (!site || !site->label) {
+		if (missing_is_error) {
+			raise_error("Label not found: " + label_name);
+		}
+		return false;
+	}
+	if ((int)site->frames.size() > ast_try_frames.size()) {
+		raise_error("GoTo cannot enter a protected region", 5);
+		return false;
+	}
+	for (int i = 0; i < site->frames.size(); i++) {
+		if (site->frames[i] != ast_try_frames[i] || site->phases[i] != ast_try_phases[i]) {
+			raise_error("GoTo cannot enter a protected region", 5);
+			return false;
+		}
+	}
+	goto_label_stmt = site->label;
+	goto_active = true;
+	goto_serial++;
+	return true;
+}
+
 #include "visual_gasic_instance_evaluate.inc"
 
 // ============================================================================

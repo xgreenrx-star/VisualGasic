@@ -104,23 +104,39 @@ private:
     // Stack of forward-jump addresses emitted by Continue when the
     // target is not yet known (body compiled before increment).
     Vector<Vector<int>> loop_continue_forward_jumps;
-    // Try/Finally: Exit/Return/Continue that leaves a protected region runs
+    // Try/Finally: Exit/Return/Continue/GoTo that leaves a protected region runs
     // Finally (innermost first) before the real exit. exit_code_slot holds
     // 0 fallthrough, 1 Exit Sub/Function, 2 Return <expr>, 3 bare Return,
-    // 1000+loop Exit loop, 2000+loop Continue.
+    // 1000+loop Exit loop, 2000+loop Continue, 4000+label GoTo.
     struct TryExitFrame {
         int loop_depth_at_entry = 0;
         int exit_code_slot = -1;
+        int region_id = -1;
         bool handler_still_pushed = false;
         Vector<int> jumps_to_finally;
     };
     Vector<TryExitFrame> try_exit_frames;
-    bool begin_try_exit_frame();
+    bool begin_try_exit_frame(int region_id);
     void note_try_handler_popped();
     TryExitFrame close_try_exit_frame_at_finally();
     void emit_leave_via_finally(int code);
     void emit_try_exit_dispatch(const TryExitFrame &fr);
     bool try_frame_encloses_loop(int loop_index) const;
+    // Lexical Try regions while compiling. phases: 0 try, 1 catch, 2 finally.
+    struct GotoLabelRegion {
+        Vector<int> ids;
+        Vector<int> phases;
+    };
+    HashMap<String, GotoLabelRegion> goto_label_regions;
+    Vector<String> goto_exit_labels;
+    Vector<int> compile_goto_ids;
+    Vector<int> compile_goto_phases;
+    int next_goto_region_id = 1;
+    void scan_goto_regions(const Vector<Statement *> &stmts);
+    void emit_plain_goto(const String &key);
+    void emit_protected_goto_error();
+    void emit_goto_label(const String &key);
+    bool goto_label_contains_region(const String &key, int region_id) const;
     // GoTo label support: label_name → bytecode offset (filled in first pass)
     HashMap<String, int> label_positions;
     // Forward GoTo jumps that need patching: label_name → list of jump offsets

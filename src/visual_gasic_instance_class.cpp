@@ -621,10 +621,46 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     // in-progress GoTo/GoSub state.
     int prev_jump = jump_target;
     int prev_resume_land = resume_land;
+    struct VgGotoCallGuard {
+        VisualGasicInstance *self;
+        bool active;
+        int serial;
+        int suppress;
+        Statement *label;
+        Vector<TryStatement *> frames;
+        Vector<int> phases;
+        VgGotoCallGuard(VisualGasicInstance *s) : self(s) {
+            active = s->goto_active;
+            serial = s->goto_serial;
+            suppress = s->goto_suppress_serial;
+            label = s->goto_label_stmt;
+            frames = s->ast_try_frames;
+            phases = s->ast_try_phases;
+            s->goto_active = false;
+            s->goto_serial = 0;
+            s->goto_suppress_serial = -1;
+            s->goto_label_stmt = nullptr;
+            s->ast_try_frames.clear();
+            s->ast_try_phases.clear();
+        }
+        ~VgGotoCallGuard() {
+            self->goto_active = active;
+            self->goto_serial = serial;
+            self->goto_suppress_serial = suppress;
+            self->goto_label_stmt = label;
+            self->ast_try_frames = frames;
+            self->ast_try_phases = phases;
+        }
+    } _vg_goto_guard(this);
 
     for (int i = 0; i < method->statements.size(); i++) {
         jump_target = -1;
+        if (!vg_goto_adjust(method->statements, i)) break;
         execute_statement(method->statements[i]);
+        if (vg_goto_pending()) {
+            if (!vg_goto_adjust(method->statements, i)) break;
+            i--;
+        }
         
         // Check for early exit
         if (error_state.mode == ErrorState::EXIT_SUB) {

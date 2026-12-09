@@ -335,11 +335,12 @@ under bytecode modes.
 Still open after this observation, and still excluded from the generators:
 missing-key ByRef write-back, container identity after `ReDim`, MemoryBuffer
 indexed ByRef, impure indexed ByRef, repeated ByRef argument alias,
-named-argument order, `GoTo` out of `Try` (not required to run `Finally`),
-`Raise` inside `Finally` versus `On Error Resume Next`, dual-import same-name
-Twin, and `Declare` / `Event` parameter lists that do not accept `name()`.
+named-argument order, `Raise` inside `Finally` versus `On Error Resume Next`,
+dual-import same-name Twin, and `Declare` / `Event` parameter lists that do not
+accept `name()`.
 Nested index stores and UDT member stores may keep that procedure on the AST
-walker. CP4 generators stay blocked.
+walker. CP4 generators stay blocked. The return-later list, including the
+`Declare` / `Event` `name()` evidence, is `docs/KNOWN_ISSUES.md`.
 
 ### C3b — nested containers, UDT copy, iteration
 
@@ -380,12 +381,14 @@ python3 -m tools.semantic_fuzz c4-fixture-gate \
 |---|---|
 | `AndAlso` / `OrElse` | Short-circuit. Left is evaluated first. A false `AndAlso` left or a true `OrElse` left does not evaluate the right. |
 | `And` / `Or` | **OBSERVED**: both sides run, left first. Excluded from the `c4_shortcircuit` generator (`non_shortcircuit_and_or`). |
-| `Finally` | Runs once, innermost first, when `Exit` `Sub`/`Function`, `Return`, `Exit` `For`/`Do`, or `Continue` leaves `Try` or `Catch`. The function return value is kept. Fall-through `Finally` also runs. |
+| `Finally` | Runs once, innermost first, when `Exit` `Sub`/`Function`, `Return`, `Exit` `For`/`Do`, `Continue`, or `GoTo` leaves `Try` or `Catch`. The function return value is kept. Fall-through `Finally` also runs. A `GoTo` that stays in the same protected region (same `Try` and the same phase: body, `Catch`, or `Finally`) leaves `Finally` until that region completes. A `GoTo` into a deeper region, a different `Try`, or a different phase raises error 5, "GoTo cannot enter a protected region". |
 | Constant fold | Constant `AndAlso` / `OrElse` / `Not` fold to Boolean (VarType 11) with the short-circuit value, including `0 OrElse 5` and `Not (True AndAlso False)`. |
 | Errors | `Resume Next`, `GoTo` handler, and `Try`/`Catch`/`Finally` order are deterministic fixtures only. Random error boundaries are excluded. |
 
-Exclusions: `GoTo` that jumps out of `Try` (not required to run `Finally`), and
-errors raised inside `Finally` (current AST semantics, not a separate oracle).
+`GoTo` out of `Try` or `Catch` runs every exited `Finally` exactly once, innermost first, then reaches the label. Fixture `test_sem_c4_goto_finally.vg` (53 assertions) passed on candidate `ac434ac1ca14f12306e0c9e3d5b4f9046392675d7a699342cb2b061874a667e2` under `VG_FORCE_AST=1` (`path=ast`), `VG_JIT=0`, the default, and `VG_JIT=3` (`path=bytecode`). No native path was logged. The 16-run C4 gate does not include this fixture; that gate stayed 16/16 on the same candidate. A rejected jump that raises inside `Catch` follows existing throw-in-`Catch` recovery: the AST walker runs that `Finally` (`TBCFOP`) and bytecode pops the handler before the catch body (`TBCOP`).
+
+Exclusions: errors raised inside `Finally` (current AST semantics, not a separate oracle).
+On this candidate, `On Error Resume Next` around `Raise` inside `Finally` still aborts on the AST walker with runtime error 5020 and no observation line, and still completes on bytecode with handled error 5020 and log `TFXAE5020`.
 There is no separate `Exit Property` bytecode kind.
 
 ## Replay / reduction provenance (shared)

@@ -2,6 +2,7 @@
 #define VISUAL_GASIC_AST_H
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/templates/vector.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -635,6 +636,8 @@ struct CallStatement : public Statement {
     }
 };
 
+struct TryStatement;
+
 struct LabelStatement : public Statement {
     String name;
     LabelStatement() : Statement(STMT_LABEL) {}
@@ -706,6 +709,14 @@ struct Parameter {
     Parameter() : is_optional(false), is_by_ref(true), is_param_array(false), is_array(false) {}
 };
 
+// GoTo target recorded for Try/Catch/Finally region checks. frames[i] is the
+// enclosing Try and phases[i] is 0 try body, 1 catch, 2 finally.
+struct VgGotoSite {
+    Statement *label = nullptr;
+    Vector<TryStatement *> frames;
+    Vector<int> phases;
+};
+
 struct SubDefinition : public ASTNode {
     enum Type { TYPE_SUB, TYPE_FUNCTION };
     Type type;
@@ -716,6 +727,8 @@ struct SubDefinition : public ASTNode {
     String implements_member;
     Vector<Statement*> statements;
     Dictionary label_map; // Name -> Index in statements
+    HashMap<String, VgGotoSite> goto_sites;
+    bool goto_sites_ready = false;
     String source_file; // Set for Import modules so runtime errors name this file
     int line = 0; // 1-based source line of Sub/Function, matching the tokenizer
     int end_line = 0; // Source line of End Sub / End Function (not a body statement)
@@ -811,6 +824,8 @@ struct TryStatement : public Statement {
     Vector<Statement*> finally_block;
     String catch_var_name;
     bool has_catch;
+    // Set by the bytecode compiler's region scan. 0 means not scanned.
+    int goto_region_id = 0;
     
     TryStatement() : Statement(STMT_TRY), has_catch(false) {}
     ~TryStatement() {

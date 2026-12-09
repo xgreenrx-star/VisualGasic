@@ -712,6 +712,7 @@ private:
 		Variant step;
 		Array items;
 		ErrorState saved_error;
+		int saved_suppress = -1;
 	};
 	struct AstAwaitInfo {
 		bool has_await = false;
@@ -788,6 +789,19 @@ private:
         return b && *b;
     }
     int jump_target;
+    // AST GoTo. A pending jump unwinds statement lists until the label's
+    // list, running Finally for each Try/Catch frame it leaves.
+    bool goto_active = false;
+    int goto_serial = 0;
+    int goto_suppress_serial = -1;
+    Statement *goto_label_stmt = nullptr;
+    Vector<TryStatement *> ast_try_frames;
+    Vector<int> ast_try_phases;
+    bool vg_goto_pending() const;
+    bool vg_goto_adjust(const Vector<Statement *> &vec, int &i);
+    bool vg_stmt_contains_label(Statement *stmt, Statement *label) const;
+    void vg_ensure_goto_sites(SubDefinition *sub);
+    bool vg_begin_ast_goto(const String &label_name, bool missing_is_error);
     // AST Resume / Resume Next: next loop index is resume_land (before i++).
     int resume_land = -1;
     

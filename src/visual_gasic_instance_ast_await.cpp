@@ -213,6 +213,14 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 		const int top = coroutine.frames.size() - 1;
 		AstAwaitFrame &frame = coroutine.frames.write[top];
 		if (!frame.control) {
+			if (vg_goto_pending()) {
+				int idx = 0;
+				if (!vg_goto_adjust(frame.statements, idx)) {
+					coroutine.frames.remove_at(top);
+					continue;
+				}
+				frame.index = idx;
+			}
 			if (top == 0 && error_state.has_error && error_state.mode == ErrorState::GOTO_LABEL) {
 				if (coroutine.function->label_map.has(error_state.label)) {
 					frame.index = (int)coroutine.function->label_map[error_state.label];
@@ -285,8 +293,12 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 		Statement *control = frame.control;
 		if (control->type == STMT_TRY) {
 			auto *s = static_cast<TryStatement *>(control);
-			if (frame.phase == 0) { frame.phase = 1; sync_try_depth(); push_body(s->try_block); continue; }
-			if (frame.phase == 1 && error_state.has_error && error_state.mode == ErrorState::NONE) {
+			if (frame.phase == 0) {
+				ast_try_frames.push_back(s);
+				ast_try_phases.push_back(0);
+				frame.phase = 1; sync_try_depth(); push_body(s->try_block); continue;
+			}
+			if (frame.phase == 1 && !vg_goto_pending() && error_state.has_error && error_state.mode == ErrorState::NONE) {
 				if (!s->catch_var_name.is_empty()) {
 					Dictionary exception;
 					exception["Description"] = error_state.message; exception["Number"] = error_state.code;
@@ -294,6 +306,7 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 					variables[s->catch_var_name] = exception;
 				}
 				error_state.has_error = false;
+				if (!ast_try_phases.is_empty()) ast_try_phases.write[ast_try_phases.size() - 1] = 1;
 				frame.phase = 2;
 				sync_try_depth();
 				push_body(s->catch_block);
@@ -301,8 +314,16 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 			}
 			if (frame.phase < 3) {
 				frame.saved_error = error_state;
+				frame.saved_suppress = goto_suppress_serial;
+				goto_suppress_serial = goto_serial;
 				error_state.has_error = false; error_state.mode = ErrorState::NONE;
+				if (!ast_try_phases.is_empty()) ast_try_phases.write[ast_try_phases.size() - 1] = 2;
 				frame.phase = 3; sync_try_depth(); push_body(s->finally_block); continue;
+			}
+			goto_suppress_serial = frame.saved_suppress;
+			if (!ast_try_frames.is_empty() && ast_try_frames[ast_try_frames.size() - 1] == s) {
+				ast_try_frames.remove_at(ast_try_frames.size() - 1);
+				ast_try_phases.remove_at(ast_try_phases.size() - 1);
 			}
 			if (!error_state.has_error && error_state.mode == ErrorState::NONE) error_state = frame.saved_error;
 			coroutine.frames.remove_at(top);

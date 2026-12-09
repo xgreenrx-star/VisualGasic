@@ -1,6 +1,41 @@
 # VisualGasic — Known Issues & Engine Limitations
 
-*Last updated: v5.4.0-beta2 + reference dispatch pass (September 2026)*
+*Current open list: 9 Dec 2026. The tables under “Fixed in v5.4” and below are the September 2026 archive; they are not the release queue.*
+
+## Current open list (after the GoTo candidate)
+
+### Ready for the next release, still uncommitted
+
+`GoTo` that leaves `Try` or `Catch` runs every exited `Finally` once, innermost first, then reaches the label. A jump that stays in the same protected region does not run `Finally` early. A jump into a deeper region, a different `Try`, or a different phase raises error 5, `GoTo cannot enter a protected region`.
+
+- Fixture: `test_proj/test_suite/test_sem_c4_goto_finally.vg` (53 assertions).
+- Candidate editor library `ac434ac1ca14f12306e0c9e3d5b4f9046392675d7a699342cb2b061874a667e2`, built in `/tmp/vg-bugfix-preflight1-iso`. The main tree `addons/visual_gasic/bin/libvisualgasic.linux.editor.x86_64.so` is still `a515e15bed916bcfdf83d3130a4bc984f981d839b4ebb4ee2fbf3339f88f05b8` and was not replaced.
+- Sources are unstaged on `61e5ea7d`. Full suite on that candidate: 315 files, 2757 passed, 0 failed. C4 gate 16/16. No `native_t2` or `native_t3` on the new fixture. `VG_JIT=3` stayed `path=bytecode` because tier-2 does not lower `Try`.
+- Do not retag `v5.8.1-beta.1` or replace the Asset Library zip `4fd3f301cbb0631d526aae0a3bf5f7e267837926ad535aa0bc307bdc57eb34e2`.
+
+### Deferred — return later, not this release
+
+| Issue | What is true now | Why it waits |
+|---|---|---|
+| `Raise` inside `Finally` with `On Error Resume Next` | Forced AST aborts with runtime error 5020 and prints no observation. Bytecode handles 5020 and logs `TFXAE5020`. Probe: `/tmp/vg-prerelease-gaps/test_gap_finally_raise.vg`. Rechecked on the GoTo candidate. | Contract still says current AST semantics. Aligning the two paths is an error-model change. |
+| Error raised inside `Catch` | AST log `TBCFOP` (that `Finally` runs). Bytecode log `TBCOP` (the handler is popped before the catch body, so that inner `Finally` does not run). Locked by `goto_bad_phase` in the GoTo fixture. | Existing throw recovery, not a second `GoTo` rule. |
+| `Await` across a pending `GoTo` | The call guard restores the caller try stack when the call returns. Existing await tests do not use `GoTo`. | Suspension can drop the pending jump. Needs its own fixture before a behavior change. |
+| Tier-2 `Try` | `OP_SETUP_TRY` is not lowered, so those procedures stay on the bytecode interpreter. | Native `Try` is a JIT feature, not a release patch. |
+| Dual-import same-name `Twin` | Both imports bind the first module. Lane: `scripts/run_semantic_c2_known_defects.sh`, fixture `test_sem_c2_dual_import_twin_KNOWN_DEFECT.vg`. | Known-defect lane. Single-import fixtures stay green. |
+| MemoryBuffer indexed ByRef | `Call Bump(buf(NextSlot()))` raises error 5. Bytes stay unchanged. Direct `buf(i) = n` stores. | `test_ast_byref_index_edges.vg` asserts the error. A fix has to update that fixture in the same change. |
+| `Declare` array parameter `s() As Byte` | Parse error `Declare Function requires As <Type>`. `parse_declare` does not consume `()`. `DeclareStatement` has no array flag. FFI marshalling has no byte-array-to-pointer rule. Probe: `/tmp/vg-prerelease-gaps/test_gap_declare_event_parens.vg`. | Accepting the syntax without a marshalling rule would pass a VG array object into native code. |
+| `Event` array parameter `slots() As Integer` | The file parses and `_Ready` runs (`OBS event_parens_parsed=1`). `parse_event` stores the argument as `Variant` and the module parser skips the leftover `() As Integer` tokens. `argument_types` is never read by the compiler or VM. | A parse-only change has no runtime effect until something consumes the signature. |
+| Missing-key ByRef, `ReDim` container identity, impure indexed ByRef, repeated ByRef alias, named-argument order | Still excluded from the generators. Named-argument source order differs once bytecode rewrites the live AST and then bails. | Each one is a contract decision plus both executors. |
+| Same-name module scalar across files | `Import` shares one `Dim` namespace. The language reference describes separate module environments. | Not a settled namespace rule. |
+| Whole-array `ByVal` | AST shares the Godot Array. Bytecode matches that observation. | A deep copy is unspecified. Do not invent one in a patch. |
+| CP4 ByRef generators | Stay blocked. | Review gate, not a one-file fix. |
+| C3 `SemMain` under bytecode | Some generated programs still fall back to the AST walker, including under `VG_JIT=3`. Counts are in `docs/development/SEMANTIC_FUZZ_CONTRACTS.md`. | Generator coverage, not a user fixture failure. |
+| Fix Indentation / Crystal Caverns | Recorded in `.github/copilot-instructions.md`. Single-line `Whenever` ratchets indent, and the operator pass splits `<>`. | Explicitly out of the in-progress release. |
+| AST Godot type constructors | `Rect2i(...)` and the other constructors in that list have bytecode `OP_NEW_OBJECT` and no AST dispatch. | Already recorded. Touches the AST walker. |
+
+Contract exclusions that match this table live in `docs/development/SEMANTIC_FUZZ_CONTRACTS.md`. The `GoTo` exclusion there is closed. The `Raise`-inside-`Finally` exclusion stays.
+
+## Archive (September 2026)
 
 This document lists **confirmed** engine bugs and limitations. Test baseline: **916/916** VG regression assertions passing; **8/8** causal-chain headless fixtures; **332/332** Programmer's Reference examples parse-clean; **47/47** corpus examples with expected output.
 
