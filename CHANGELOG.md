@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.8.2-beta.1] - 2026-12-09
+
+Correctness bug-fix beta. [Release notes](RELEASE_NOTES_v5.8.2-beta.1.md).
+New native binaries are required; replace the whole addon when upgrading.
+
 ### Fixed
 
 - `GoTo` that leaves `Try` or `Catch` runs every exited `Finally` once, innermost first, then reaches the label. A jump inside the same protected region does not run `Finally` early. A jump into a protected region raises error 5, `GoTo cannot enter a protected region`. Fixture: `test_sem_c4_goto_finally.vg`.
+- Array parameters written `name()` stay in the signature.
+- Integer-array loop fusion no longer treats a missing element type as a proven integer array.
+- A published integer array keeps a non-integer element store and shares that object. A proven private integer buffer stays packed.
 
 ## [5.8.1-beta.1] - 2026-11-21
 

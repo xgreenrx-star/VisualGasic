@@ -4,14 +4,13 @@
 
 ## Current open list (after the GoTo candidate)
 
-### Ready for the next release, still uncommitted
+### Shipped in 5.8.2-beta.1
 
 `GoTo` that leaves `Try` or `Catch` runs every exited `Finally` once, innermost first, then reaches the label. A jump that stays in the same protected region does not run `Finally` early. A jump into a deeper region, a different `Try`, or a different phase raises error 5, `GoTo cannot enter a protected region`.
 
 - Fixture: `test_proj/test_suite/test_sem_c4_goto_finally.vg` (53 assertions).
-- Candidate editor library `ac434ac1ca14f12306e0c9e3d5b4f9046392675d7a699342cb2b061874a667e2`, built in `/tmp/vg-bugfix-preflight1-iso`. The main tree `addons/visual_gasic/bin/libvisualgasic.linux.editor.x86_64.so` is still `a515e15bed916bcfdf83d3130a4bc984f981d839b4ebb4ee2fbf3339f88f05b8` and was not replaced.
-- Sources are unstaged on `61e5ea7d`. Full suite on that candidate: 315 files, 2757 passed, 0 failed. C4 gate 16/16. No `native_t2` or `native_t3` on the new fixture. `VG_JIT=3` stayed `path=bytecode` because tier-2 does not lower `Try`.
-- Do not retag `v5.8.1-beta.1` or replace the Asset Library zip `4fd3f301cbb0631d526aae0a3bf5f7e267837926ad535aa0bc307bdc57eb34e2`.
+- Local editor library before the tag: `ac434ac1ca14f12306e0c9e3d5b4f9046392675d7a699342cb2b061874a667e2`. Full suite: 315 files, 2757 passed, 0 failed. C4 gate 16/16. No `native_t2` or `native_t3` on the new fixture. `VG_JIT=3` stayed `path=bytecode` because tier-2 does not lower `Try`.
+- Leave tag `v5.8.1-beta.1` and Asset Library zip `4fd3f301cbb0631d526aae0a3bf5f7e267837926ad535aa0bc307bdc57eb34e2` in place. 5.8.2-beta.1 is a new tag and a new zip.
 
 ### Deferred — return later, not this release
 
