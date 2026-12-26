@@ -1,0 +1,13 @@
+Option Explicit
+Inherits Control
+
+Event reported(value As Integer)
+
+Sub emit_local()
+	Dim width As Integer
+	Dim proposed As Integer
+	Me.Size = Vector2(400, 240)
+	proposed = 159
+	width = proposed
+	RaiseEvent reported(width)
+End Sub

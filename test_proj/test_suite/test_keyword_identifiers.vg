@@ -1,0 +1,43 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim input As Object
+Dim error As Object
+Dim field As Object
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Set field = LineEdit.new()
+	Set input = LineEdit.new()
+	Set error = Label.new()
+	field.Text = "field"
+	input.Text = "from-input"
+	error.Text = "from-error"
+
+	Check(TypeOf field Is LineEdit, "field_is_lineedit")
+	Check(TypeOf input Is LineEdit, "input_is_lineedit")
+	Check(TypeOf error Is Label, "error_is_label")
+	Check(field.Text = "field", "field_text")
+	Check(input.Text = "from-input", "input_text")
+	Check(error.Text = "from-error", "error_text")
+	Check(input <> Null, "input_not_null")
+	Check(error <> Null, "error_not_null")
+
+	' Dim error must not steal the VB Err object.
+	On Error Resume Next
+	Error 5
+	Check(Err.Number = 5, "err_object_survives_dim_error")
+	Err.Clear
+
+	field.Free()
+	input.Free()
+	error.Free()
+	GetTree().Quit(0)
+End Sub

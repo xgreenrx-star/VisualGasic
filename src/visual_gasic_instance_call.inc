@@ -27,6 +27,14 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Array& 
 
 Variant VisualGasicInstance::call_internal(const String& p_method, const Variant* p_args, int p_arg_count, bool &r_found, const CallResolutionCacheEntry* p_pre_resolved, VMState* p_vm) {
     r_found = false;
+    {
+        Variant replay_ret;
+        bool replay_found = false;
+        if (try_replay_ast_call(replay_ret, replay_found)) {
+            r_found = replay_found;
+            return replay_ret;
+        }
+    }
     if (!script.is_valid() || !script->ast_root) return Variant();
 	if (refresh_script_caches()) {
 		p_pre_resolved = nullptr;
@@ -245,6 +253,11 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
     }
     
     if (!func) return Variant();
+    if (current_sub && current_sub->is_static_method && !func->is_static_method) {
+        raise_error("Static method cannot call instance method '" + func->name + "'");
+        r_found = true;
+        return Variant();
+    }
     r_found = true;
 
     // Save Context
@@ -748,6 +761,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
         // execute_bytecode() now only flushes locals→variables on
         // success, so on failure the dictionary stays clean and the
         // AST fallback can re-execute without a rollback copy.
+        bytecode_coroutine_suspended = false;
         used_bytecode = execute_bytecode(chunk_for_locals, func, ret, 0, -1, nullptr,
                                          use_fast_params ? fast_arg_values : nullptr, fast_arg_count,
                                          p_vm);
@@ -843,6 +857,12 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
 			Vector<Variant> previous_contexts = with_stack;
 			run_ast_coroutine(coroutine);
 			with_stack = previous_contexts;
+			if (ast_coroutine_still_suspended(coroutine.id)) {
+				bytecode_coroutine_suspended = true;
+				last_suspended_coroutine_id = coroutine.id;
+			} else {
+				complete_await_coroutine(coroutine.id, ast_function_result(func));
+			}
 		} else {
         // Execute Loop
         for (int i = 0; i < func->statements.size(); i++) {
@@ -891,11 +911,16 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
     if (swap_debug_src) {
         prev_debug_bc_source_file.move_into(debug_bc_source_file);
     }
-    
+
+    const bool callee_suspended = bytecode_coroutine_suspended;
+    if (callee_suspended) {
+        pending_await_join_id = last_suspended_coroutine_id;
+        bytecode_coroutine_suspended = false;
+        ret = Variant();
+    } else if (func->type == SubDefinition::TYPE_FUNCTION) {
     // `ret` already holds the bytecode result (or NIL when the VM bailed /
     // there was no chunk); the AST walker leaves a Function result in
     // variables[func->name].
-    if (func->type == SubDefinition::TYPE_FUNCTION) {
         if (!used_bytecode && variables.has(func->name)) {
             ret = variables[func->name];
         }
@@ -914,6 +939,10 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
             if (returns_array && Variant::can_convert(ret_type, Variant::ARRAY)) {
                 ret = Array(ret);
             }
+        }
+        String typed_elem;
+        if (vg_typed_array_return_elem(func->return_type, typed_elem)) {
+            ret = vg_coerce_typed_array_return(ret, typed_elem);
         }
     }
     
@@ -1068,7 +1097,24 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
     if (!used_bytecode) {
         _last_byref_captures = byref_captures;
     }
-    
+
+    if (callee_suspended) {
+        if (await_call_must_join) {
+            if (active_ast_coroutine) {
+                suspend_ast_for_join(*active_ast_coroutine, pending_await_join_id);
+                ast_join_pending = true;
+            } else {
+                await_call_suspended = true;
+            }
+        } else {
+            // Fire-and-forget statement calls still have to be replay-safe:
+            // a later Await in the caller must not start the callee again.
+            record_ast_call(Variant(), r_found);
+        }
+        return Variant();
+    }
+
+    record_ast_call(ret, r_found);
     return ret;
 }
 
@@ -1159,7 +1205,7 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
         ExternalCallEntry entry;
         const String m = p_method;
         static const char *const _vg_slow_names[] = {
-            "_vg_resume_ast", "_vg_resume_coroutine", "_vg_get_all_variables",
+            "_vg_resume_ast", "_vg_resume_coroutine", "_vg_dispatch_await", "_vg_get_all_variables",
             "_vg_get_variable", "_vg_set_variable", "_vg_get_whenever_sections",
             "_vg_set_whenever_active", "_vg_profiler_enable", "_vg_profiler_get_report",
             "_vg_profiler_clear", "_OnSignal", "_OnArraySignal", "_OnGuiInput",
@@ -1170,7 +1216,12 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
         }
         if (!slow) {
             const String ml = m.to_lower();
-            if (ml == "_ready" || ml == "_process" || ml == "_physics_process" || ml == "_draw") {
+            // Godot 4 calls `_process` / `_physics_process` through
+            // ScriptInstance::call, then sends the matching notification.
+            // Guarding those calls made engine frames work only because
+            // notification() ran the VG Subs, and it also swallowed explicit
+            // GDScript calls such as `guard._process(0.0)`.
+            if (ml == "_ready" || ml == "_draw") {
                 entry.kind = ExternalCallEntry::GUARD;
             } else {
                 entry.kind = ExternalCallEntry::NORMAL;
@@ -1235,7 +1286,9 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
         for (int i = 0; i < (int)p_argcount; i++) ext_args[i] = *p_args[i];
         bool ext_found = false;
         Variant ret = call_internal(*resolved_p, ext_args, (int)p_argcount, ext_found, pre);
+        await_call_suspended = false;
         if (ext_found) {
+            ret = wrap_external_async_result(ret);
             if (r_return) *r_return = ret;
             r_error->error = GDEXTENSION_CALL_OK;
             if (error_state.has_error) {
@@ -1269,6 +1322,24 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
         r_error->error = GDEXTENSION_CALL_OK;
         return;
     }
+	if (p_method == StringName("_vg_dispatch_await")) {
+		Array packed;
+		Variant completed_value;
+		if (p_argcount > 0 && p_args[p_argcount - 1]->get_type() == Variant::ARRAY) {
+			packed = *p_args[p_argcount - 1];
+			if (p_argcount > 1) {
+				completed_value = *p_args[0];
+			}
+		} else if (p_argcount > 0 && p_args[0]->get_type() == Variant::ARRAY) {
+			packed = *p_args[0];
+		}
+		if (packed.size() >= 2) {
+			dispatch_await_signal((int64_t)packed[0], StringName(String(packed[1])), completed_value);
+		}
+		if (r_return) *r_return = Variant();
+		r_error->error = GDEXTENSION_CALL_OK;
+		return;
+	}
     
     // Special debug introspection methods (allowed even in editor for debugging)
     if (p_method == StringName("_vg_get_all_variables")) {
@@ -1715,20 +1786,17 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
     // Guard: _Ready is handled exclusively by notification(NOTIFICATION_READY)
     // which also runs Form_Load and auto-wire signals.  Block the duplicate
     // ScriptInstance::call("_ready") from Godot engine to prevent double init.
-    // Similarly guard _process, _physics_process, and _draw which are
-    // already dispatched by our notification() handler.  Without these guards,
-    // Godot's virtual-method dispatch calls them a SECOND time via call(),
-    // causing double execution per frame.
+    // _draw is likewise dispatched from NOTIFICATION_DRAW.
+    // _process and _physics_process are NOT guarded: Godot invokes them
+    // through call(), and GDScript/tests call them explicitly.
     // VG code that writes obj._Process(delta) does not come through here: the
     // AST walker and bytecode OP_METHOD_CALL use call_vg_engine_virtual(),
-    // which runs the sub via call_internal. A call that does reach this guard
-    // is the engine echo and must stay a no-op.
+    // which runs the sub via call_internal.
     // NOTE: _input and _unhandled_input are NOT dispatched via notification —
     // they arrive exclusively through call(), so they must NOT be guarded here.
     {
         String guard_method = String(p_method).to_lower();
-        if (guard_method == "_ready" || guard_method == "_process" ||
-            guard_method == "_physics_process" || guard_method == "_draw") {
+        if (guard_method == "_ready" || guard_method == "_draw") {
             if (r_return) *r_return = Variant();
             r_error->error = GDEXTENSION_CALL_OK;
             return;
@@ -1759,6 +1827,10 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
             resolved_name = user_pascal;
             ret = call_internal(user_pascal, args, found);
         }
+    }
+    await_call_suspended = false;
+    if (found) {
+        ret = wrap_external_async_result(ret);
     }
 
     if (found && _ext_resolvable) {
@@ -1901,6 +1973,97 @@ static bool _stmt_declares_scalar(Statement *stmt, const String &name) {
         default:
             return false;
     }
+}
+
+static bool _stmt_declares_name(Statement *stmt, const String &name) {
+    if (!stmt) {
+        return false;
+    }
+    switch (stmt->type) {
+        case STMT_DIM: {
+            DimStatement *s = (DimStatement *)stmt;
+            return s->variable_name.nocasecmp_to(name) == 0;
+        }
+        case STMT_IF: {
+            IfStatement *s = (IfStatement *)stmt;
+            for (int i = 0; i < s->then_branch.size(); i++) {
+                if (_stmt_declares_name(s->then_branch[i], name)) return true;
+            }
+            for (int i = 0; i < s->else_branch.size(); i++) {
+                if (_stmt_declares_name(s->else_branch[i], name)) return true;
+            }
+            return false;
+        }
+        case STMT_FOR: {
+            ForStatement *s = (ForStatement *)stmt;
+            for (int i = 0; i < s->body.size(); i++) {
+                if (_stmt_declares_name(s->body[i], name)) return true;
+            }
+            return false;
+        }
+        case STMT_WHILE: {
+            WhileStatement *s = (WhileStatement *)stmt;
+            for (int i = 0; i < s->body.size(); i++) {
+                if (_stmt_declares_name(s->body[i], name)) return true;
+            }
+            return false;
+        }
+        case STMT_DO: {
+            DoStatement *s = (DoStatement *)stmt;
+            for (int i = 0; i < s->body.size(); i++) {
+                if (_stmt_declares_name(s->body[i], name)) return true;
+            }
+            return false;
+        }
+        case STMT_FOR_EACH: {
+            ForEachStatement *s = (ForEachStatement *)stmt;
+            for (int i = 0; i < s->body.size(); i++) {
+                if (_stmt_declares_name(s->body[i], name)) return true;
+            }
+            return false;
+        }
+        default:
+            return false;
+    }
+}
+
+bool VisualGasicInstance::has_procedure(const String &name) const {
+    if (script.is_valid() && script->ast_root) {
+        for (int i = 0; i < script->ast_root->subs.size(); i++) {
+            SubDefinition *cand = script->ast_root->subs[i];
+            if (cand && cand->name.nocasecmp_to(name) == 0) {
+                return true;
+            }
+        }
+    }
+    return const_cast<VisualGasicInstance *>(this)->find_imported_sub(name, -1) != nullptr;
+}
+
+bool VisualGasicInstance::current_procedure_declares(const String &name) const {
+    if (!current_sub) {
+        return false;
+    }
+    for (int i = 0; i < current_sub->parameters.size(); i++) {
+        if (current_sub->parameters[i].name.nocasecmp_to(name) == 0) {
+            return true;
+        }
+    }
+    for (int i = 0; i < current_sub->statements.size(); i++) {
+        if (_stmt_declares_name(current_sub->statements[i], name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool VisualGasicInstance::procedure_call_preferred(const String &name) const {
+    if (!has_procedure(name)) {
+        return false;
+    }
+    if (current_sub && name.nocasecmp_to(current_sub->name) == 0) {
+        return true;
+    }
+    return !current_procedure_declares(name);
 }
 
 bool VisualGasicInstance::scalar_decl_hides_procedure(const String &name) {
@@ -2505,6 +2668,7 @@ void VisualGasicInstance::notification(int32_t p_what) {
          if (script.is_valid() && script->_has_method("_Ready") && !Engine::get_singleton()->is_editor_hint()) {
              bool found;
              call_internal("_Ready", Array(), found);
+             await_call_suspended = false;
              report_unhandled_error("_Ready");
          }
          
@@ -2532,24 +2696,14 @@ void VisualGasicInstance::notification(int32_t p_what) {
          release_canvas_draw_delegate_for_helper_script();
     }
     else if (p_what == Node::NOTIFICATION_PROCESS) {
-         // Skip _Process in editor mode. QB present runs after _Process so one
-         // frame of PSet/LINE/_Display becomes a single texture upload.
-         bool frame_failed = false;
+         // _Process itself runs from ScriptInstance::call("_process"), which
+         // Godot issues before this notification. Running it here as well
+         // would double every frame. Keep redraw and QB present on the
+         // notification so one frame of PSet/LINE/_Display is a single upload.
+         bool frame_failed = error_state.has_error && error_state.mode == ErrorState::NONE;
          static const bool _vg_proc_editor_hint = Engine::get_singleton()->is_editor_hint();
          if (!_vg_proc_editor_hint) {
          if (script.is_valid() && prepare_frame_hook(_hook_process, "_Process").exists) {
-             double delta = 0.0;
-             if (owner) {
-                 Node* node = Object::cast_to<Node>(owner);
-                 if (node) delta = node->get_process_delta_time();
-             }
-             delta = VisualGasicLanguage::adjust_process_delta(delta);
-             
-             Variant arg = delta;
-             run_frame_hook(_hook_process, "_Process", &arg, 1);
-             frame_failed = error_state.has_error && error_state.mode == ErrorState::NONE;
-             if (error_state.has_error) report_unhandled_error("_Process");
-             
              // Trigger redraw if script has a draw method
              if (!frame_failed && owner && script.is_valid() && (prepare_frame_hook(_hook_draw, "_Draw").exists || prepare_frame_hook(_hook_ondraw, "OnDraw").exists)) {
                  if (CanvasItem *ci = get_draw_canvas_item()) {
@@ -2561,22 +2715,10 @@ void VisualGasicInstance::notification(int32_t p_what) {
          if (!frame_failed) VGQbScreen::present(this);
     }
     else if (p_what == Node::NOTIFICATION_PHYSICS_PROCESS) {
-         // Skip _PhysicsProcess in editor mode
+         // _PhysicsProcess runs from ScriptInstance::call, same as _Process.
          static const bool _vg_phys_editor_hint = Engine::get_singleton()->is_editor_hint();
          if (_vg_phys_editor_hint) {
              return;
-         }
-         if (script.is_valid() && prepare_frame_hook(_hook_physics, "_PhysicsProcess").exists) {
-             double delta = 0.0;
-             if (owner) {
-                 Node* node = Object::cast_to<Node>(owner);
-                 if (node) delta = node->get_physics_process_delta_time();
-             }
-             delta = VisualGasicLanguage::adjust_process_delta(delta);
-             
-             Variant arg = delta;
-             run_frame_hook(_hook_physics, "_PhysicsProcess", &arg, 1);
-             if (error_state.has_error) report_unhandled_error("_PhysicsProcess");
          }
     }
     // Handle Drawing
@@ -2591,6 +2733,23 @@ void VisualGasicInstance::notification(int32_t p_what) {
          if (script.is_valid()) {
              run_canvas_draw_handlers();
          }
+    }
+
+    // GDScript `_notification(what)` receives every engine notification,
+    // including WM_CLOSE_REQUEST. VG previously dispatched only Ready/Process/
+    // Draw/ExitTree, so `_Notification` never ran and close requests were lost.
+    if (!Engine::get_singleton()->is_editor_hint() && script.is_valid() &&
+            (script->_has_method("_Notification") || script->_has_method("_notification"))) {
+        Array notify_args;
+        notify_args.push_back(p_what);
+        bool notify_found = false;
+        call_internal("_Notification", notify_args, notify_found);
+        if (!notify_found) {
+            call_internal("_notification", notify_args, notify_found);
+        }
+        if (notify_found) {
+            report_unhandled_error("_Notification");
+        }
     }
 }
 
@@ -2740,6 +2899,10 @@ const GDExtensionScriptInstanceInfo3 *VisualGasicInstance::get_script_instance_i
 }
 
 void VisualGasicInstance::assign_variable(const String& name, Variant val) {
+    if (static_method_blocks_instance_member(name)) {
+        raise_error("Static method cannot access instance variable '" + name + "'");
+        return;
+    }
     const bool evidence_on = vg_evidence_recording();
     Variant evidence_old;
     if (evidence_on) {

@@ -1,0 +1,18 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Check(Abs(FMod(9.5, 9.0) - 0.5) < 0.0001, "fmod_positive")
+	Check(Abs(FMod(3.0, 9.0) - 3.0) < 0.0001, "fmod_less_than_divisor")
+	Check(Abs(FMod(-5.5, 2.0) + 1.5) < 0.0001, "fmod_negative_dividend")
+	Check(Abs(fmod(8.0, 3.0) - 2.0) < 0.0001, "fmod_lowercase")
+	GetTree().Quit(0)
+End Sub

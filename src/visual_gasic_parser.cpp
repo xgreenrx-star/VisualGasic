@@ -1,6 +1,7 @@
 #include "visual_gasic_parser.h"
 #include "visual_gasic_vgd_loader.h"
 #include "visual_gasic_memory_buffer.h"
+#include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <stdio.h>
@@ -63,17 +64,64 @@ VisualGasicTokenizer::Token VisualGasicParser::previous() {
     return VisualGasicTokenizer::Token();
 }
 
-void VisualGasicParser::error(const String& message) {
+void VisualGasicParser::check_duplicate_module_names(ModuleNode* module) {
+    if (!module) {
+        return;
+    }
+    HashMap<String, String> declared;
+    auto remember = [&](const String &name, const String &kind, int line) {
+        if (name.is_empty()) {
+            return;
+        }
+        const String key = name.to_lower();
+        if (declared.has(key)) {
+            const String previous = declared[key];
+            if (previous == "procedure" && kind == "procedure") {
+                return;
+            }
+            error("Duplicate name '" + name + "': " + previous + " and " + kind +
+                    " cannot share a name (VB names are case-insensitive)", line);
+            return;
+        }
+        declared[key] = kind;
+    };
+    for (int i = 0; i < module->constants.size(); i++) {
+        ConstStatement *c = module->constants[i];
+        if (c) {
+            remember(c->name, "Const", c->line);
+        }
+    }
+    for (int i = 0; i < module->variables.size(); i++) {
+        VariableDefinition *v = module->variables[i];
+        if (v) {
+            remember(v->name, "variable", 0);
+        }
+    }
+    for (int i = 0; i < module->events.size(); i++) {
+        EventDefinition *e = module->events[i];
+        if (e) {
+            remember(e->name, "Event", 0);
+        }
+    }
+    for (int i = 0; i < module->subs.size(); i++) {
+        SubDefinition *s = module->subs[i];
+        if (s) {
+            remember(s->name, "procedure", s->line);
+        }
+    }
+}
+
+void VisualGasicParser::error(const String& message, int p_line) {
     ParsingError err;
     VisualGasicTokenizer::Token t = peek();
-    err.line = t.line;
+    err.line = (p_line > 0) ? p_line : t.line;
     err.column = t.column;
     err.message = message;
     errors.push_back(err);
     error_count++;
     
     // Print the error for debugging
-    UtilityFunctions::print("Parser Error (line ", t.line, "): ", message);
+    UtilityFunctions::print("Parser Error (line ", err.line, "): ", message);
     
     // If we've hit too many errors, the parser state is likely corrupted
     if (error_count >= MAX_ERRORS) {
@@ -135,7 +183,7 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
         }
 
         // Attribute VB_Name = "..."
-        if (t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER && t.value == "Attribute") {
+        if (t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER && String(t.value).nocasecmp_to("Attribute") == 0) {
             // Consume Attribute line
             while (!is_at_end() && peek().type != VisualGasicTokenizer::TOKEN_NEWLINE) {
                 current_pos++;
@@ -181,7 +229,7 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
             continue;
         }
 
-        if ((t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER || t.type == VisualGasicTokenizer::TOKEN_KEYWORD) && (t.value == "Sub" || t.value == "Function")) {
+        if ((t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER || t.type == VisualGasicTokenizer::TOKEN_KEYWORD) && (String(t.value).nocasecmp_to("Sub") == 0 || String(t.value).nocasecmp_to("Function") == 0)) {
             SubDefinition* sub = parse_sub();
             if (sub) {
                 module->subs.push_back(sub);
@@ -190,7 +238,32 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
             continue;
         }
 
-        if (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && t.value == "Type") {
+        // Static Function / Static Sub / Static Public Function
+        if (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && String(t.value).nocasecmp_to("Static") == 0) {
+            VisualGasicTokenizer::Token next_t = peek(1);
+            String next_val = String(next_t.value).to_lower();
+            int proc_offset = 1;
+            if (next_val == "public" || next_val == "private") {
+                next_t = peek(2);
+                next_val = String(next_t.value).to_lower();
+                proc_offset = 2;
+            }
+            if (next_val == "sub" || next_val == "function") {
+                advance(); // Eat Static
+                if (proc_offset == 2) {
+                    advance(); // Eat Public/Private
+                }
+                SubDefinition* sub = parse_sub();
+                if (sub) {
+                    sub->is_static_method = true;
+                    module->subs.push_back(sub);
+                    unregister_node(sub);
+                }
+                continue;
+            }
+        }
+
+        if (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && String(t.value).nocasecmp_to("Type") == 0) {
             StructDefinition* def = parse_struct();
             if (def) {
                 module->structs.push_back(def);
@@ -273,10 +346,20 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
             if (val == "public" || val == "private") {
                 VisualGasicTokenizer::Token next_t = peek(1);
                 String next_val = String(next_t.value).to_lower();
-                if (next_val == "sub" || next_val == "function") {
+                bool public_static = false;
+                if (next_val == "static") {
+                    VisualGasicTokenizer::Token after_static = peek(2);
+                    String after_val = String(after_static.value).to_lower();
+                    public_static = (after_val == "sub" || after_val == "function");
+                }
+                if (next_val == "sub" || next_val == "function" || public_static) {
                     advance(); // Eat Public/Private
+                    if (public_static) {
+                        advance(); // Eat Static
+                    }
                     SubDefinition* sub = parse_sub();
                     if (sub) {
+                        sub->is_static_method = public_static;
                         module->subs.push_back(sub);
                         unregister_node(sub);
                     }
@@ -467,6 +550,7 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
     allocated_expr_nodes.clear();
 
     _check_interface_implementations(module);
+    check_duplicate_module_names(module);
 
     return module;
 }
@@ -652,6 +736,20 @@ DeclareStatement* VisualGasicParser::parse_declare(bool dllimport_prefix) {
     return decl;
 }
 
+void VisualGasicParser::consume_optional_next_variable() {
+    // Next may name the loop variable. Keywords such as Line/Input are valid
+    // names, matching Dim and For.
+    if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER) && !check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+        return;
+    }
+    String name = String(peek().value).to_lower();
+    if (name == "next" || name == "for" || name == "end" || name == "loop" ||
+            name == "wend" || name == "else" || name == "elseif" || name == "while") {
+        return;
+    }
+    advance();
+}
+
 void VisualGasicParser::consume_array_parameter_parens(bool &is_array) {
     if (!check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
         return;
@@ -802,11 +900,15 @@ SubDefinition* VisualGasicParser::parse_sub() {
         if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
             parsed_return_type = peek().value;
             advance();
-            // Optional trailing () for array return types (e.g. `As Integer()`);
-            // accept and ignore the array detail — the base type is what matters.
+            // Keep trailing () so `As String()` / `As Integer()` stay array
+            // returns. Dropping them made `As Integer()` a scalar Integer and
+            // hid typed-array returns from GDScript callers.
             if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
                 advance();
-                if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) advance();
+                if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+                    advance();
+                    parsed_return_type += "()";
+                }
             }
         }
     }
@@ -855,11 +957,11 @@ SubDefinition* VisualGasicParser::parse_sub() {
             continue;
         }
 
-        if ((t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER || t.type == VisualGasicTokenizer::TOKEN_KEYWORD) && t.value == "End") {
+        if ((t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER || t.type == VisualGasicTokenizer::TOKEN_KEYWORD) && String(t.value).nocasecmp_to("End") == 0) {
            VisualGasicTokenizer::Token next = peek(1);
            String end_type = next.value;
            
-           if ((is_function && end_type == "Function") || (!is_function && end_type == "Sub")) {
+           if ((is_function && end_type.nocasecmp_to("Function") == 0) || (!is_function && end_type.nocasecmp_to("Sub") == 0)) {
                sub->end_line = t.line;
                current_pos += 2; // Eat End Sub/Function
                break;
@@ -1796,8 +1898,19 @@ Statement* VisualGasicParser::parse_statement() {
             current_pos--;
             return set_line(parse_assignment_or_call());
         }
-        // VB6 "Error n" statement — raises runtime error with the given number
+        // VB6 "Error n" statement — raises runtime error with the given number.
+        // `error` is also a common identifier (`error.Text`, `error = x`). Treat
+        // those forms as a variable/call so member access is not parsed as a
+        // leading-dot With expression with a null base.
         if (val == "error") {
+            const VisualGasicTokenizer::Token next = peek(1);
+            const bool identifier_use =
+                    next.type == VisualGasicTokenizer::TOKEN_PAREN_OPEN ||
+                    (next.type == VisualGasicTokenizer::TOKEN_OPERATOR &&
+                            (next.value == "." || next.value == "=" || next.value == "("));
+            if (identifier_use) {
+                return set_line(parse_assignment_or_call());
+            }
             advance();
             // Check if this is the standalone "Error <expr>" statement (not part of "On Error")
             if (!check(VisualGasicTokenizer::TOKEN_NEWLINE) && !check(VisualGasicTokenizer::TOKEN_EOF)) {
@@ -2025,6 +2138,17 @@ Statement* VisualGasicParser::parse_statement() {
             return nullptr;
         }
         if (val == "resume") {
+            // `resume` is also a common identifier (`resume.Disabled`, `resume = btn`).
+            // Treat those forms as a variable/call so member access is not parsed as
+            // the On Error Resume statement.
+            const VisualGasicTokenizer::Token next = peek(1);
+            const bool identifier_use =
+                    next.type == VisualGasicTokenizer::TOKEN_PAREN_OPEN ||
+                    (next.type == VisualGasicTokenizer::TOKEN_OPERATOR &&
+                            (next.value == "." || next.value == "=" || next.value == "("));
+            if (identifier_use) {
+                return set_line(parse_assignment_or_call());
+            }
             advance();
             if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("whenever") == 0) {
                 advance(); // consume "whenever"
@@ -2187,7 +2311,8 @@ Statement* VisualGasicParser::parse_statement() {
         if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("Me") == 0) {
             target = static_cast<ExpressionNode*>(register_node(new ExpressionNode())); target->type = ExpressionNode::ME;
             advance();
-        } else if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
+        } else if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+            // Keyword procedure names are legal (`Sub line`, `Call line(...)`).
             VariableNode* v = static_cast<VariableNode*>(register_node(new VariableNode())); v->name = peek().value;
             target = v;
             advance();
@@ -2924,7 +3049,9 @@ ExpressionNode* VisualGasicParser::parse_factor() {
         LiteralNode* node = static_cast<LiteralNode*>(register_node(new LiteralNode()));
         node->value = peek().value;
         advance();
-        return node;
+        // "text".StripEdges() / 12.Max(3) — leftover .member was parsed as a
+        // With-context call on Null (Runtime Error 91).
+        return parse_postfix_chain(node);
     }
     
     if (check(VisualGasicTokenizer::TOKEN_STRING_INTERP)) {
@@ -3237,41 +3364,38 @@ ExpressionNode* VisualGasicParser::parse_factor() {
     }
 
     // Check for TypeOf ... Is ... (VB6 type checking syntax)
+    // The target is a full primary/postfix expression so keyword names
+    // (`event`, `data`) and indexed values (`data("enabled")`) parse.
     if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("TypeOf") == 0) {
         advance(); // Eat TypeOf
-        
-        // Parse just the variable name, not full expression (to avoid recursion issues)
-        if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
-            error("Expected variable name after 'TypeOf'");
+
+        ExpressionNode* target = parse_factor();
+        if (!target) {
+            error("Expected expression after 'TypeOf'");
             return nullptr;
         }
-        String var_name = peek().value;
-        advance();
-        
-        VariableNode* target = static_cast<VariableNode*>(register_node(new VariableNode()));
-        target->name = var_name;
-        
+
         // Expect "Is"
         if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("Is") == 0) {
             advance(); // Eat Is
-            
+
             // Expect type name
             if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
                 String type_name = peek().value;
                 advance();
-                
+
                 // Create a binary operation node for "TypeOf x Is Type"
                 BinaryOpNode* typecheck = static_cast<BinaryOpNode*>(register_node(new BinaryOpNode()));
                 typecheck->op = "Is"; // Use "Is" as the operator
                 typecheck->left = target;
                 unregister_node(target);
-                
+
                 // Create a type node for the right side
                 VariableNode* type_node = static_cast<VariableNode*>(register_node(new VariableNode()));
                 type_node->name = type_name;
                 typecheck->right = type_node;
                 unregister_node(type_node);
-                
+
                 return typecheck;
             } else {
                 error("Expected type name after 'TypeOf ... Is'");
@@ -3280,7 +3404,7 @@ ExpressionNode* VisualGasicParser::parse_factor() {
                 return nullptr;
             }
         } else {
-            error("Expected 'Is' after 'TypeOf variable'");
+            error("Expected 'Is' after 'TypeOf expression'");
             unregister_node(target);
             delete target;
             return nullptr;
@@ -3389,7 +3513,7 @@ ExpressionNode* VisualGasicParser::parse_factor() {
             else if (check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == "]") { advance(); break; }
             else break;
         }
-        return arr;
+        return parse_postfix_chain(arr);
     }
     
     // ── Dictionary literal: {key: val, key: val, ...} ──
@@ -3412,7 +3536,7 @@ ExpressionNode* VisualGasicParser::parse_factor() {
             else if (check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == "}") { advance(); break; }
             else break;
         }
-        return dict;
+        return parse_postfix_chain(dict);
     }
     
     error("Unexpected token in expression: " + String(peek().value));
@@ -3779,7 +3903,15 @@ Statement* VisualGasicParser::parse_for() {
         advance();
     }
     
-    if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) return nullptr;
+    // Keywords such as Line are valid loop variables, matching Dim.
+    if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER) && !check(VisualGasicTokenizer::TOKEN_KEYWORD)) return nullptr;
+    if (check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+        String loop_kw = String(peek().value);
+        if (loop_kw.nocasecmp_to("In") == 0 || loop_kw.nocasecmp_to("To") == 0 ||
+                loop_kw.nocasecmp_to("Each") == 0 || loop_kw.nocasecmp_to("Next") == 0) {
+            return nullptr;
+        }
+    }
     String var_name = peek().value;
     
     // Check for "For i In list" (Python style)
@@ -3796,7 +3928,7 @@ Statement* VisualGasicParser::parse_for() {
             advance(); // Eat With
             if ((check(VisualGasicTokenizer::TOKEN_KEYWORD) || check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) && String(peek().value).nocasecmp_to("Index") == 0) {
                 advance(); // Eat Index
-                if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
+                if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
                     index_var = peek().value;
                     advance();
                 }
@@ -3829,8 +3961,7 @@ Statement* VisualGasicParser::parse_for() {
              // Handle Next
             if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("Next") == 0) {
                 advance();
-                // Optional variable name after Next
-                if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) advance();
+                consume_optional_next_variable();
                 break;
             }
             Statement* s = parse_statement();
@@ -3947,8 +4078,7 @@ Statement* VisualGasicParser::parse_for() {
             // Check for Next
             if (kw.nocasecmp_to("Next") == 0) {
                 advance();
-                // Optional variable name
-                if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) advance();
+                consume_optional_next_variable();
                 break;
             }
             
@@ -5383,6 +5513,13 @@ InterfaceDefinition* VisualGasicParser::parse_interface() {
                 if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
                     method.return_type = peek().value;
                     advance();
+                    if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
+                        advance();
+                        if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+                            advance();
+                            method.return_type += "()";
+                        }
+                    }
                 }
             }
             iface->methods.push_back(method);
@@ -6767,6 +6904,13 @@ AsyncFunctionStatement* VisualGasicParser::parse_async_function() {
         advance(); // as
         async_func->return_type = peek().value;
         advance();
+        if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
+            advance();
+            if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+                advance();
+                async_func->return_type += "()";
+            }
+        }
     }
     
     match(VisualGasicTokenizer::TOKEN_NEWLINE);
@@ -6888,7 +7032,7 @@ ParallelForStatement* VisualGasicParser::parse_parallel_for() {
     ParallelForStatement* par_for = static_cast<ParallelForStatement*>(register_node(new ParallelForStatement()));
     
     // Variable name
-    if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
+    if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER) && !check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
         error("Expected loop variable name");
         return nullptr;
     }
@@ -7261,6 +7405,13 @@ ExpressionNode* VisualGasicParser::parse_lambda() {
         if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
             lam->return_type = peek().value;
             advance();
+            if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
+                advance();
+                if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+                    advance();
+                    lam->return_type += "()";
+                }
+            }
         }
     }
     

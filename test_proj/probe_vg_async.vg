@@ -1,0 +1,11 @@
+Option Explicit
+Inherits Node
+
+Function wait_value() As Integer
+	Await GetTree().ProcessFrame
+	wait_value = 7
+End Function
+
+Sub wait_done()
+	Await GetTree().ProcessFrame
+End Sub

@@ -1,0 +1,46 @@
+' MAX_FRAMES: 30
+' Constant 1/0 must raise VB Error 11 on bytecode, AST, and JIT.
+' The assigned local is intentionally unread so DCE cannot drop the divide.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim caught As Integer
+	Dim value As Double
+	caught = 0
+	On Error Resume Next
+	value = 1.0 / 0.0
+	caught = Err.Number
+	On Error GoTo 0
+	Check(caught = 11, "float_div_zero_raises")
+
+	caught = 0
+	On Error Resume Next
+	value = 1 / 0
+	caught = Err.Number
+	On Error GoTo 0
+	Check(caught = 11, "int_div_zero_raises")
+
+	caught = 0
+	On Error Resume Next
+	value = 1 \ 0
+	caught = Err.Number
+	On Error GoTo 0
+	Check(caught = 11, "int_backslash_zero_raises")
+
+	caught = 0
+	On Error Resume Next
+	value = 1 Mod 0
+	caught = Err.Number
+	On Error GoTo 0
+	Check(caught = 11, "mod_zero_raises")
+
+	Check(7 / 2 = 3.5, "nonzero_div_still_folds")
+End Sub

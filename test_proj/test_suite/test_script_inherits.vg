@@ -1,0 +1,25 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim child As Object
+	Set child = Load("res://vg_inherit_child.vg").new()
+	Me.AddChild(child)
+	Check(CStr(child.marker) = "base", "inherit_parent_ready")
+	Check(CInt(child.hits) = 1, "inherit_parent_ready_hits")
+	Check(child.label() = "base:1", "inherit_parent_method")
+	child.ping()
+	Check(CStr(child.marker) = "child-ping", "inherit_child_override")
+	Check(CInt(child.hits) = 11, "inherit_override_uses_parent_var")
+	Check(CInt(child.extra) = 1, "inherit_child_var")
+	Check(child.label() = "child-ping:11", "inherit_parent_sees_override_state")
+	GetTree().Quit(0)
+End Sub

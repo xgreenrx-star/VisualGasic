@@ -1,0 +1,52 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim marker As String
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Static Function Answer() As Integer
+	Answer = 42
+End Function
+
+Public Static Function Twice(ByVal n As Integer) As Integer
+	Twice = n * 2
+End Function
+
+Static Function TouchMarker() As String
+	marker = "static"
+	TouchMarker = marker
+End Function
+
+Sub _Ready()
+	Dim script As Object
+	Dim inst As Object
+	marker = "instance"
+
+	Check(Answer() = 42, "static_answer")
+	Check(Twice(4) = 8, "public_static_twice")
+	Check(marker = "instance", "static_does_not_run_as_instance_setup")
+
+	Set script = Load("res://test_suite/helper_static_function.vg")
+	Check(script <> Null, "load_static_helper")
+	If script <> Null Then
+		Check(script.Add(2, 3) = 5, "script_static_add")
+		Check(script.call_static("Add", Array(4, 6)) = 10, "script_call_static")
+	End If
+
+	Set inst = script.new()
+	Check(inst <> Null, "static_helper_new")
+	If inst <> Null Then
+		Check(inst.Add(7, 1) = 8, "instance_can_call_static")
+		inst.free()
+	End If
+
+	Check(marker = "instance", "instance_marker_untouched")
+	GetTree().Quit(0)
+End Sub

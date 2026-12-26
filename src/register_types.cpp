@@ -56,6 +56,7 @@
 #include "visual_gasic_crypto.h"
 #include "visual_gasic_xml.h"
 #include "visual_gasic_zip.h"
+#include "visual_gasic_async.h"
 #ifndef VG_WEB_BUILD
 #include "visual_gasic_task.h"
 #include "visual_gasic_package.h"
@@ -164,6 +165,7 @@ void initialize_visual_gasic_module(ModuleInitializationLevel p_level) {
         ClassDB::register_class<VGRegEx>();
         ClassDB::register_class<VGRegExMatch>();
         ClassDB::register_class<VGTimer>();
+        ClassDB::register_class<VGScriptFunctionState>(); // GDScript await of VG Await
 
         // v3.0 – system-integration classes
 #ifndef VG_WEB_BUILD

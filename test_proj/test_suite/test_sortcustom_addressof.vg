@@ -1,0 +1,65 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Function LessName(ByVal a As Dictionary, ByVal b As Dictionary) As Boolean
+	LessName = CStr(a("name")).NaturalNocasecmpTo(CStr(b("name"))) < 0
+End Function
+
+Function LessText(ByVal a As String, ByVal b As String) As Boolean
+	LessText = a < b
+End Function
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim items As Array
+	Dim names As Array
+	Dim nums As Array
+	Dim first As Dictionary
+	Dim second As Dictionary
+	Dim third As Dictionary
+	Dim cmp As Integer
+	Dim direct As Boolean
+	Dim via_call As Variant
+	Dim cb As Variant
+	first = New Dictionary
+	first("name") = "THIRD"
+	second = New Dictionary
+	second("name") = "A"
+	third = New Dictionary
+	third("name") = "MID"
+	items = Array()
+	items.Append(first)
+	items.Append(second)
+	items.Append(third)
+	cmp = "A".NaturalNocasecmpTo("B")
+	Check(cmp < 0, "natural_nocasecmp_a_before_b")
+	direct = LessName(second, first)
+	Check(direct, "direct_lessname_a_before_third")
+	Set cb = AddressOf LessName
+	via_call = cb.Call(second, first)
+	Check(CBool(via_call), "callable_lessname_a_before_third")
+	items.SortCustom(AddressOf LessName)
+	Check(CStr(items(0)("name")) = "A" And CStr(items(1)("name")) = "MID" And CStr(items(2)("name")) = "THIRD", "sortcustom_dict_addressof")
+	names = Array()
+	names.Append("c")
+	names.Append("a")
+	names.Append("b")
+	names.SortCustom(AddressOf LessText)
+	Check(CStr(names(0)) = "a" And CStr(names(1)) = "b" And CStr(names(2)) = "c", "sortcustom_string_addressof")
+	nums = Array()
+	nums.Append(3)
+	nums.Append(1)
+	nums.Append(2)
+	nums.Sort()
+	Check(CInt(nums(0)) = 1 And CInt(nums(1)) = 2 And CInt(nums(2)) = 3, "array_sort_mutates_variable")
+	nums.Clear()
+	Check(nums.Size() = 0, "array_clear_mutates_variable")
+	GetTree().Quit(0)
+End Sub

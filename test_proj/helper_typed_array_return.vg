@@ -1,0 +1,10 @@
+Option Explicit
+Inherits Node
+
+Function busy_reasons() As String()
+	Dim reasons As Array
+	reasons = Array()
+	reasons.Append("Service request check")
+	reasons.Append("Labor dashboard")
+	busy_reasons = reasons
+End Function

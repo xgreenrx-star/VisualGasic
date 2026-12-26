@@ -1,0 +1,25 @@
+' MAX_FRAMES: 30
+' ChrW must return Unicode characters above Latin-1, including the UTF-8 BOM.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim bom As String
+	Dim euro As String
+	bom = ChrW(&HFEFF)
+	euro = ChrW(8364)
+	Check(ChrW(65) = "A", "chrw_ascii")
+	Check(Len(bom) = 1 And AscW(bom) = 65279, "chrw_bom")
+	Check("TAG-1".BeginsWith(bom) = False, "bom_does_not_match_plain_text")
+	Check((bom & "TAG-1").BeginsWith(bom), "bom_prefix_detected")
+	Check(Len(euro) = 1 And AscW(euro) = 8364, "chrw_euro")
+	Check(Len(Chr(8364)) = 0, "chr_still_latin1")
+	GetTree().Quit(0)
+End Sub

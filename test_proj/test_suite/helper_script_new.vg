@@ -1,0 +1,12 @@
+Option Explicit
+Inherits Node
+
+Dim marker As String
+
+Sub _Ready()
+	marker = "ready"
+End Sub
+
+Function Ping() As String
+	Ping = "pong"
+End Function

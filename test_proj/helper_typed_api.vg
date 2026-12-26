@@ -1,0 +1,23 @@
+Option Explicit
+Inherits Node
+
+Dim title As String
+Dim items As Array
+Dim payload As Dictionary
+Dim dirty As Boolean
+Dim extra As Variant
+
+Function collect_dict() As Dictionary
+	Dim item As Dictionary
+	item = New Dictionary
+	item("title") = title
+	collect_dict = item
+End Function
+
+Function item_count() As Integer
+	item_count = items.Size()
+End Function
+
+Sub mark_dirty()
+	dirty = True
+End Sub

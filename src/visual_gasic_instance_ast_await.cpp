@@ -31,6 +31,95 @@ void visit_ast_blocks(Statement *statement, Visitor visit) {
 	}
 }
 
+void scan_expr_calls(ExpressionNode *expr, Vector<String> &calls);
+void scan_stmt_calls(Statement *statement, Vector<String> &calls);
+
+void scan_expr_calls(ExpressionNode *expr, Vector<String> &calls) {
+	if (!expr) return;
+	switch (expr->type) {
+		case ExpressionNode::EXPRESSION_CALL: {
+			auto *call = static_cast<CallExpression *>(expr);
+			if (!call->method_name.is_empty() && !calls.has(call->method_name)) calls.push_back(call->method_name);
+			scan_expr_calls(call->base_object, calls);
+			for (ExpressionNode *arg : call->arguments) scan_expr_calls(arg, calls);
+			break;
+		}
+		case ExpressionNode::BINARY_OP: {
+			auto *bin = static_cast<BinaryOpNode *>(expr);
+			scan_expr_calls(bin->left, calls);
+			scan_expr_calls(bin->right, calls);
+			break;
+		}
+		case ExpressionNode::UNARY_OP:
+			scan_expr_calls(static_cast<UnaryOpNode *>(expr)->operand, calls);
+			break;
+		case ExpressionNode::MEMBER_ACCESS:
+			scan_expr_calls(static_cast<MemberAccessNode *>(expr)->base_object, calls);
+			break;
+		case ExpressionNode::ARRAY_ACCESS: {
+			auto *aa = static_cast<ArrayAccessNode *>(expr);
+			if (aa->base && aa->base->type == ExpressionNode::VARIABLE) {
+				String name = static_cast<VariableNode *>(aa->base)->name;
+				if (!calls.has(name)) calls.push_back(name);
+			}
+			scan_expr_calls(aa->base, calls);
+			for (ExpressionNode *idx : aa->indices) scan_expr_calls(idx, calls);
+			break;
+		}
+		case ExpressionNode::EXPRESSION_IIF: {
+			auto *iif = static_cast<IIfNode *>(expr);
+			scan_expr_calls(iif->condition, calls);
+			scan_expr_calls(iif->true_part, calls);
+			scan_expr_calls(iif->false_part, calls);
+			break;
+		}
+		case ExpressionNode::OPTIONAL_ACCESS: {
+			auto *opt = static_cast<OptionalAccessExpression *>(expr);
+			scan_expr_calls(opt->object_expression, calls);
+			for (ExpressionNode *arg : opt->arguments) scan_expr_calls(arg, calls);
+			break;
+		}
+		case ExpressionNode::NEW: {
+			auto *n = static_cast<NewNode *>(expr);
+			for (ExpressionNode *arg : n->args) scan_expr_calls(arg, calls);
+			break;
+		}
+		default:
+			break;
+	}
+}
+
+void scan_stmt_calls(Statement *statement, Vector<String> &calls) {
+	if (!statement) return;
+	if (statement->type == STMT_CALL) {
+		auto *call = static_cast<CallStatement *>(statement);
+		if (!call->method_name.is_empty() && !calls.has(call->method_name)) calls.push_back(call->method_name);
+		scan_expr_calls(call->base_object, calls);
+		for (ExpressionNode *arg : call->arguments) scan_expr_calls(arg, calls);
+	} else if (statement->type == STMT_ASSIGNMENT) {
+		auto *assign = static_cast<AssignmentStatement *>(statement);
+		scan_expr_calls(assign->target, calls);
+		scan_expr_calls(assign->value, calls);
+	} else if (statement->type == STMT_PRINT) {
+		auto *print = static_cast<PrintStatement *>(statement);
+		scan_expr_calls(print->expression, calls);
+		for (ExpressionNode *arg : print->extra_expressions) scan_expr_calls(arg, calls);
+	} else if (statement->type == STMT_RETURN) {
+		scan_expr_calls(static_cast<ReturnStatement *>(statement)->return_value, calls);
+	} else if (statement->type == STMT_AWAIT) {
+		scan_expr_calls(static_cast<AwaitStatement *>(statement)->expression, calls);
+	} else if (statement->type == STMT_IF) {
+		auto *s = static_cast<IfStatement *>(statement);
+		scan_expr_calls(s->condition, calls);
+		for (Statement *child : s->then_branch) scan_stmt_calls(child, calls);
+		for (Statement *child : s->else_branch) scan_stmt_calls(child, calls);
+		return;
+	}
+	visit_ast_blocks(statement, [&](const Vector<Statement *> &body) {
+		for (Statement *child : body) scan_stmt_calls(child, calls);
+	});
+}
+
 void scan_await(const Vector<Statement *> &statements, bool &has_await, Vector<String> &locals, Vector<String> *declarations = nullptr) {
 	for (Statement *statement : statements) {
 		if (!statement) continue;
@@ -68,6 +157,28 @@ const VisualGasicInstance::AstAwaitInfo &VisualGasicInstance::get_ast_await_info
 		if (function->type == SubDefinition::TYPE_FUNCTION) info.locals.push_back(function->name);
 		Vector<String> declarations = info.locals;
 		scan_await(function->statements, info.has_await, info.locals, &declarations);
+		ast_await_info.insert(function, info);
+		if (!info.has_await) {
+			Vector<String> calls;
+			for (Statement *statement : function->statements) scan_stmt_calls(statement, calls);
+			for (const String &call_name : calls) {
+				SubDefinition *callee = nullptr;
+				if (script.is_valid() && script->ast_root) {
+					for (SubDefinition *candidate : script->ast_root->subs) {
+						if (candidate && candidate->name.nocasecmp_to(call_name) == 0) {
+							callee = candidate;
+							break;
+						}
+					}
+				}
+				if (!callee) callee = find_imported_sub(call_name);
+				if (callee && callee != function && get_ast_await_info(callee).has_await) {
+					info.has_await = true;
+					break;
+				}
+			}
+			if (info.has_await) ast_await_info[function] = info;
+		}
 		Vector<String> unique;
 		for (const String &name : info.locals) {
 			bool module_global = false;
@@ -80,7 +191,7 @@ const VisualGasicInstance::AstAwaitInfo &VisualGasicInstance::get_ast_await_info
 			if (!unique.has(name)) unique.push_back(name);
 		}
 		info.locals = unique;
-		ast_await_info.insert(function, info);
+		ast_await_info[function] = info;
 	}
 	return ast_await_info[function];
 }
@@ -91,7 +202,6 @@ bool VisualGasicInstance::suspend_ast_coroutine(AstCoroutine &coroutine, const V
 		raise_error("Await requires an owner inside a SceneTree", 5);
 		return false;
 	}
-	Callable callback = Callable(owner, "_vg_resume_ast").bind(coroutine.id);
 	Object *source = nullptr;
 	StringName signal_name;
 	Ref<SceneTreeTimer> timer;
@@ -110,7 +220,15 @@ bool VisualGasicInstance::suspend_ast_coroutine(AstCoroutine &coroutine, const V
 		signal_name = "timeout";
 	} else if (awaited.get_type() == Variant::OBJECT) {
 		source = awaited;
-		if (source && source->has_method("get_is_complete")) {
+		if (source && (source->get_class() == "GDScriptFunctionState" ||
+				String(source->get_class()).contains("FunctionState"))) {
+			const int64_t state_id = (int64_t)source->get_instance_id();
+			if (gdscript_function_await_results.has(state_id)) {
+				return false;
+			}
+			coroutine.awaited = awaited;
+			signal_name = "completed";
+		} else if (source && source->has_method("get_is_complete")) {
 			if (task_finished(source)) {
 				if (source->has_method("get_is_failed") && (bool)source->call("get_is_failed")) {
 					raise_error(String(source->call("get_error")), 5);
@@ -134,15 +252,68 @@ bool VisualGasicInstance::suspend_ast_coroutine(AstCoroutine &coroutine, const V
 	coroutine.contexts = with_stack;
 	coroutine.error = error_state;
 	ast_coroutines.push_back(coroutine);
-	Error err = source->connect(signal_name, callback, Object::CONNECT_ONE_SHOT);
-	if (err != OK) {
+	if (!connect_await_signal(source, signal_name, coroutine.id, true)) {
 		ast_coroutines.remove_at(ast_coroutines.size() - 1);
-		raise_error("Cannot connect Await continuation (Error " + String::num_int64(err) + ")", 5);
+		raise_error("Cannot connect Await continuation", 5);
 		return false;
 	}
-	// Completion may race the connection; the ID makes a second notification harmless.
-	if (coroutine.awaited.get_type() == Variant::OBJECT && task_finished(source)) callback.call_deferred();
+	// Completion may race the connection; a second dispatch is harmless once
+	// the waiter list for this signal has already been consumed.
+	if (coroutine.awaited.get_type() == Variant::OBJECT && source && source->has_method("get_is_complete") && task_finished(source)) {
+		Array packed;
+		packed.push_back((int64_t)source->get_instance_id());
+		packed.push_back(String(signal_name));
+		Callable(owner, "_vg_dispatch_await").bind(packed).call_deferred();
+	}
 	return true;
+}
+
+bool VisualGasicInstance::connect_await_signal(Object *source, const StringName &signal_name, int64_t id, bool is_ast) {
+	if (!owner || !source || signal_name == StringName()) return false;
+	const uint64_t source_id = source->get_instance_id();
+	for (int i = 0; i < await_signal_waits.size(); i++) {
+		if (await_signal_waits[i].source_id == source_id && await_signal_waits[i].signal_name == signal_name) {
+			if (is_ast) await_signal_waits.write[i].ast_ids.push_back(id);
+			else await_signal_waits.write[i].bytecode_ids.push_back(id);
+			return true;
+		}
+	}
+	AwaitSignalWait wait;
+	wait.source_id = source_id;
+	wait.signal_name = signal_name;
+	if (is_ast) wait.ast_ids.push_back(id);
+	else wait.bytecode_ids.push_back(id);
+	await_signal_waits.push_back(wait);
+	Array packed;
+	packed.push_back((int64_t)source_id);
+	packed.push_back(String(signal_name));
+	Callable callback = Callable(owner, "_vg_dispatch_await").bind(packed);
+	Error err = source->connect(signal_name, callback, Object::CONNECT_ONE_SHOT);
+	if (err != OK) {
+		await_signal_waits.remove_at(await_signal_waits.size() - 1);
+		return false;
+	}
+	return true;
+}
+
+void VisualGasicInstance::dispatch_await_signal(int64_t source_id, const StringName &signal_name, const Variant &completed_value) {
+	gdscript_function_await_results[source_id] = completed_value;
+	int found = -1;
+	for (int i = 0; i < await_signal_waits.size(); i++) {
+		if (await_signal_waits[i].source_id == (uint64_t)source_id && await_signal_waits[i].signal_name == signal_name) {
+			found = i;
+			break;
+		}
+	}
+	if (found < 0) return;
+	AwaitSignalWait wait = await_signal_waits[found];
+	await_signal_waits.remove_at(found);
+	for (int i = 0; i < wait.bytecode_ids.size(); i++) {
+		_resume_coroutine(wait.bytecode_ids[i]);
+	}
+	for (int i = 0; i < wait.ast_ids.size(); i++) {
+		resume_ast_coroutine(wait.ast_ids[i]);
+	}
 }
 
 void VisualGasicInstance::resume_ast_coroutine(int64_t id) {
@@ -151,6 +322,16 @@ void VisualGasicInstance::resume_ast_coroutine(int64_t id) {
 	if (index < 0) return;
 	AstCoroutine coroutine = ast_coroutines[index];
 	ast_coroutines.remove_at(index);
+	if (coroutine.join_target_id != 0) {
+		Variant joined;
+		if (await_completed_results.has(coroutine.join_target_id)) {
+			joined = await_completed_results[coroutine.join_target_id];
+		}
+		coroutine.call_record.push_back({joined, true});
+		coroutine.replaying_calls = true;
+		coroutine.call_replay_cursor = 0;
+		coroutine.join_target_id = 0;
+	}
 	Dictionary previous;
 	for (const String &name : coroutine.local_names) {
 		if (variables.has(name)) previous[name] = variables[name];
@@ -176,6 +357,9 @@ void VisualGasicInstance::resume_ast_coroutine(int64_t id) {
 	}
 	run_ast_coroutine(coroutine);
 	if (error_state.has_error && error_state.mode == ErrorState::NONE) report_unhandled_error(coroutine.function->name);
+	if (!ast_coroutine_still_suspended(coroutine.id)) {
+		complete_await_coroutine(coroutine.id, ast_function_result(coroutine.function));
+	}
 	for (const String &name : coroutine.local_names) {
 		if (previous.has(name)) variables[name] = previous[name];
 		else variables.erase(name);
@@ -187,6 +371,8 @@ void VisualGasicInstance::resume_ast_coroutine(int64_t id) {
 }
 
 void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
+	AstCoroutine *previous_active = active_ast_coroutine;
+	active_ast_coroutine = &coroutine;
 	auto push_body = [&](const Vector<Statement *> &body) {
 		AstAwaitFrame frame;
 		frame.statements = body;
@@ -239,13 +425,50 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 			if (!statement) continue;
 			debug_state.current_line = statement->line;
 			debug_state.merged_line = statement->line;
+			if (!coroutine.replaying_calls) {
+				coroutine.call_record.clear();
+				coroutine.call_replay_cursor = 0;
+			} else {
+				coroutine.call_replay_cursor = 0;
+			}
 			if (statement->type == STMT_AWAIT) {
-				Variant awaited = evaluate_expression(static_cast<AwaitStatement *>(statement)->expression);
-				if (!error_state.has_error && suspend_ast_coroutine(coroutine, awaited)) return;
+				ExpressionNode *await_expr = static_cast<AwaitStatement *>(statement)->expression;
+				const bool from_call = await_expr && (await_expr->type == ExpressionNode::EXPRESSION_CALL ||
+						await_expr->type == ExpressionNode::ARRAY_ACCESS);
+				Variant awaited = evaluate_expression(await_expr);
+				if (ast_join_pending) {
+					ast_join_pending = false;
+					frame.index--;
+					active_ast_coroutine = previous_active;
+					return;
+				}
+				if (!error_state.has_error && from_call && awaited.get_type() != Variant::SIGNAL) {
+					Object *task = awaited.get_type() == Variant::OBJECT ? Object::cast_to<Object>(awaited) : nullptr;
+					const bool recognized_task = task && (task->has_method("get_is_complete") || task->has_method("get_is_running") ||
+							task->get_class() == "GDScriptFunctionState" || String(task->get_class()).contains("FunctionState"));
+					if (!recognized_task) {
+						coroutine.replaying_calls = false;
+						coroutine.call_record.clear();
+						coroutine.call_replay_cursor = 0;
+						continue;
+					}
+				}
+				if (!error_state.has_error && suspend_ast_coroutine(coroutine, awaited)) {
+					active_ast_coroutine = previous_active;
+					return;
+				}
 			} else if (statement->type == STMT_IF) {
 				auto *s = static_cast<IfStatement *>(statement);
 				bool condition = evaluate_expression(s->condition).booleanize();
+				if (ast_join_pending) {
+					ast_join_pending = false;
+					frame.index--;
+					active_ast_coroutine = previous_active;
+					return;
+				}
 				if (!error_state.has_error) push_body(condition ? s->then_branch : s->else_branch);
+				coroutine.replaying_calls = false;
+				coroutine.call_record.clear();
 			} else if (statement->type == STMT_FOR || statement->type == STMT_FOR_EACH ||
 					statement->type == STMT_WHILE || statement->type == STMT_DO ||
 					statement->type == STMT_TRY || statement->type == STMT_WITH) {
@@ -255,6 +478,12 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 			} else if (statement->type == STMT_SELECT) {
 				auto *s = static_cast<SelectStatement *>(statement);
 				Variant value = evaluate_expression(s->expression);
+				if (ast_join_pending) {
+					ast_join_pending = false;
+					frame.index--;
+					active_ast_coroutine = previous_active;
+					return;
+				}
 				for (CaseBlock *block : s->cases) {
 					bool match = block->is_else;
 					for (int j = 0; !match && j < block->values.size(); j++) {
@@ -283,6 +512,15 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 				visit_ast_blocks(statement, [&](const Vector<Statement *> &body) { scan_await(body, nested_await, ignored); });
 				if (nested_await) raise_error("Await is not supported in this statement context", 5);
 				else execute_statement(statement);
+				if (ast_join_pending) {
+					ast_join_pending = false;
+					frame.index--;
+					active_ast_coroutine = previous_active;
+					return;
+				}
+				coroutine.replaying_calls = false;
+				coroutine.call_record.clear();
+				coroutine.call_replay_cursor = 0;
 				if (jump_target >= 0 && coroutine.frames.size() == 1) {
 					coroutine.frames.write[0].index = jump_target + 1;
 					jump_target = -1;
@@ -361,6 +599,11 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 				Variant start = evaluate_expression(s->from_val);
 				frame.limit = evaluate_expression(s->to_val);
 				frame.step = s->step_val ? evaluate_expression(s->step_val) : Variant(1);
+				if (ast_join_pending) {
+					ast_join_pending = false;
+					active_ast_coroutine = previous_active;
+					return;
+				}
 				assign_variable(s->variable_name, start); frame.phase = 1;
 			} else {
 				Variant result; bool valid = false;
@@ -392,17 +635,157 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 		} else if (control->type == STMT_WHILE) {
 			auto *s = static_cast<WhileStatement *>(control);
 			bool condition = evaluate_expression(s->condition).booleanize();
+			if (ast_join_pending) {
+				ast_join_pending = false;
+				active_ast_coroutine = previous_active;
+				return;
+			}
 			if (!error_state.has_error && condition) { push_body(s->body); continue; }
 		} else if (control->type == STMT_DO) {
 			auto *s = static_cast<DoStatement *>(control);
 			bool enter = true;
 			if (s->condition_type != DoStatement::NONE && (!s->is_post_condition || frame.phase != 0)) {
 				bool condition = evaluate_expression(s->condition).booleanize();
+				if (ast_join_pending) {
+					ast_join_pending = false;
+					active_ast_coroutine = previous_active;
+					return;
+				}
 				enter = s->condition_type == DoStatement::WHILE ? condition : !condition;
 			}
 			frame.phase = 1;
 			if (!error_state.has_error && enter) { push_body(s->body); continue; }
 		}
 		coroutine.frames.remove_at(top);
+	}
+	active_ast_coroutine = previous_active;
+}
+
+bool VisualGasicInstance::ast_coroutine_still_suspended(int64_t id) const {
+	for (int i = 0; i < ast_coroutines.size(); i++) {
+		if (ast_coroutines[i].id == id) return true;
+	}
+	return false;
+}
+
+Variant VisualGasicInstance::ast_function_result(SubDefinition *function) const {
+	if (!function || function->type != SubDefinition::TYPE_FUNCTION) {
+		return Variant();
+	}
+	if (variables.has(function->name)) {
+		return variables[function->name];
+	}
+	return Variant();
+}
+
+bool VisualGasicInstance::try_replay_ast_call(Variant &r_ret, bool &r_found) {
+	if (!active_ast_coroutine || !active_ast_coroutine->replaying_calls) {
+		return false;
+	}
+	if (active_ast_coroutine->call_replay_cursor >= active_ast_coroutine->call_record.size()) {
+		return false;
+	}
+	const AstCallRecord &record = active_ast_coroutine->call_record[active_ast_coroutine->call_replay_cursor++];
+	r_ret = record.result;
+	r_found = record.found;
+	return true;
+}
+
+void VisualGasicInstance::record_ast_call(const Variant &p_ret, bool p_found) {
+	if (!active_ast_coroutine || active_ast_coroutine->replaying_calls) {
+		return;
+	}
+	AstCallRecord record;
+	record.result = p_ret;
+	record.found = p_found;
+	active_ast_coroutine->call_record.push_back(record);
+}
+
+bool VisualGasicInstance::suspend_ast_for_join(AstCoroutine &coroutine, int64_t target_id) {
+	coroutine.locals.clear();
+	for (const String &name : coroutine.local_names) {
+		if (variables.has(name)) coroutine.locals[name] = variables[name];
+	}
+	coroutine.contexts = with_stack;
+	coroutine.error = error_state;
+	coroutine.join_target_id = target_id;
+	ast_coroutines.push_back(coroutine);
+	register_await_join(target_id, coroutine.id, true);
+	return true;
+}
+
+void VisualGasicInstance::register_await_join(int64_t target_id, int64_t waiter_id, bool waiter_is_ast) {
+	if (await_completed_results.has(target_id)) {
+		Variant result = await_completed_results[target_id];
+		if (waiter_is_ast) {
+			for (int i = 0; i < ast_coroutines.size(); i++) {
+				if (ast_coroutines[i].id == waiter_id) {
+					ast_coroutines.write[i].join_target_id = target_id;
+					break;
+				}
+			}
+			resume_ast_coroutine(waiter_id);
+		} else {
+			for (int i = 0; i < coroutine_stack.size(); i++) {
+				if (coroutine_stack[i].id == waiter_id) {
+					coroutine_stack.write[i].join_ready = true;
+					coroutine_stack.write[i].join_result = result;
+					break;
+				}
+			}
+			_resume_coroutine(waiter_id);
+		}
+		return;
+	}
+	AwaitJoinWaiter waiter;
+	waiter.waiter_id = waiter_id;
+	waiter.waiter_is_ast = waiter_is_ast;
+	await_join_waiters[target_id].push_back(waiter);
+}
+
+Variant VisualGasicInstance::wrap_external_async_result(const Variant &p_ret) {
+	const int64_t id = pending_await_join_id;
+	if (id == 0) {
+		return p_ret;
+	}
+	pending_await_join_id = 0;
+	if (await_completed_results.has(id)) {
+		return await_completed_results[id];
+	}
+	Ref<VGScriptFunctionState> state;
+	state.instantiate();
+	gdscript_await_states[id] = state;
+	return Signal(state.ptr(), "completed");
+}
+
+void VisualGasicInstance::complete_await_coroutine(int64_t id, const Variant &result) {
+	if (id == 0) return;
+	await_completed_results[id] = result;
+	if (gdscript_await_states.has(id)) {
+		Ref<VGScriptFunctionState> state = gdscript_await_states[id];
+		gdscript_await_states.erase(id);
+		if (state.is_valid()) {
+			state->finish(result);
+		}
+	}
+	if (!await_join_waiters.has(id)) {
+		return;
+	}
+	Vector<AwaitJoinWaiter> waiters = await_join_waiters[id];
+	await_join_waiters.erase(id);
+	for (int i = 0; i < waiters.size(); i++) {
+		const AwaitJoinWaiter &waiter = waiters[i];
+		if (waiter.waiter_is_ast) {
+			resume_ast_coroutine(waiter.waiter_id);
+		} else {
+			for (int c = 0; c < coroutine_stack.size(); c++) {
+				if (coroutine_stack[c].id == waiter.waiter_id) {
+					coroutine_stack.write[c].join_ready = true;
+					coroutine_stack.write[c].join_result = result;
+					break;
+				}
+			}
+			_resume_coroutine(waiter.waiter_id);
+		}
 	}
 }

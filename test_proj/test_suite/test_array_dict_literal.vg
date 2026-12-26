@@ -1,0 +1,59 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Const RESULTS As Variant = ["Pass", "N/A", "Fail"]
+Const COLORS As Dictionary = {"Pass": [1, 2], "Fail": [3, 4]}
+Const KEYS As Dictionary = {KEY_P: "Pass", KEY_N: "N/A"}
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim items As Variant
+	Dim choice As Variant
+	Dim n As Integer
+	Dim joined As String
+	Dim pair As Variant
+	Dim d As Dictionary
+	Dim nested As Variant
+
+	items = [1, 2, 3]
+	Check(TypeName(items) = "Array" And items.Size() = 3 And CInt(items(1)) = 2, "array_literal_ints")
+
+	items = ["Pass", "N/A", "Fail"]
+	n = 0
+	joined = ""
+	For Each choice In items
+		n = n + 1
+		joined = joined & CStr(choice)
+	Next
+	Check(n = 3 And joined = "PassN/AFail", "foreach_array_literal")
+
+	pair = [7, "Pass"]
+	Check(TypeName(pair) = "Array" And CInt(pair(0)) = 7 And CStr(pair(1)) = "Pass", "array_literal_runtime_values")
+
+	d = New Dictionary
+	d = {"a": 1, "b": 2}
+	Check(TypeName(d) = "Dictionary" And CInt(d("a")) = 1 And CInt(d("b")) = 2, "dict_literal")
+
+	Check(TypeName(RESULTS) = "Array" And RESULTS.Size() = 3 And CStr(RESULTS(0)) = "Pass", "const_array_literal")
+	n = 0
+	For Each choice In RESULTS
+		n = n + 1
+	Next
+	Check(n = 3, "foreach_const_array_literal")
+
+	Check(TypeName(COLORS) = "Dictionary", "const_dict_literal")
+	Set nested = COLORS("Pass")
+	Check(TypeName(nested) = "Array" And CInt(nested(0)) = 1 And CInt(nested(1)) = 2, "const_dict_nested_array")
+	Check(CStr(KEYS(KEY_P)) = "Pass" And CStr(KEYS(KEY_N)) = "N/A", "const_dict_engine_keys")
+
+	Const VALUES As Dictionary = {KEY_F: "Fail"}
+	Check(CStr(VALUES(KEY_F)) = "Fail", "const_dict_values_shadow")
+	GetTree().Quit(0)
+End Sub

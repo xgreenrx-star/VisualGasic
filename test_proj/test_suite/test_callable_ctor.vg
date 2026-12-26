@@ -1,0 +1,29 @@
+' MAX_FRAMES: 20
+Option Explicit
+
+Dim hits As Integer
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub Mark()
+	hits = hits + 1
+End Sub
+
+Sub _Ready()
+	Dim empty As Variant
+	Dim bound As Variant
+	hits = 0
+	empty = Callable()
+	Check(Not empty.IsValid(), "callable_empty_invalid")
+	bound = Callable(Me, "Mark")
+	Check(bound.IsValid(), "callable_bound_valid")
+	bound.Call()
+	Check(hits = 1, "callable_bound_call")
+	GetTree().Quit(0)
+End Sub

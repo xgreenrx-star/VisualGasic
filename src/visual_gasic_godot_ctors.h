@@ -16,6 +16,7 @@
 #include <godot_cpp/variant/node_path.hpp>
 #include <godot_cpp/variant/string_name.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/callable.hpp>
 
 // Godot built-in types that can be constructed via type-constructor syntax
 // (e.g., Vector2(x, y), Rect2i(x, y, w, h), Color(r, g, b, a))
@@ -39,6 +40,7 @@ static const char* GODOT_TYPE_CONSTRUCTORS[] = {
     "nodepath",
     "stringname",
     "rid",
+    "callable",
     nullptr  // sentinel
 };
 
@@ -65,6 +67,7 @@ enum GodotCtorKind : int8_t {
     GODOT_CTOR_NODEPATH,
     GODOT_CTOR_STRINGNAME,
     GODOT_CTOR_RID,
+    GODOT_CTOR_CALLABLE,
 };
 
 // Case-insensitive name → kind.  One nocasecmp_to per table entry; no
@@ -155,7 +158,23 @@ inline Variant construct_godot_type_by_kind(GodotCtorKind kind, const Array& arg
     if (kind == GODOT_CTOR_COLOR) {
         if (args.size() >= 4) return Color((float)args[0], (float)args[1], (float)args[2], (float)args[3]);
         if (args.size() >= 3) return Color((float)args[0], (float)args[1], (float)args[2], 1.0f);
+        if (args.size() == 2 && args[0].get_type() == Variant::STRING) {
+            String s = args[0];
+            float alpha = (float)args[1];
+            if (s.begins_with("#")) return Color::html(s);
+            Color named = Color::named(s);
+            named.a = alpha;
+            return named;
+        }
         if (args.size() >= 1) {
+            if (args[0].get_type() == Variant::STRING) {
+                String s = args[0];
+                if (s.begins_with("#")) return Color::html(s);
+                return Color::named(s);
+            }
+            if (args[0].get_type() == Variant::COLOR) {
+                return args[0];
+            }
             float v = (float)args[0];
             return Color(v, v, v, 1.0f);
         }
@@ -248,6 +267,16 @@ inline Variant construct_godot_type_by_kind(GodotCtorKind kind, const Array& arg
 
     if (kind == GODOT_CTOR_RID) {
         return RID();
+    }
+
+    if (kind == GODOT_CTOR_CALLABLE) {
+        if (args.size() >= 2 && args[0].get_type() == Variant::OBJECT) {
+            return Callable(Object::cast_to<Object>(args[0]), StringName(String(args[1])));
+        }
+        if (args.size() == 1 && args[0].get_type() == Variant::CALLABLE) {
+            return args[0];
+        }
+        return Callable();
     }
 
     if (kind == GODOT_CTOR_AABB) {

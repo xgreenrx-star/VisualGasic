@@ -1,0 +1,44 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim seen As String
+
+Sub line(ByVal message As String)
+	seen = message
+End Sub
+
+Sub begin(ByVal step As String, Optional ByVal detail As String = "")
+	If detail = "" Then
+		Call line("START " & step)
+	Else
+		Call line("START " & step & "  " & detail)
+	End If
+End Sub
+
+Sub finish(ByVal step As String, ByVal outcome As String)
+	Call line("END   " & step & "  " & outcome)
+End Sub
+
+Sub _Ready()
+	Call begin("lookup")
+	If seen = "START lookup" Then
+		Print "PASS: call_keyword_line"
+	Else
+		Print "FAIL: call_keyword_line"
+	End If
+
+	Call begin("lookup", "WO1")
+	If seen = "START lookup  WO1" Then
+		Print "PASS: call_keyword_line_concat"
+	Else
+		Print "FAIL: call_keyword_line_concat"
+	End If
+
+	Call finish("lookup", "ok")
+	If seen = "END   lookup  ok" Then
+		Print "PASS: call_keyword_step_param"
+	Else
+		Print "FAIL: call_keyword_step_param"
+	End If
+	GetTree().Quit(0)
+End Sub

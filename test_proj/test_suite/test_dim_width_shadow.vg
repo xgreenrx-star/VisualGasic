@@ -1,0 +1,22 @@
+' MAX_FRAMES: 30
+Option Explicit
+Inherits Control
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim width As Integer
+	Dim before As Double
+	Me.Size = Vector2(400, 240)
+	before = Me.Size.x
+	width = 159
+	Check(width = 159, "local_width_keeps_assigned_value")
+	Check(Abs(Me.Size.x - before) < 0.01, "local_width_does_not_resize_owner")
+	GetTree().Quit(0)
+End Sub

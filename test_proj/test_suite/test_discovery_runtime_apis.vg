@@ -1,0 +1,106 @@
+' MAX_FRAMES: 90
+Option Explicit
+
+Dim deferred_hit As Boolean
+Dim lambda_hits As Integer
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function WaitDict() As Dictionary
+	Dim out As Dictionary
+	Await 0
+	out = New Dictionary
+	out("ok") = True
+	WaitDict = out
+End Function
+
+Sub MarkDeferred()
+	deferred_hit = True
+End Sub
+
+Sub _Ready()
+	Dim result As Dictionary
+	Dim parsed As Variant
+	Dim text As String
+	Dim input As Object
+	Dim sides As Variant
+	Dim side As Variant
+	Dim n As Integer
+	Dim tag As String
+	Dim pid As Integer
+	Dim args As Variant
+	Dim py As String
+	deferred_hit = False
+	lambda_hits = 0
+
+	result = WaitDict()
+	Check(TypeOf result Is Dictionary And result("ok") = True, "await_function_returns_dict")
+
+	n = 0
+	Do While n < 2
+		Await 0
+		n = n + 1
+	Loop
+	Check(n = 2, "await_inside_do_while")
+
+	text = JSON.Stringify({"ok": True, "n": 3})
+	parsed = JSON.ParseString(text)
+	Check(TypeOf parsed Is Dictionary And parsed("n") = 3, "json_stringify_parse")
+
+	Set sides = Array()
+	sides.Append("left")
+	sides.Append("right")
+	n = 0
+	For Each input In sides
+		n = n + 1
+	Next
+	Check(n = 2, "foreach_keyword_input")
+
+	n = 0
+	For Each input In sides
+		n = n + 1
+	Next input
+	Check(n = 2, "foreach_next_keyword_input")
+
+	tag = CStr(7).PadZeros(4)
+	Check(tag = "0007", "string_pad_zeros")
+
+	Dim lines As Variant
+	Set lines = Array()
+	lines.Append("a")
+	lines.Append("b")
+	Check(Join(lines, Chr(10)) = "a" & Chr(10) & "b", "join_array")
+
+	CallDeferred("MarkDeferred")
+	Await 0
+	Check(deferred_hit, "call_deferred_method")
+
+	Dim btn As Object
+	Set btn = Button.new()
+	Me.AddChild(btn)
+	Connect btn, "pressed", Lambda()
+		lambda_hits = lambda_hits + 1
+	End Lambda
+	btn.EmitSignal("pressed")
+	Check(lambda_hits = 1, "lambda_button_pressed")
+
+	py = "/home/Commodore/Documents/VisualGasic/local_projects/infoview_companion/.venv_worker/bin/python"
+	Set args = PackedStringArray()
+	args.Append("-c")
+	args.Append("print('ok')")
+	pid = OS.CreateProcess(py, args)
+	Check(pid > 0, "os_create_process")
+	If pid > 0 Then
+		Do While OS.IsProcessRunning(pid)
+			Await 0.05
+		Loop
+	End If
+
+	GetTree().Quit(0)
+End Sub

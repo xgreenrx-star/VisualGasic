@@ -99,6 +99,10 @@ struct ExpressionNode {
     virtual ExpressionNode* duplicate() {
         return nullptr; // Base impl returns null or handle unknown types gracefully
     }
+    // ArrayLiteralNode / DictLiteralNode reuse LITERAL. These distinguish them
+    // from LiteralNode so bytecode compilation does not read a missing `value`.
+    virtual bool is_array_literal() const { return false; }
+    virtual bool is_dict_literal() const { return false; }
 };
 
 struct NewNode : public ExpressionNode {
@@ -738,6 +742,8 @@ struct SubDefinition : public ASTNode {
     // first call so call_internal() can skip its O(statements) Static-persist
     // scan for the overwhelming majority of Subs that have no Static locals.
     int has_static_locals_cache = -1;
+    // True for `Static Function` / `Static Sub` (not Static locals).
+    bool is_static_method = false;
     
     SubDefinition() : type(TYPE_SUB) {}
     
@@ -1314,8 +1320,7 @@ struct ArrayLiteralNode : public ExpressionNode {
         for(int i=0; i<elements.size(); i++) n->elements.push_back(elements[i]->duplicate());
         return n;
     }
-    // Tag to distinguish from plain LiteralNode
-    bool is_array_literal() const { return true; }
+    bool is_array_literal() const override { return true; }
 };
 
 // Dictionary literal expression node: {"key": val, ...}
@@ -1331,7 +1336,7 @@ struct DictLiteralNode : public ExpressionNode {
         for(int i=0; i<keys.size(); i++) { n->keys.push_back(keys[i]->duplicate()); n->values.push_back(values[i]->duplicate()); }
         return n;
     }
-    bool is_dict_literal() const { return true; }
+    bool is_dict_literal() const override { return true; }
 };
 
 } // namespace VisualGasic

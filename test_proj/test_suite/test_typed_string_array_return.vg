@@ -1,0 +1,40 @@
+' MAX_FRAMES: 30
+Option Explicit
+Inherits Node
+
+Function MakeReasons() As String()
+	Dim reasons As Array
+	reasons = Array()
+	reasons.Append("PM template operation is running.")
+	reasons.Append("queue")
+	MakeReasons = reasons
+End Function
+
+Function MakeIndexes() As Integer()
+	Dim values As Array
+	values = Array()
+	values.Append(2)
+	values.Append(5)
+	MakeIndexes = values
+End Function
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim reasons As Variant
+	Dim indexes As Variant
+	reasons = MakeReasons()
+	Check(TypeName(reasons) = "Array", "string_array_typename")
+	Check(reasons.Size() = 2, "string_array_size")
+	Check(reasons(0) = "PM template operation is running.", "string_array_first")
+	Check(reasons(1) = "queue", "string_array_second")
+	indexes = MakeIndexes()
+	Check(indexes.Size() = 2 And indexes(0) = 2 And indexes(1) = 5, "integer_array_values")
+	GetTree().Quit(0)
+End Sub

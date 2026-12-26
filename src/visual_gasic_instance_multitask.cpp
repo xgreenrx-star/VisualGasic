@@ -118,9 +118,13 @@ void VisualGasicInstance::_resume_coroutine(int64_t id) {
 		debug_bc_source_file = cs.source_file;
 		pending_await_handle = cs.await_result;
 		Variant result;
+		bytecode_coroutine_suspended = false;
 		execute_bytecode(cs.chunk, cs.function, result, cs.instruction_pointer, -1,
 				nullptr, nullptr, 0, nullptr, &cs);
 		if (error_state.has_error && error_state.mode == ErrorState::NONE) report_unhandled_error(cs.function->name);
+		if (!bytecode_coroutine_suspended) {
+			complete_await_coroutine(cs.id, result);
+		}
 		for (const String &name : names) {
 			if (previous_locals.has(name)) variables[name] = previous_locals[name];
 			else variables.erase(name);

@@ -255,6 +255,7 @@ bool VisualGasicInstance::jit_resolve_direct_callee(const String &name, int argc
 		sd->has_static_locals_cache = hs;
 	}
 	if (sd->has_static_locals_cache != 0) return false;
+	if (sd->is_static_method) return false;
 	r_func = sd;
 	r_chunk = cr->chunk_for_locals;
 	return true;

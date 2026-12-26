@@ -1,0 +1,8 @@
+Option Explicit
+Inherits Node
+
+Event column_resized(column As Integer, width As Integer)
+
+Sub ping(ByVal column As Integer, ByVal width As Integer)
+	RaiseEvent column_resized(column, width)
+End Sub

@@ -1,0 +1,23 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim hex As Color
+	Dim named As Color
+	hex = Color("#657586")
+	named = Color("white")
+	Check(hex.r > 0.39 And hex.r < 0.40, "color_hex_r")
+	Check(hex.g > 0.45 And hex.g < 0.47, "color_hex_g")
+	Check(hex.b > 0.52 And hex.b < 0.53, "color_hex_b")
+	Check(named.r = 1 And named.g = 1 And named.b = 1, "color_named_white")
+	Check(Color(1, 0, 0).r = 1, "color_rgb")
+	GetTree().Quit(0)
+End Sub

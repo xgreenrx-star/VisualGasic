@@ -1,0 +1,23 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim items As Array
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim local_items As Array
+	Check(TypeName(items) = "Array" And items.Size() = 0, "module_array_defaults_empty")
+	Check(TypeName(local_items) = "Array" And local_items.Size() = 0, "local_array_defaults_empty")
+	items.Append("a")
+	local_items.Append("b")
+	Check(items.Size() = 1 And CStr(items(0)) = "a", "module_array_append")
+	Check(local_items.Size() = 1 And CStr(local_items(0)) = "b", "local_array_append")
+	GetTree().Quit(0)
+End Sub

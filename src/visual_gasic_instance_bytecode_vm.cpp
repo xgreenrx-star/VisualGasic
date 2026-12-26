@@ -77,6 +77,13 @@ static VgAwaitTaskState vg_inspect_await_task(const Variant &awaited) {
         return st;
     }
 #endif
+    if (obj->get_class() == "GDScriptFunctionState" ||
+            (obj->has_signal("completed") && obj->has_method("is_valid") &&
+             String(obj->get_class()).contains("FunctionState"))) {
+        st.recognized = true;
+        st.is_complete = false;
+        return st;
+    }
     if (obj->has_method("get_is_complete") || obj->has_method("get_is_running")) {
         st.recognized = true;
         if (obj->has_method("get_is_complete")) {
@@ -1112,7 +1119,8 @@ bool VisualGasicInstance::try_jit_bytecode(BytecodeChunk *chunk, SubDefinition *
     // seeds those slots directly below. A fast chunk with no arg vector
     // (parallel worker / sub-range) stays on the interpreter.
     if (p_ip_start == 0 && p_ip_end <= 0 && func && !p_initial_locals
-        && !(chunk->fast_params && p_fast_args == nullptr)) {
+        && !(chunk->fast_params && p_fast_args == nullptr)
+        && !get_ast_await_info(func).has_await) {
         if (!chunk->jit_name_cached) {
             if (func->name.length() > 0) {
                 chunk->jit_name_cache = std::string(func->name.utf8().get_data());
@@ -1586,6 +1594,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
         r_ret = Variant();
         return false;
     }
+    bytecode_coroutine_suspended = false;
     // Detect when running on a WorkerThreadPool thread.  Worker callbacks
     // set the file-scope thread_local tl_on_worker_thread flag via
     // WorkerThreadGuard.  When true, skip all non-thread-safe debug/
@@ -1714,6 +1723,12 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
     vm.stack.resize(stack_base);
 	if (p_resume) {
 		for (const Variant &operand : p_resume->operands) vm.stack.push_back(operand);
+		if (p_resume->join_ready) {
+			vm.stack.push_back(p_resume->join_result);
+			if (p_ip_start >= 0 && p_ip_start < chunk->code.size() && chunk->code[p_ip_start] == OP_AWAIT) {
+				pending_await_from_call = true;
+			}
+		}
 	}
     vm.ip = p_ip_start;  // Start at custom IP for parallel workers
 
@@ -3578,6 +3593,12 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 top = Array(top);
             }
         }
+        if (func->type == SubDefinition::TYPE_FUNCTION) {
+            String typed_elem;
+            if (vg_typed_array_return_elem(func->return_type, typed_elem)) {
+                vm.stack.back() = vg_coerce_typed_array_return(vm.stack.back(), typed_elem);
+            }
+        }
         inline_frame_pop(true, false);
     };
 
@@ -4556,6 +4577,11 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 static const String _vg_empty_global_name;
                 const bool _gc_ok = (idx >= 0 && idx < chunk->constants.size());
                 const String &name = _gc_ok ? ensure_member_cache_entry(idx).primary_string : _vg_empty_global_name;
+                if (static_method_blocks_instance_member(name)) {
+                    raise_error("Static method cannot access instance variable '" + name + "'");
+                    push_value(Variant());
+                    break;
+                }
                 if (_gc_ok && (*member_name_cache_ptr)[idx].is_special_global == 0) {
                     // Cached value pointer (VgVariables generation-checked); the
                     // probe below runs only on the first read or after an erase.
@@ -4610,6 +4636,11 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 }
                 if (_name_is_special) {
                 if (name.nocasecmp_to("Me") == 0) {
+                    if (current_sub && current_sub->is_static_method) {
+                        raise_error("Static method cannot use Me");
+                        push_value(Variant());
+                        break;
+                    }
                     if (current_object_id != -1) {
                         push_value(Variant((int64_t)current_object_id));
                         break;
@@ -4622,19 +4653,34 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     push_value(owner ? Variant(owner) : Variant());
                     break;
                 }
-                // "Input" singleton
+                // "Input" singleton — declared Dim input / Dim Input wins
                 if (name.nocasecmp_to("Input") == 0) {
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
                     push_value(Variant(Input::get_singleton()));
                     break;
                 }
                 // "Godot" (Engine) singleton
                 if (name.nocasecmp_to("Godot") == 0) {
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
                     push_value(Variant(Engine::get_singleton()));
                     break;
                 }
 
                 // VB6 virtual objects: App, Screen, Err (v2.10.0)
                 if (name.nocasecmp_to("App") == 0) {
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
                     Dictionary app;
                     app["Path"] = OS::get_singleton()->get_executable_path().get_base_dir();
                     String exe_full = OS::get_singleton()->get_executable_path().get_file();
@@ -4650,6 +4696,11 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     break;
                 }
                 if (name.nocasecmp_to("Screen") == 0) {
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
                     Dictionary screen;
                     Vector2i screen_size = DisplayServer::get_singleton()->screen_get_size();
                     screen["Width"] = screen_size.x;
@@ -4661,6 +4712,13 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     break;
                 }
                 if (name.nocasecmp_to("Err") == 0) {
+                    // Declared error/Error/Err wins over the VB Err object,
+                    // except Err/err keeps the builtin when only `error` exists.
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
                     // Return the Err dictionary from variables, or create default
                     if (variables.has("Err")) {
                         push_value(variables["Err"]);
@@ -4676,6 +4734,11 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 }
                 // VB6 Printer global object (v3.5.0) — persistent dictionary
                 if (name.nocasecmp_to("Printer") == 0) {
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
                     if (variables.has("__vg_Printer")) {
                         push_value(variables["__vg_Printer"]);
                     } else {
@@ -4712,10 +4775,29 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     push_value(val);
                     break;
                 }
+                if (vgfast::vtype(val) == Variant::NIL) {
+                    String declared;
+                    if (declared_variable_key(name, declared)) {
+                        push_value(variables[declared]);
+                        break;
+                    }
+                }
                 
                 // Fallback to built-in constants (separated so debugger only shows user vars)
                 if (vgfast::vtype(val) == Variant::NIL && builtin_constants.has(name)) {
                     val = builtin_constants[name];
+                }
+                if (vgfast::vtype(val) == Variant::NIL) {
+                    Variant native_const;
+                    String native_cls = "Node";
+                    if (owner) {
+                        native_cls = owner->get_class();
+                    } else if (script.is_valid()) {
+                        native_cls = String(script->_get_instance_base_type());
+                    }
+                    if (vg_try_classdb_integer_constant(native_cls, name, native_const)) {
+                        val = native_const;
+                    }
                 }
 
                 // Fallback to project-wide "Global Const"/"Global Dim" registry (v4.4.0)
@@ -4887,6 +4969,10 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     goto cleanup;
                 }
                 Variant value = pop_value();
+                if (static_method_blocks_instance_member(name)) {
+                    raise_error("Static method cannot access instance variable '" + name + "'");
+                    break;
+                }
                 // One cached value pointer serves the rollback snapshot, the
                 // evidence recorder and the type-preserving store below (no
                 // Dictionary probe after the first write at this site).
@@ -7504,6 +7590,48 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 bool handled = false;
                 Variant call_ret;
 
+                // Array/dictionary variables shadow builtins such as Keys() and
+                // Values(). The AST walker already does this; bytecode OP_CALL
+                // used to run the builtin first, so `Const KEYS = {...}` then
+                // `KEYS(KEY_P)` returned Keys(KEY_P) → empty Array.
+                // A module Function still wins over a same-named Const/array
+                // unless this procedure declares that name (`Const FRIENDLY`
+                // and `Function friendly` are the same VB identifier).
+                bool _vg_call_local_indexing = false;
+                if (arg_count >= 1 && !vgfast::str_empty(method) &&
+                        !procedure_call_preferred(method)) {
+                    Variant idx_var;
+                    bool have_idx_var = false;
+                    if (variables.has(method)) {
+                        idx_var = variables[method];
+                        have_idx_var = true;
+                    } else {
+                        Array vkeys = variables.keys();
+                        for (int ki = 0; ki < vkeys.size(); ki++) {
+                            String k = vkeys[ki];
+                            if (k.nocasecmp_to(method) == 0) {
+                                idx_var = variables[k];
+                                have_idx_var = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!have_idx_var) {
+                        for (int li = 0; li < chunk->local_names.size() && li < locals.size(); li++) {
+                            if (chunk->local_names[li].nocasecmp_to(method) == 0) {
+                                idx_var = locals[li];
+                                have_idx_var = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (have_idx_var) {
+                        const Variant::Type it = vgfast::vtype(idx_var);
+                        _vg_call_local_indexing = it == Variant::ARRAY || it == Variant::DICTIONARY ||
+                                (it >= Variant::PACKED_BYTE_ARRAY && it <= Variant::PACKED_COLOR_ARRAY);
+                    }
+                }
+
                 // ── Part B: skip the builtin + special-case cascades for calls
                 // already resolved as user Subs (perf) ──
                 // call_internal() — and therefore a _call_resolution_cache entry
@@ -7778,7 +7906,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     }
                 }
 
-                if (!_pb_known_user_sub && !_pc_engine_call) {
+                if (!_vg_call_local_indexing && !_pb_known_user_sub && !_pc_engine_call) {
                 // Cold path: materialize a real godot Array from the SBO buffer for
                 // the builtin-expr + special-case cascade below (they take Array).
                 Array args;
@@ -8055,8 +8183,13 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 
                 if (!handled) {
                     bool found = false;
-                    if (!_pc_engine_call) {
+                    if (!_pc_engine_call && !_vg_call_local_indexing) {
+                        // Statement calls emit OP_POP and stay fire-and-forget so
+                        // overlapping Await Subs can run together. Expression calls
+                        // wait for an awaiting Function and receive its result.
+                        await_call_must_join = !(vm.ip < code_size && code[vm.ip] == OP_POP);
                         call_ret = call_internal(method, args_ptr, arg_count, found, _pc_pre_resolved, &vm);
+                        await_call_must_join = true;
                     }
                     if (!found) {
                         // Cold path: materialize a real godot Array from the SBO
@@ -8243,7 +8376,42 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     }
                     break;
                 }
+                if (await_call_suspended) {
+                    const int64_t join_target = pending_await_join_id;
+                    await_call_suspended = false;
+                    CoroutineState cs;
+                    // Keep the original id across later Awaits so GDScript
+                    // `await vg_fn()` stays bound to the first suspension.
+                    cs.id = (p_resume && p_resume->id != 0) ? p_resume->id : next_ast_coroutine_id++;
+                    cs.chunk = chunk; cs.function = func;
+                    cs.function_name = func ? func->name : String("<main>");
+                    cs.instruction_pointer = vm.ip;
+                    cs.vm_locals = locals;
+                    for (int i = 0; i < VGDICT_POOL_MAX; i++) {
+                        if (vgdict_slot_active[i]) {
+                            cs.fast_dictionaries.push_back({i, vgdict_pool[i].to_godot_dict()});
+                        }
+                    }
+                    cs.operands.assign(vm.stack.begin() + stack_base, vm.stack.end());
+                    cs.blocks = vm.block_scope_frames;
+                    for (const TryHandler &handler : try_handler_stack) {
+                        cs.handlers.push_back({handler.catch_ip, handler.stack_depth - (int)stack_base});
+                    }
+                    cs.contexts = with_stack;
+                    cs.source_file = debug_bc_source_file;
+                    cs.error_mode = error_state.mode; cs.error_label = error_state.label;
+                    cs.join_target_id = join_target;
+                    coroutine_stack.push_back(cs);
+                    bytecode_coroutine_suspended = true;
+                    last_suspended_coroutine_id = cs.id;
+                    register_await_join(join_target, cs.id, false);
+                    with_stack.resize(initial_with_depth);
+                    goto cleanup;
+                }
                 push_value(std::move(call_ret));
+                if (vm.ip < code_size && code[vm.ip] == OP_AWAIT) {
+                    pending_await_from_call = true;
+                }
                 break;
             }
             VG_CASE(vg_op_return, OP_RETURN): {
@@ -11795,15 +11963,15 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 break;
             }
             VG_CASE(vg_op_is_class, OP_IS_CLASS): {
-                // Type-check: pop class-name (String) and object, push bool
-                // Implements VB6 "obj Is ClassName" pattern
+                // Type-check: pop class-name (String) and value, push bool.
+                // Implements TypeOf / Is for ClassDB objects and Variant types
+                // (Dictionary, Array, Boolean, String, ...).
                 if (!ensure_stack(2)) { success = false; goto cleanup; }
                 Variant class_v = pop_value(); // class name (String)
-                Variant obj_v   = pop_value(); // object
+                Variant obj_v   = pop_value(); // value
                 bool result = false;
-                if (vgfast::vtype(obj_v) == Variant::OBJECT && vgfast::vtype(class_v) == Variant::STRING) {
-                    Object* obj = Object::cast_to<Object>(obj_v);
-                    if (obj) result = obj->is_class(String(class_v));
+                if (vgfast::vtype(class_v) == Variant::STRING) {
+                    result = vg_value_matches_type(obj_v, String(class_v));
                 }
                 push_value(result);
                 VG_BREAK;
@@ -12067,6 +12235,10 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                                 handled = true;
                             }
                         }
+                        if (!handled && Object::cast_to<VisualGasicScript>(obj) &&
+                                try_call_vg_owner_method(obj, method, args, call_ret)) {
+                            handled = true;
+                        }
                         if (!handled && obj->has_method(method)) {
                             String snake_check = method.to_snake_case();
                             if (snake_check != "draw_rect" && snake_check != "draw_line" && snake_check != "draw_circle") {
@@ -12094,13 +12266,8 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                         handled = true;
                     }
                     String method_to_call;
-                    if (!handled && base.has_method(method)) {
-                        method_to_call = method;
-                    } else if (!handled) {
-                        String snake = method.to_snake_case();
-                        if (base.has_method(snake)) {
-                            method_to_call = snake;
-                        }
+                    if (!handled) {
+                        method_to_call = VisualGasicBuiltins::resolve_variant_method_name(base, method);
                     }
                     if (!handled && !method_to_call.is_empty()) {
                         GDExtensionCallError err;
@@ -12156,6 +12323,9 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 					goto cleanup;
 				}
                 push_value(std::move(call_ret));
+                if (vm.ip < code_size && code[vm.ip] == OP_AWAIT) {
+                    pending_await_from_call = true;
+                }
                 VG_BREAK;
             }
             VG_CASE(vg_op_iter_array, OP_ITER_ARRAY): {
@@ -12745,6 +12915,8 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
             // (VGTask, PyAsyncTask) yield until IsComplete / IsFailed.
             VG_CASE(vg_op_await, OP_AWAIT): {
                 Variant awaited;
+                const bool from_call = pending_await_from_call;
+                pending_await_from_call = false;
                 if (vgfast::vtype(pending_await_handle) != Variant::NIL) {
                     awaited = pending_await_handle;
                     pending_await_handle = Variant();
@@ -12757,6 +12929,14 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 				StringName signal_name;
 				Ref<SceneTreeTimer> timer;
 				bool task_pending = false;
+				if (from_call && vgfast::vtype(awaited) != Variant::SIGNAL) {
+					VgAwaitTaskState call_task = vg_inspect_await_task(awaited);
+					if (!call_task.recognized) {
+						// Await Helper() / Await WaitFlag(): the call already
+						// finished, so the return value is not a timer or signal.
+						VG_BREAK;
+					}
+				}
 				if (vgfast::vtype(awaited) == Variant::SIGNAL) {
 					Signal signal = awaited;
 					source = signal.get_object();
@@ -12776,6 +12956,15 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 				} else if (vgfast::vtype(awaited) == Variant::OBJECT) {
 					VgAwaitTaskState state = vg_inspect_await_task(awaited);
 					if (state.recognized) {
+						Object *await_obj = awaited;
+						if (await_obj && (await_obj->get_class() == "GDScriptFunctionState" ||
+								String(await_obj->get_class()).contains("FunctionState"))) {
+							const int64_t state_id = (int64_t)await_obj->get_instance_id();
+							if (gdscript_function_await_results.has(state_id)) {
+								VG_BREAK;
+							}
+							source = awaited; signal_name = "completed"; task_pending = true;
+						} else {
 						if (state.is_failed) {
 							raise_error(state.error.is_empty() ? String("Async task failed") : state.error, 5);
 							if (!try_recover_error(Variant(), false)) { success = false; goto cleanup; }
@@ -12783,6 +12972,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 						}
 						if (state.is_complete) { VG_BREAK; }
 						source = awaited; signal_name = "completed"; task_pending = true;
+						}
 					}
 				}
 				if (!owner || !source || signal_name == StringName() || !source->has_signal(signal_name)) {
@@ -12791,7 +12981,9 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 					VG_BREAK;
 				}
 				CoroutineState cs;
-				cs.id = next_ast_coroutine_id++;
+				// Keep the original id across later Awaits so GDScript
+				// `await vg_fn()` stays bound to the first suspension.
+				cs.id = (p_resume && p_resume->id != 0) ? p_resume->id : next_ast_coroutine_id++;
 				cs.chunk = chunk; cs.function = func;
 				cs.function_name = func ? func->name : String("<main>");
 				cs.instruction_pointer = task_pending ? last_opcode_offset : vm.ip;
@@ -12810,18 +13002,24 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 				cs.source_file = debug_bc_source_file;
 				cs.error_mode = error_state.mode; cs.error_label = error_state.label;
 				if (task_pending) cs.await_result = awaited;
-				Callable callback = Callable(owner, "_vg_resume_coroutine").bind(cs.id);
 				coroutine_stack.push_back(cs);
-				Error err = source->connect(signal_name, callback, Object::CONNECT_ONE_SHOT);
-				if (err != OK) {
+				bytecode_coroutine_suspended = true;
+				last_suspended_coroutine_id = cs.id;
+				if (!connect_await_signal(source, signal_name, cs.id, false)) {
 					coroutine_stack.remove_at(coroutine_stack.size() - 1);
+					bytecode_coroutine_suspended = false;
 					raise_error("Cannot connect Await continuation", 5);
 					if (!try_recover_error(Variant(), false)) { success = false; goto cleanup; }
 					VG_BREAK;
 				}
 				if (task_pending) {
 					VgAwaitTaskState state = vg_inspect_await_task(awaited);
-					if (state.is_complete || state.is_failed) callback.call_deferred();
+					if (state.is_complete || state.is_failed) {
+						Array packed;
+						packed.push_back((int64_t)source->get_instance_id());
+						packed.push_back(String(signal_name));
+						Callable(owner, "_vg_dispatch_await").bind(packed).call_deferred();
+					}
 				}
 				with_stack.resize(initial_with_depth);
 				goto cleanup;

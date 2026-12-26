@@ -2,6 +2,9 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
     if (!expr) {
         return Variant();
     }
+    if (ast_join_pending) {
+        return Variant();
+    }
 
     if (expr->type == ExpressionNode::EXPRESSION_IIF) {
         IIfNode* iif = (IIfNode*)expr;
@@ -206,9 +209,18 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         // Class ... End Class method (New Foo / obj.Method() both represent
         // instances as plain int object IDs, not Godot Objects).
         if (name.nocasecmp_to("Me") == 0) {
+            if (current_sub && current_sub->is_static_method) {
+                raise_error("Static method cannot use Me");
+                return Variant();
+            }
             if (current_object_id != -1) return (int64_t)current_object_id;
             if (owner) return owner;
             raise_error("'Me' keyword used but no owner object available");
+            return Variant();
+        }
+
+        if (static_method_blocks_instance_member(name)) {
+            raise_error("Static method cannot access instance variable '" + name + "'");
             return Variant();
         }
         
@@ -260,13 +272,23 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         }
 
         if (name.nocasecmp_to("Godot") == 0) {
+            String declared;
+            if (declared_variable_key(name, declared)) {
+                return variables[declared];
+            }
             // Return a special marker? Or can we return Engine?
             // Engine is an Object.
             return Engine::get_singleton();
         }
         
         // Input singleton for Input.IsActionPressed(), etc.
+        // A declared Dim input / Dim Input wins so ROD controls named input
+        // are not replaced by the Godot Input singleton.
         if (name.nocasecmp_to("Input") == 0) {
+            String declared;
+            if (declared_variable_key(name, declared)) {
+                return variables[declared];
+            }
             return Input::get_singleton();
         }
         
@@ -274,12 +296,28 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         // A declared variable/parameter of the same name wins, including one
         // that is currently Nothing (an omitted `Optional Time As Variant`):
         // the bytecode VM reads variables[] first, and the tiers must agree.
-        if (variables.has(name)) {
-            return variables[name];
+        {
+            if (static_method_blocks_instance_member(name)) {
+                raise_error("Static method cannot access instance variable '" + name + "'");
+                return Variant();
+            }
+            String declared;
+            if (declared_variable_key(name, declared)) {
+                return variables[declared];
+            }
         }
         {
             Variant folded;
             if (vg_try_global_enum_value(name, folded)) {
+                return folded;
+            }
+            String native_cls = "Node";
+            if (owner) {
+                native_cls = owner->get_class();
+            } else if (script.is_valid()) {
+                native_cls = String(script->_get_instance_base_type());
+            }
+            if (vg_try_classdb_integer_constant(native_cls, name, folded)) {
                 return folded;
             }
         }
@@ -314,6 +352,10 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
             return screen;
         }
         if (name.nocasecmp_to("Err") == 0) {
+            String declared;
+            if (declared_variable_key(name, declared)) {
+                return variables[declared];
+            }
             if (variables.has("Err")) {
                 return variables["Err"];
             }
@@ -459,7 +501,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
          // Color.White, Color.Red, etc. — named color constants
          if (ma->base_object->type == ExpressionNode::VARIABLE) {
              String base_name = ((VariableNode*)ma->base_object)->name;
-             if (base_name == "Color" && Color::find_named_color(ma->member_name) >= 0) {
+             if (base_name.nocasecmp_to("Color") == 0 && Color::find_named_color(ma->member_name) >= 0) {
                  return Color::named(ma->member_name);
              }
              // Math.PI, Math.E constants
@@ -691,8 +733,14 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              call_tmp.arguments.clear();
              return call_ret;
          }
+
+         // Const FRIENDLY and Function friendly are the same VB name. Evaluating
+         // the Const first made friendly(message) index the array. Prefer the
+         // procedure unless this Sub declares a local/parameter of that name.
+         const bool prefer_procedure_call = aa->base->type == ExpressionNode::VARIABLE &&
+                 procedure_call_preferred(((VariableNode*)aa->base)->name);
          
-         Variant base = evaluate_expression(aa->base);
+         Variant base = prefer_procedure_call ? Variant() : evaluate_expression(aa->base);
          
          if (base.get_type() == Variant::DICTIONARY) {
              Dictionary d = base;
@@ -1082,7 +1130,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
 		// Resolve local indexing before builtins such as Keys() and Values().
 		Variant _expr_var;
 		bool _expr_has_var = false;
-		if (!call->base_object) {
+		if (!call->base_object && !procedure_call_preferred(call->method_name)) {
 			if (variables.has(call->method_name)) {
 				_expr_var = variables[call->method_name];
 				_expr_has_var = true;
@@ -1281,6 +1329,10 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                 // before ever reaching the real object below — breaking every
                 // non-static instance method (e.g. VGEcs.CreateEntity) with
                 // "Method is not static".
+                Variant class_static_ret;
+                if (vg_try_classdb_static_only(var_name, call->method_name, call_args, class_static_ret)) {
+                    return class_static_ret;
+                }
                 bool var_is_real_object = variables.has(var_name) &&
                     ((Variant)variables[var_name]).get_type() == Variant::OBJECT;
                 if (!var_is_real_object && !variables.has(var_name)) {
@@ -1397,6 +1449,13 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                             return virt_ret;
                         }
                     }
+                    {
+                        Variant vg_static_ret;
+                        if (Object::cast_to<VisualGasicScript>(obj) &&
+                                try_call_vg_owner_method(obj, call->method_name, call_args, vg_static_ret)) {
+                            return vg_static_ret;
+                        }
+                    }
                     if (obj->has_method(call->method_name)) {
                         return obj->callv(call->method_name, call_args);
                     }
@@ -1418,15 +1477,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                  if (call_args.is_empty() && call->method_name.nocasecmp_to("ToString") == 0) {
                      return base.stringify();
                  }
-                 String method_to_call = "";
-                 if (base.has_method(call->method_name)) {
-                     method_to_call = call->method_name;
-                 } else {
-                     String snake = call->method_name.to_snake_case();
-                     if (base.has_method(snake)) {
-                         method_to_call = snake;
-                     }
-                 }
+                 String method_to_call = VisualGasicBuiltins::resolve_variant_method_name(base, call->method_name);
                  
                  if (!method_to_call.is_empty()) {
                      GDExtensionCallError err;
@@ -1655,6 +1706,24 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         if (call->method_name.nocasecmp_to("IsObject") == 0 && call_args.size() == 1) {
              return call_args[0].get_type() == Variant::OBJECT || call_args[0].get_type() == Variant::NIL; 
         }
+        if (call->method_name.nocasecmp_to("IsInstanceValid") == 0 && call_args.size() == 1) {
+             Variant v = call_args[0];
+             if (v.get_type() != Variant::OBJECT) {
+                 return false;
+             }
+             return v.get_validated_object() != nullptr;
+        }
+        if ((call->method_name.nocasecmp_to("PushError") == 0 || call->method_name.nocasecmp_to("push_error") == 0) && call_args.size() >= 1) {
+             String message;
+             for (int i = 0; i < call_args.size(); i++) {
+                 if (i > 0) {
+                     message += " ";
+                 }
+                 message += String(call_args[i]);
+             }
+             UtilityFunctions::push_error(message);
+             return Variant();
+        }
         if (call->method_name.nocasecmp_to("IsArray") == 0 && call_args.size() == 1) {
              Variant::Type t = call_args[0].get_type();
              return t == Variant::ARRAY || (t >= Variant::PACKED_BYTE_ARRAY && t <= Variant::PACKED_COLOR_ARRAY);
@@ -1689,6 +1758,9 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              double min = call_args[1];
              double max = call_args[2];
              return Math::clamp(val, min, max);
+        }
+        if ((call->method_name.nocasecmp_to("FMod") == 0 || call->method_name.nocasecmp_to("fmod") == 0) && call_args.size() == 2) {
+             return ::fmod((double)call_args[0], (double)call_args[1]);
         }
         if (call->method_name.nocasecmp_to("FileLen") == 0 && call_args.size() == 1) {
              String path = call_args[0];
@@ -1760,19 +1832,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
             return Rect2(call_args[0], call_args[1], call_args[2], call_args[3]);
         }
         if (call->method_name == "Color") {
-            if (call_args.size() == 1 && call_args[0].get_type() == Variant::STRING) {
-                String s = call_args[0];
-                if (s.begins_with("#")) return Color::html(s);
-                return Color::named(s);
-            }
-            if (call_args.size() >= 3) {
-                float r = call_args[0];
-                float g = call_args[1];
-                float b = call_args[2];
-                float a = call_args.size() > 3 ? (float)call_args[3] : 1.0f;
-                return Color(r, g, b, a);
-            }
-            return Color();
+            return construct_godot_type("Color", call_args);
         }
 
         // Math Library
@@ -1945,6 +2005,20 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
     }
     if (expr->type == ExpressionNode::UNARY_OP) {
         UnaryOpNode* u = (UnaryOpNode*)expr;
+        if (u->op.nocasecmp_to("AddressOf") == 0) {
+            // Bytecode OP_ADDRESS_OF builds Callable(owner, method). The AST
+            // walker used to evaluate the method name as a variable and return
+            // Nothing, so SortCustom(AddressOf ...) silently kept the old order.
+            if (!u->operand || u->operand->type != ExpressionNode::VARIABLE) {
+                raise_error("AddressOf requires a method name");
+                return Variant();
+            }
+            if (!owner) {
+                raise_error("AddressOf requires an owner object");
+                return Variant();
+            }
+            return Callable(owner, ((VariableNode*)u->operand)->name);
+        }
         Variant val = evaluate_expression(u->operand);
         if (u->op.nocasecmp_to("Not") == 0) {
             return !val.booleanize();
@@ -1997,19 +2071,13 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         if (bin->op.nocasecmp_to("Is") == 0) {
              Variant l = evaluate_expression(bin->left);
              
-             // Check if right side is a known Godot class name — skip variable evaluation
+             // Check if right side is a known Godot class name or Variant/VB type
+             // — skip variable evaluation (e.g. TypeOf input_event Is InputEventMouseMotion,
+             // TypeOf data Is Dictionary).
              if (bin->right && bin->right->type == ExpressionNode::VARIABLE) {
                  String class_name = ((VariableNode*)bin->right)->name;
-                 if (ClassDB::class_exists(class_name)) {
-                     if (l.get_type() == Variant::OBJECT) {
-                         Object* obj = Object::cast_to<Object>(l);
-                         if (obj) return obj->is_class(class_name);
-                     }
-                     return false;
-                 }
-                 // "Nothing" keyword — null check
-                 if (class_name.nocasecmp_to("Nothing") == 0) {
-                     return (l.get_type() == Variant::NIL || (l.get_type() == Variant::OBJECT && (Object *)l == nullptr));
+                 if (vg_is_type_check_name(class_name)) {
+                     return vg_value_matches_type(l, class_name);
                  }
              }
              
@@ -2022,12 +2090,10 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              }
              
              // String class name (from variable that resolved to a string)
-             if (l.get_type() == Variant::OBJECT && r.get_type() == Variant::STRING) {
+             if (r.get_type() == Variant::STRING) {
                  String class_name = String(r);
-                 if (ClassDB::class_exists(class_name)) {
-                     Object* obj = Object::cast_to<Object>(l);
-                     if (obj) return obj->is_class(class_name);
-                     return false;
+                 if (vg_is_type_check_name(class_name)) {
+                     return vg_value_matches_type(l, class_name);
                  }
              }
              
@@ -2042,9 +2108,12 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         if (bin->op.nocasecmp_to("IsNot") == 0) {
              Variant l = evaluate_expression(bin->left);
 
-             // Check if right side is a known Godot class name — skip variable evaluation
+             // Check if right side is a known Godot class name or Variant/VB type
              if (bin->right && bin->right->type == ExpressionNode::VARIABLE) {
                  String class_name = ((VariableNode*)bin->right)->name;
+                 if (vg_is_type_check_name(class_name)) {
+                     return !vg_value_matches_type(l, class_name);
+                 }
                  if (ClassDB::class_exists(class_name)) {
                      if (l.get_type() == Variant::OBJECT) {
                          Object* obj = Object::cast_to<Object>(l);

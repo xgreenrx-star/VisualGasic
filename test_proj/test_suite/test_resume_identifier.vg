@@ -1,0 +1,29 @@
+' MAX_FRAMES: 20
+Option Explicit
+
+Dim resume As Object
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Set resume = Button.new()
+	resume.Text = "Resume / retry"
+	resume.Disabled = True
+	Me.AddChild(resume)
+	Check(resume.Text = "Resume / retry", "resume_member_text")
+	Check(resume.Disabled, "resume_member_disabled")
+	resume.Disabled = False
+	Check(Not resume.Disabled, "resume_member_assign")
+
+	On Error Resume Next
+	Error 5
+	Check(Err.Number = 5, "resume_next_still_works")
+	Err.Clear
+	GetTree().Quit(0)
+End Sub

@@ -1,0 +1,28 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim seen As Integer
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub OnReported(ByVal value As Integer)
+	seen = value
+End Sub
+
+Sub _Ready()
+	Dim helper As Object
+	seen = -1
+	Set helper = Load("res://test_suite/helper_raise_event_dce.vg").new()
+	Me.AddChild(helper)
+	Connect helper, "reported", "OnReported"
+	helper.emit_local()
+	Check(seen = 159, "raise_event_keeps_local_store")
+	Check(Abs(helper.Size.x - 400) < 0.01, "raise_event_width_local_does_not_resize_owner")
+	GetTree().Quit(0)
+End Sub

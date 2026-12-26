@@ -1,0 +1,37 @@
+' MAX_FRAMES: 30
+Option Explicit
+Inherits Node
+
+Dim close_count As Integer
+Dim ready_notes As Integer
+
+Sub _Notification(ByVal what As Integer)
+	If what = Node.NOTIFICATION_READY Then
+		ready_notes = ready_notes + 1
+	End If
+	If what = Node.NOTIFICATION_WM_CLOSE_REQUEST Then
+		close_count = close_count + 1
+	End If
+End Sub
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub FinishChecks()
+	Check(ready_notes >= 1, "notification_ready_received")
+	Check(NOTIFICATION_WM_CLOSE_REQUEST = Node.NOTIFICATION_WM_CLOSE_REQUEST, "bare_close_constant")
+	Check(NOTIFICATION_READY = Node.NOTIFICATION_READY, "bare_ready_constant")
+	GetTree().Quit(0)
+End Sub
+
+Sub _Ready()
+	Check(Node.NOTIFICATION_WM_CLOSE_REQUEST = 1006, "qualified_close_constant")
+	Me.Notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	Check(close_count = 1, "notification_wm_close_request")
+	CallDeferred("FinishChecks")
+End Sub

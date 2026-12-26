@@ -1,0 +1,17 @@
+Option Explicit
+
+Const FRIENDLY As Array = [["a", "b"]]
+
+Function friendly(ByVal message As String) As Array
+	Return ["called", message]
+End Function
+
+Sub _Ready()
+	Dim text As Array
+	text = friendly("x")
+	If text.Size() = 2 And CStr(text(0)) = "called" And CStr(text(1)) = "x" Then
+		Print "PASS: collide_call"
+	Else
+		Print "FAIL: collide_call"
+	End If
+End Sub

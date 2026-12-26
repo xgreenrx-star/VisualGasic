@@ -896,6 +896,8 @@ Variant call_builtin_expr(VisualGasicInstance *instance, CallExpression *call, c
     if (name == "LCase" && args.size() == 1) { r_handled = true; return String(args[0]).to_lower(); }
     if (name == "Asc" && args.size() == 1) { r_handled = true; return VGStringBytes::to_byte(String(args[0])); }
     if (name == "Chr" && args.size() == 1) { r_handled = true; return VGStringBytes::chr_qb((int)args[0]); }
+    if (name == "ChrW" && args.size() == 1) { r_handled = true; return VGStringBytes::chr_unicode((int)args[0]); }
+    if (name == "AscW" && args.size() == 1) { r_handled = true; return (int64_t)VGStringBytes::to_byte(String(args[0])); }
     if (name == "Space" && args.size() == 1) { r_handled = true; int n = (int)args[0]; String s=""; for(int i=0;i<n;i++) s += " "; return s; }
     if (name == "String" && args.size() == 2) { r_handled = true; int n=(int)args[0]; String char_str = String(args[1]); String s=""; if (char_str.length()>0){ String c = char_str.substr(0,1); for(int i=0;i<n;i++) s+=c;} return s; }
     if (name == "Str" && args.size() == 1) { r_handled = true; return variant_to_cstr(args[0]); }
@@ -4424,11 +4426,34 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (METHOD_IS("lerpf") && args.size() == 3) { r_handled = true; double a = args[0]; double b = args[1]; double t = args[2]; return Math::lerp(a,b,t); }
     if (METHOD_IS("clamp") && args.size() == 3) { r_handled = true; double val = args[0]; double mn = args[1]; double mx = args[2]; return Math::clamp(val,mn,mx); }
     if (METHOD_IS("clampf") && args.size() == 3) { r_handled = true; double val = args[0]; double mn = args[1]; double mx = args[2]; return Math::clamp(val,mn,mx); }
+    // Godot fmod: remainder that keeps the sign of the dividend. ROD scrolling
+    // text uses this for the pause/scroll/pause cycle.
+    if ((METHOD_IS("fmod") || METHOD_IS("fmodf")) && args.size() == 2) {
+        r_handled = true;
+        return ::fmod((double)args[0], (double)args[1]);
+    }
     if (METHOD_IS("is_zero_approx") && args.size() == 1) { r_handled = true; return Math::is_zero_approx((double)args[0]); }
+    // Godot is_finite / is_nan / is_inf: ROD labor hours reject NaN and Inf.
+    if ((METHOD_IS("isfinite") || METHOD_IS("is_finite")) && args.size() == 1) { r_handled = true; return Math::is_finite((double)args[0]); }
+    if ((METHOD_IS("isnan") || METHOD_IS("is_nan")) && args.size() == 1) { r_handled = true; return Math::is_nan((double)args[0]); }
+    if ((METHOD_IS("isinf") || METHOD_IS("is_inf")) && args.size() == 1) { r_handled = true; return Math::is_inf((double)args[0]); }
 
     // Min/Max functions
     if (METHOD_IS("min") && args.size() == 2) { r_handled = true; double a = (double)args[0]; double b = (double)args[1]; return a < b ? a : b; }
     if (METHOD_IS("max") && args.size() == 2) { r_handled = true; double a = (double)args[0]; double b = (double)args[1]; return a > b ? a : b; }
+    // Godot integer helpers used by ROD layout and clamping.
+    if (METHOD_IS("mini") && args.size() == 2) { r_handled = true; int64_t a = (int64_t)args[0]; int64_t b = (int64_t)args[1]; return a < b ? a : b; }
+    if (METHOD_IS("maxi") && args.size() == 2) { r_handled = true; int64_t a = (int64_t)args[0]; int64_t b = (int64_t)args[1]; return a > b ? a : b; }
+    if ((METHOD_IS("ceili") || METHOD_IS("ceil")) && args.size() == 1) { r_handled = true; return (int64_t)Math::ceil((double)args[0]); }
+    if (METHOD_IS("clampi") && args.size() == 3) {
+        r_handled = true;
+        int64_t val = (int64_t)args[0];
+        int64_t mn = (int64_t)args[1];
+        int64_t mx = (int64_t)args[2];
+        if (val < mn) return mn;
+        if (val > mx) return mx;
+        return val;
+    }
 
     // IIf(condition, trueValue, falseValue) - Immediate If
     if (METHOD_IS("iif") && args.size() == 3) {
@@ -5059,6 +5084,51 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         Variant v = args[0];
         // Returns True if the expression represents an Object variable
         return v.get_type() == Variant::OBJECT || v.get_type() == Variant::DICTIONARY;
+    }
+
+    // Godot is_instance_valid: True only for a live Object. Freed nodes,
+    // Nothing, and non-objects are False. ROD uses this after QueueFree.
+    // Casting a freed OBJECT Variant yields nullptr, so this does not
+    // dereference a dangling pointer.
+    if (METHOD_IS("isinstancevalid") && args.size() == 1) {
+        r_handled = true;
+        Variant v = args[0];
+        if (v.get_type() != Variant::OBJECT) {
+            return false;
+        }
+        return v.get_validated_object() != nullptr;
+    }
+
+    // Godot error_string / push_warning: GDScript conversion needs these names.
+    if ((METHOD_IS("errorstring") || METHOD_IS("error_string")) && args.size() == 1) {
+        r_handled = true;
+        return UtilityFunctions::error_string((int64_t)args[0]);
+    }
+    if ((METHOD_IS("pushwarning") || METHOD_IS("push_warning")) && args.size() >= 1) {
+        r_handled = true;
+        String message;
+        for (int i = 0; i < args.size(); i++) {
+            if (i > 0) {
+                message += " ";
+            }
+            message += String(args[i]);
+        }
+        UtilityFunctions::push_warning(message);
+        return Variant();
+    }
+
+    // Godot push_error: report a runtime error without raising a VG exception.
+    if ((METHOD_IS("pusherror") || METHOD_IS("push_error")) && args.size() >= 1) {
+        r_handled = true;
+        String message;
+        for (int i = 0; i < args.size(); i++) {
+            if (i > 0) {
+                message += " ";
+            }
+            message += String(args[i]);
+        }
+        UtilityFunctions::push_error(message);
+        return Variant();
     }
     
     if (METHOD_IS("vartype") && args.size() == 1) {
@@ -6334,13 +6404,13 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         return result;
     }
 
-    // ChrW(charcode) — Unicode character from code point (alias for Chr in VG, since Godot is Unicode)
+    // ChrW(charcode) — Unicode character from code point. Chr stays QB/Latin-1.
     if (METHOD_IS("chrw") && args.size() == 1) {
         r_handled = true;
-        return VGStringBytes::chr_qb((int)args[0]);
+        return VGStringBytes::chr_unicode((int)args[0]);
     }
 
-    // AscW(string) — Unicode code point of first character (alias for Asc in VG)
+    // AscW(string) — Unicode code point of first character.
     if (METHOD_IS("ascw") && args.size() == 1) {
         r_handled = true;
         return (int64_t)VGStringBytes::to_byte(String(args[0]));
@@ -8004,19 +8074,47 @@ bool call_builtin_for_base_variable(VisualGasicInstance *instance, const String 
 // Dictionary.has, String.to_upper, Packed*Array, Color, Callable, RID, …).
 // AST CallStatement used to reject these with Runtime Error 5 because the base
 // is not Variant::OBJECT (Bullet.vg Hit: hitEnemies.append(enemy)).
+String resolve_variant_method_name(const Variant &p_base, const String &p_method) {
+    if (p_method.is_empty() || p_base.get_type() == Variant::NIL || p_base.get_type() == Variant::OBJECT) {
+        return String();
+    }
+    if (p_base.has_method(p_method)) {
+        return p_method;
+    }
+    const String snake = p_method.to_snake_case();
+    if (snake != p_method && p_base.has_method(snake)) {
+        return snake;
+    }
+    const String lower = p_method.to_lower();
+    if (lower != p_method && lower != snake && p_base.has_method(lower)) {
+        return lower;
+    }
+    // Godot concatenates some compound builtin names. PascalCase
+    // NaturalNocasecmpTo snake_cases to natural_nocasecmp_to, while the
+    // bound method is naturalnocasecmp_to.
+    if (snake.find("_") >= 0) {
+        for (int i = 0; i < snake.length(); i++) {
+            if (snake[i] != '_') {
+                continue;
+            }
+            const String collapsed = snake.substr(0, i) + snake.substr(i + 1);
+            if (p_base.has_method(collapsed)) {
+                return collapsed;
+            }
+        }
+        const String no_us = snake.replace("_", "");
+        if (p_base.has_method(no_us)) {
+            return no_us;
+        }
+    }
+    return String();
+}
+
 static bool try_call_godot_variant_method(Variant &p_base, const String &p_method, const Array &p_args, Variant &r_ret) {
     if (p_base.get_type() == Variant::NIL || p_base.get_type() == Variant::OBJECT) {
         return false;
     }
-    String method_to_call;
-    if (p_base.has_method(p_method)) {
-        method_to_call = p_method;
-    } else {
-        String snake = p_method.to_snake_case();
-        if (snake != p_method && p_base.has_method(snake)) {
-            method_to_call = snake;
-        }
-    }
+    const String method_to_call = resolve_variant_method_name(p_base, p_method);
     if (method_to_call.is_empty()) {
         return false;
     }

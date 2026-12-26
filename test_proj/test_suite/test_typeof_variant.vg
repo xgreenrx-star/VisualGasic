@@ -1,0 +1,33 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim data As Dictionary
+	Dim event As Integer
+	Dim flag As Boolean
+	Dim node As Node
+
+	data("enabled") = True
+	event = 3
+	flag = True
+	node = Me
+
+	Check(TypeOf data Is Dictionary, "typeof_keyword_data_dictionary")
+	Check(TypeOf data("enabled") Is Boolean, "typeof_indexed_boolean")
+	Check(TypeOf event Is Integer, "typeof_keyword_event_integer")
+	Check(TypeOf flag Is Boolean, "typeof_boolean")
+	Check(TypeOf "rod" Is String, "typeof_string")
+	Check(TypeOf node Is Node, "typeof_node")
+	Check(Not (TypeOf data Is Array), "typeof_dictionary_not_array")
+	Check(data Is Dictionary, "is_dictionary")
+	Check(flag Is Boolean, "is_boolean")
+	GetTree().Quit(0)
+End Sub

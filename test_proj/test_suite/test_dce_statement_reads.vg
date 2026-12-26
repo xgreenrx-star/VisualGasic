@@ -1,0 +1,44 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub OpenWriteFromLocals()
+	Dim path As String
+	Dim payload As String
+	Dim n As Integer
+	Dim text As String
+	path = "/tmp/vg_dce_statement_reads.txt"
+	payload = "kept"
+	n = 1
+	Open path For Output As #n
+	Write #n, payload
+	Close #n
+	Open path For Input As #n
+	Line Input #n, text
+	Close #n
+	Kill path
+	Check(text = """kept""" Or text = "kept", "dce_open_write_keeps_path_and_payload")
+End Sub
+
+Sub KillFromLocal()
+	Dim path As String
+	Dim fso As Object
+	Set fso = New FileSystemObject
+	path = "/tmp/vg_dce_kill_local.txt"
+	fso.WriteAll path, "x"
+	Kill path
+	Check(Not fso.FileExists(path), "dce_kill_keeps_path")
+End Sub
+
+Sub _Ready()
+	Call OpenWriteFromLocals()
+	Call KillFromLocal()
+	GetTree().Quit(0)
+End Sub

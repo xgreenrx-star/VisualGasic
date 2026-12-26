@@ -1,0 +1,19 @@
+Option Explicit
+Inherits Node
+
+Dim marker As String
+Dim hits As Integer
+
+Sub _Ready()
+	marker = "base"
+	hits = 1
+End Sub
+
+Sub ping()
+	marker = "base-ping"
+	hits = hits + 1
+End Sub
+
+Function label() As String
+	label = marker & ":" & CStr(hits)
+End Function

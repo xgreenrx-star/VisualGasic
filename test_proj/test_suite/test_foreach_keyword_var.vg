@@ -1,0 +1,33 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim lines As Variant
+	Dim line As Variant
+	Dim joined As String
+	Dim n As Integer
+	Dim i As Integer
+	lines = ["alpha", "beta"]
+	joined = ""
+	n = 0
+	For Each line In lines
+		n = n + 1
+		joined = joined & CStr(line)
+	Next line
+	Check(n = 2 And joined = "alphabeta", "foreach_keyword_line")
+
+	n = 0
+	For line = 1 To 3
+		n = n + CInt(line)
+	Next line
+	Check(n = 6, "for_keyword_line")
+	GetTree().Quit(0)
+End Sub

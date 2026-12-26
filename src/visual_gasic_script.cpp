@@ -9,6 +9,9 @@
 #include <godot_cpp/classes/os.hpp>
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/object.hpp>
+#include <godot_cpp/classes/global_constants.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
@@ -612,10 +615,13 @@ String vg_opcode_name(uint8_t op) {
 void VisualGasicScript::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_dump_bytecode", "entry_point"), &VisualGasicScript::debug_dump_bytecode);
     ClassDB::bind_method(D_METHOD("has_reload_errors"), &VisualGasicScript::has_reload_errors);
+    ClassDB::bind_method(D_METHOD("new"), &VisualGasicScript::vg_new);
+    ClassDB::bind_method(D_METHOD("call_static", "method", "args"), &VisualGasicScript::call_static_method, DEFVAL(Array()));
 }
 
 VisualGasicScript::~VisualGasicScript() {
     VisualGasicLanguage::unregister_script(this);
+    clear_static_owner();
     if (ast_root) {
         delete ast_root;
     }
@@ -624,6 +630,25 @@ VisualGasicScript::~VisualGasicScript() {
 bool VisualGasicScript::_can_instantiate() const {
     // Typically true if the script is valid
     return true; 
+}
+
+Variant VisualGasicScript::vg_new() const {
+    if (!_can_instantiate() || !_is_valid()) {
+        return Variant();
+    }
+    const StringName base_type = _get_instance_base_type();
+    if (base_type == StringName() || !ClassDB::can_instantiate(base_type)) {
+        return Variant();
+    }
+    Object *obj = ClassDB::instantiate(base_type);
+    if (!obj) {
+        return Variant();
+    }
+    obj->set_script(Ref<Script>(const_cast<VisualGasicScript *>(this)));
+    if (RefCounted *ref_counted = Object::cast_to<RefCounted>(obj)) {
+        return Ref<RefCounted>(ref_counted);
+    }
+    return obj;
 }
 
 Ref<Script> VisualGasicScript::_get_base_script() const {
@@ -639,7 +664,25 @@ StringName VisualGasicScript::_get_global_name() const {
     return StringName();
 }
 
+VisualGasicScript *VisualGasicScript::get_vg_base_script() const {
+    if (base_script.is_null()) {
+        return nullptr;
+    }
+    return Object::cast_to<VisualGasicScript>(base_script.ptr());
+}
+
 bool VisualGasicScript::_inherits_script(const Ref<Script> &p_script) const {
+    if (p_script.is_null()) {
+        return false;
+    }
+    Ref<Script> current = base_script;
+    int guard = 0;
+    while (current.is_valid() && guard++ < 32) {
+        if (current == p_script) {
+            return true;
+        }
+        current = current->get_base_script();
+    }
     return false;
 }
 
@@ -762,6 +805,9 @@ Error VisualGasicScript::_reload(bool p_keep_state) {
     const bool had_previous_ast = ast_root != nullptr;
     if (ast_root) delete ast_root;
 	method_names_lower.clear();
+	static_method_names_lower.clear();
+	instance_variable_names_lower.clear();
+	clear_static_owner();
 	{
 		std::lock_guard<std::mutex> lock(has_method_cache_mutex);
 		has_method_cache.clear();
@@ -791,6 +837,14 @@ Error VisualGasicScript::_reload(bool p_keep_state) {
 	if (ast_root) {
 		for (int i = 0; i < ast_root->subs.size(); i++) {
 			method_names_lower.insert(ast_root->subs[i]->name.to_lower());
+			if (ast_root->subs[i]->is_static_method) {
+				static_method_names_lower.insert(ast_root->subs[i]->name.to_lower());
+			}
+		}
+		for (int i = 0; i < ast_root->variables.size(); i++) {
+			if (ast_root->variables[i]) {
+				instance_variable_names_lower.insert(ast_root->variables[i]->name.to_lower());
+			}
 		}
 	}
 	{
@@ -918,6 +972,7 @@ bool VisualGasicScript::_has_method_uncached(const StringName &p_method) const {
     if (p_method == StringName("_OnGuiInput")) return true;
     if (p_method == StringName("_vg_resume_coroutine")) return true; // Await resume (v4.2.0)
 	if (p_method == StringName("_vg_resume_ast")) return true;
+	if (p_method == StringName("_vg_dispatch_await")) return true;
     if (!ast_root) return false;
     
     String method_str = String(p_method);
@@ -975,10 +1030,23 @@ bool VisualGasicScript::_has_method_uncached(const StringName &p_method) const {
         }
     }
 
+    VisualGasicScript *base = get_vg_base_script();
+    if (base && base != this) {
+        return base->_has_method(p_method);
+    }
     return false;
 }
 
 Dictionary VisualGasicScript::_get_method_info(const StringName &p_method) const {
+    const TypedArray<Dictionary> methods = _get_script_method_list();
+    const String want = String(p_method);
+    for (int i = 0; i < methods.size(); i++) {
+        const Dictionary entry = methods[i];
+        const String name = String(entry.get("name", ""));
+        if (name.nocasecmp_to(want) == 0) {
+            return entry;
+        }
+    }
     return Dictionary();
 }
 
@@ -995,30 +1063,63 @@ ScriptLanguage *VisualGasicScript::_get_language() const {
 }
 
 bool VisualGasicScript::_has_script_signal(const StringName &p_signal) const {
-    if (!ast_root) return false;
-    for(int i=0; i<ast_root->events.size(); i++) {
-        if (ast_root->events[i]->name == p_signal) return true;
+    const String want = String(p_signal);
+    if (ast_root) {
+        for (int i = 0; i < ast_root->events.size(); i++) {
+            EventDefinition *evt = ast_root->events[i];
+            if (evt && evt->name.nocasecmp_to(want) == 0) {
+                return true;
+            }
+        }
+    }
+    VisualGasicScript *base = get_vg_base_script();
+    if (base && base != this) {
+        return base->_has_script_signal(p_signal);
     }
     return false;
 }
 
 TypedArray<Dictionary> VisualGasicScript::_get_script_signal_list() const {
     TypedArray<Dictionary> signals;
-    if (!ast_root) return signals;
-    
-    for(int i=0; i<ast_root->events.size(); i++) {
+    HashSet<String> seen;
+    VisualGasicScript *base = get_vg_base_script();
+    if (base && base != this) {
+        TypedArray<Dictionary> inherited = base->_get_script_signal_list();
+        for (int i = 0; i < inherited.size(); i++) {
+            Dictionary entry = inherited[i];
+            signals.push_back(entry);
+            seen.insert(String(entry.get("name", "")).to_lower());
+        }
+    }
+    if (!ast_root) {
+        return signals;
+    }
+
+    for (int i = 0; i < ast_root->events.size(); i++) {
+        EventDefinition *evt = ast_root->events[i];
+        if (!evt) {
+            continue;
+        }
+        if (seen.has(evt->name.to_lower())) {
+            continue;
+        }
         Dictionary sig;
-        sig["name"] = ast_root->events[i]->name;
-        
+        sig["name"] = evt->name;
+
         TypedArray<Dictionary> args;
-        for(int j=0; j<ast_root->events[i]->arguments.size(); j++) {
+        for (int j = 0; j < evt->arguments.size(); j++) {
             Dictionary arg;
-            arg["name"] = ast_root->events[i]->arguments[j];
-            arg["type"] = Variant::NIL; // Dynamic for now
+            arg["name"] = evt->arguments[j];
+            arg["type"] = Variant::NIL;
+            arg["class_name"] = StringName();
+            arg["hint"] = PROPERTY_HINT_NONE;
+            arg["hint_string"] = "";
+            arg["usage"] = PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_NIL_IS_VARIANT;
             args.push_back(arg);
         }
         sig["args"] = args;
         signals.push_back(sig);
+        seen.insert(evt->name.to_lower());
     }
     return signals;
 }
@@ -1077,8 +1178,160 @@ static String vg_godot_virtual_method_name(const String &vg_name) {
     return snake;
 }
 
+static Variant::Type vg_variant_type_from_vb(const String &p_type) {
+    const String t = p_type.to_lower();
+    if (t.is_empty() || t == "variant" || t == "sub") {
+        return Variant::NIL;
+    }
+    if (t == "integer" || t == "long" || t == "int" || t == "byte" || t == "int64") {
+        return Variant::INT;
+    }
+    if (t == "single" || t == "double" || t == "float" || t == "currency") {
+        return Variant::FLOAT;
+    }
+    if (t == "string") {
+        return Variant::STRING;
+    }
+    if (t == "boolean" || t == "bool") {
+        return Variant::BOOL;
+    }
+    if (t == "color") {
+        return Variant::COLOR;
+    }
+    if (t == "vector2") {
+        return Variant::VECTOR2;
+    }
+    if (t == "vector2i") {
+        return Variant::VECTOR2I;
+    }
+    if (t == "vector3") {
+        return Variant::VECTOR3;
+    }
+    if (t == "vector3i") {
+        return Variant::VECTOR3I;
+    }
+    if (t == "vector4") {
+        return Variant::VECTOR4;
+    }
+    if (t == "nodepath") {
+        return Variant::NODE_PATH;
+    }
+    if (t == "dictionary") {
+        return Variant::DICTIONARY;
+    }
+    if (t == "array") {
+        return Variant::ARRAY;
+    }
+    if (t == "object") {
+        return Variant::OBJECT;
+    }
+    if (t == "callable") {
+        return Variant::CALLABLE;
+    }
+    if (t == "signal") {
+        return Variant::SIGNAL;
+    }
+    if (t == "packedstringarray") {
+        return Variant::PACKED_STRING_ARRAY;
+    }
+    if (t == "packedint32array") {
+        return Variant::PACKED_INT32_ARRAY;
+    }
+    if (t == "packedfloat32array") {
+        return Variant::PACKED_FLOAT32_ARRAY;
+    }
+    if (t == "packedvector2array") {
+        return Variant::PACKED_VECTOR2_ARRAY;
+    }
+    if (t == "packedbyte_array" || t == "packedbytearray") {
+        return Variant::PACKED_BYTE_ARRAY;
+    }
+    return Variant::NIL;
+}
+
+static Dictionary vg_make_property_info(const String &p_name, Variant::Type p_type, int p_usage, bool p_nil_is_variant = false) {
+    Dictionary info;
+    info["name"] = p_name;
+    info["type"] = p_type;
+    info["class_name"] = StringName();
+    info["hint"] = PROPERTY_HINT_NONE;
+    info["hint_string"] = "";
+    int usage = p_usage;
+    if (p_type == Variant::NIL && p_nil_is_variant) {
+        usage |= PROPERTY_USAGE_NIL_IS_VARIANT;
+    }
+    info["usage"] = usage;
+    return info;
+}
+
+static Dictionary vg_method_info_from_sub(SubDefinition *p_sub) {
+    Dictionary entry;
+    entry["name"] = vg_godot_virtual_method_name(p_sub->name);
+    TypedArray<Dictionary> args;
+    Array default_args;
+    bool has_vararg = false;
+    for (int i = 0; i < p_sub->parameters.size(); i++) {
+        const Parameter &param = p_sub->parameters[i];
+        Variant::Type arg_type = param.is_array || param.is_param_array
+                ? Variant::ARRAY
+                : vg_variant_type_from_vb(param.type_hint);
+        args.push_back(vg_make_property_info(param.name, arg_type, PROPERTY_USAGE_DEFAULT, arg_type == Variant::NIL));
+        if (param.is_optional) {
+            default_args.push_back(param.default_value);
+        }
+        if (param.is_param_array) {
+            has_vararg = true;
+        }
+    }
+    entry["args"] = args;
+    entry["default_args"] = default_args;
+    int flags = METHOD_FLAG_NORMAL;
+    if (p_sub->is_static_method) {
+        flags |= METHOD_FLAG_STATIC;
+    }
+    if (has_vararg) {
+        flags |= METHOD_FLAG_VARARG;
+    }
+    entry["flags"] = flags;
+    Variant::Type ret_type = Variant::NIL;
+    bool ret_nil_is_variant = false;
+    Dictionary ret_info;
+    if (p_sub->type == SubDefinition::TYPE_FUNCTION) {
+        String typed_elem;
+        if (vg_typed_array_return_elem(p_sub->return_type, typed_elem)) {
+            ret_type = Variant::ARRAY;
+            ret_info = vg_make_property_info("", ret_type, PROPERTY_USAGE_DEFAULT, false);
+            const String hint = vg_godot_array_hint_for_elem(typed_elem);
+            if (!hint.is_empty()) {
+                ret_info["hint"] = PROPERTY_HINT_ARRAY_TYPE;
+                ret_info["hint_string"] = hint;
+            }
+            entry["return"] = ret_info;
+            return entry;
+        }
+        ret_type = vg_variant_type_from_vb(p_sub->return_type);
+        ret_nil_is_variant = ret_type == Variant::NIL;
+    }
+    entry["return"] = vg_make_property_info("", ret_type, PROPERTY_USAGE_DEFAULT, ret_nil_is_variant);
+    return entry;
+}
+
+static bool vg_script_property_is_visible(const VariableDefinition *p_var) {
+    return p_var && (p_var->visibility == VIS_PUBLIC || p_var->visibility == VIS_DIM || p_var->is_export);
+}
+
 TypedArray<Dictionary> VisualGasicScript::_get_script_method_list() const {
     TypedArray<Dictionary> methods;
+    HashSet<String> seen;
+    VisualGasicScript *base = get_vg_base_script();
+    if (base && base != this) {
+        TypedArray<Dictionary> inherited = base->_get_script_method_list();
+        for (int i = 0; i < inherited.size(); i++) {
+            Dictionary entry = inherited[i];
+            methods.push_back(entry);
+            seen.insert(String(entry.get("name", "")).to_lower());
+        }
+    }
     if (!ast_root) {
         return methods;
     }
@@ -1087,41 +1340,49 @@ TypedArray<Dictionary> VisualGasicScript::_get_script_method_list() const {
         if (!sub) {
             continue;
         }
-        Dictionary entry;
-        entry["name"] = vg_godot_virtual_method_name(sub->name);
-        methods.push_back(entry);
+        String godot_name = vg_godot_virtual_method_name(sub->name);
+        if (seen.has(godot_name.to_lower()) || seen.has(sub->name.to_lower())) {
+            // Child override replaces the inherited entry.
+            for (int m = 0; m < methods.size(); m++) {
+                Dictionary existing = methods[m];
+                String existing_name = String(existing.get("name", ""));
+                if (existing_name.nocasecmp_to(godot_name) == 0 || existing_name.nocasecmp_to(sub->name) == 0) {
+                    methods.remove_at(m);
+                    break;
+                }
+            }
+        }
+        methods.push_back(vg_method_info_from_sub(sub));
+        seen.insert(godot_name.to_lower());
     }
     return methods;
 }
 
 TypedArray<Dictionary> VisualGasicScript::_get_script_property_list() const {
     TypedArray<Dictionary> properties;
+    VisualGasicScript *base = get_vg_base_script();
+    if (base && base != this) {
+        properties = base->_get_script_property_list();
+    }
     if (!ast_root) return properties;
 
     for (int i = 0; i < ast_root->variables.size(); i++) {
         VariableDefinition* v = ast_root->variables[i];
-        if (v->visibility == VIS_PUBLIC || v->is_export) {
-            Dictionary prop;
-            prop["name"] = v->name;
+        if (vg_script_property_is_visible(v)) {
             int usage = PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_SCRIPT_VARIABLE;
             // Export flag (v4.2.0) — expose to Godot Inspector
             if (v->is_export) {
                 usage |= PROPERTY_USAGE_EDITOR;
             }
-            prop["usage"] = usage;
-            
-            // Map VB Types to Godot Types
-            String t = v->type.to_lower();
-            if (t == "integer" || t == "long") prop["type"] = Variant::INT;
-            else if (t == "single" || t == "double" || t == "float") prop["type"] = Variant::FLOAT;
-            else if (t == "string") prop["type"] = Variant::STRING;
-            else if (t == "boolean") prop["type"] = Variant::BOOL;
-            else if (t == "color") prop["type"] = Variant::COLOR;
-            else if (t == "vector2") prop["type"] = Variant::VECTOR2;
-            else if (t == "vector3") prop["type"] = Variant::VECTOR3;
-            else if (t == "nodepath") prop["type"] = Variant::NODE_PATH;
-            else prop["type"] = Variant::NIL; // Variant
-            
+            Variant::Type prop_type = vg_variant_type_from_vb(v->type);
+            Dictionary prop = vg_make_property_info(v->name, prop_type, usage, prop_type == Variant::NIL);
+            for (int p = 0; p < properties.size(); p++) {
+                Dictionary existing = properties[p];
+                if (String(existing.get("name", "")).nocasecmp_to(v->name) == 0) {
+                    properties.remove_at(p);
+                    break;
+                }
+            }
             properties.push_back(prop);
         }
     }
@@ -1133,11 +1394,64 @@ int32_t VisualGasicScript::_get_member_line(const StringName &p_member) const {
 }
 
 Dictionary VisualGasicScript::_get_constants() const {
-    return Dictionary();
+    Dictionary constants;
+    if (!ast_root) {
+        return constants;
+    }
+    for (int i = 0; i < ast_root->constants.size(); i++) {
+        ConstStatement *c = ast_root->constants[i];
+        if (!c) {
+            continue;
+        }
+        Variant value;
+        if (get_script_constant(c->name, value)) {
+            constants[c->name] = value;
+        }
+    }
+    for (int ei = 0; ei < ast_root->enums.size(); ei++) {
+        EnumDefinition *ed = ast_root->enums[ei];
+        if (!ed) {
+            continue;
+        }
+        for (int em = 0; em < ed->values.size(); em++) {
+            constants[ed->values[em].name] = ed->values[em].value;
+        }
+    }
+    return constants;
 }
 
 TypedArray<StringName> VisualGasicScript::_get_members() const {
-    return TypedArray<StringName>();
+    TypedArray<StringName> members;
+    if (!ast_root) {
+        return members;
+    }
+    for (int i = 0; i < ast_root->constants.size(); i++) {
+        if (ast_root->constants[i]) {
+            members.push_back(StringName(ast_root->constants[i]->name));
+        }
+    }
+    for (int ei = 0; ei < ast_root->enums.size(); ei++) {
+        EnumDefinition *ed = ast_root->enums[ei];
+        if (!ed) {
+            continue;
+        }
+        members.push_back(StringName(ed->name));
+        for (int em = 0; em < ed->values.size(); em++) {
+            members.push_back(StringName(ed->values[em].name));
+        }
+    }
+    for (int i = 0; i < ast_root->subs.size(); i++) {
+        if (ast_root->subs[i]) {
+            members.push_back(StringName(ast_root->subs[i]->name));
+        }
+    }
+    return members;
+}
+
+bool VisualGasicScript::_get(const StringName &p_name, Variant &r_ret) const {
+    // GDScript reads class constants as script properties:
+    // `preload("res://checklist_view.vg").RESULT_COLORS`.
+    return get_script_constant(String(p_name), r_ret);
 }
 
 bool VisualGasicScript::_is_placeholder_fallback_enabled() const {
@@ -1149,7 +1463,149 @@ Variant VisualGasicScript::_get_rpc_config() const {
 }
 
 bool VisualGasicScript::_has_static_method(const StringName &p_method) const {
+    return is_static_method_name(String(p_method));
+}
+
+bool VisualGasicScript::is_static_method_name(const String &p_method) const {
+    if (static_method_names_lower.has(p_method.to_lower())) {
+        return true;
+    }
+    if (p_method.find("_") >= 0) {
+        String pascal_name;
+        bool cap_next = true;
+        for (int i = 0; i < p_method.length(); i++) {
+            char32_t c = p_method[i];
+            if (c == '_') {
+                cap_next = true;
+            } else {
+                if (cap_next && c >= 'a' && c <= 'z') {
+                    c = c - 'a' + 'A';
+                }
+                pascal_name += String::chr(c);
+                cap_next = false;
+            }
+        }
+        if (static_method_names_lower.has(pascal_name.to_lower())) {
+            return true;
+        }
+    }
     return false;
+}
+
+bool VisualGasicScript::is_instance_variable_name(const String &p_name) const {
+    if (instance_variable_names_lower.has(p_name.to_lower())) {
+        return true;
+    }
+    VisualGasicScript *base = get_vg_base_script();
+    if (base && base != this) {
+        return base->is_instance_variable_name(p_name);
+    }
+    return false;
+}
+
+void VisualGasicScript::clear_static_owner() const {
+    if (!static_owner_id.is_valid()) {
+        return;
+    }
+    Object *owner = ObjectDB::get_instance(static_owner_id);
+    static_owner_id = ObjectID();
+    if (!owner) {
+        return;
+    }
+    if (RefCounted *ref_counted = Object::cast_to<RefCounted>(owner)) {
+        if (ref_counted->unreference()) {
+            memdelete(ref_counted);
+        }
+        return;
+    }
+    memdelete(owner);
+}
+
+VisualGasicInstance *VisualGasicScript::ensure_static_owner() const {
+    Object *owner_obj = static_owner_id.is_valid() ? ObjectDB::get_instance(static_owner_id) : nullptr;
+    if (!owner_obj) {
+        const StringName base_type = _get_instance_base_type();
+        if (base_type == StringName() || !ClassDB::can_instantiate(base_type)) {
+            return nullptr;
+        }
+        owner_obj = ClassDB::instantiate(base_type);
+        if (!owner_obj) {
+            return nullptr;
+        }
+        if (RefCounted *ref_counted = Object::cast_to<RefCounted>(owner_obj)) {
+            ref_counted->reference();
+        }
+        owner_obj->set_script(Ref<Script>(const_cast<VisualGasicScript *>(this)));
+        static_owner_id = owner_obj->get_instance_id();
+    }
+    return VisualGasicDebug::get_instance_for_owner(owner_obj);
+}
+
+bool VisualGasicScript::get_script_constant(const String &p_name, Variant &r_ret) const {
+    if (!ast_root) {
+        return false;
+    }
+    String const_name;
+    for (int i = 0; i < ast_root->constants.size(); i++) {
+        ConstStatement *c = ast_root->constants[i];
+        if (c && c->name.nocasecmp_to(p_name) == 0) {
+            const_name = c->name;
+            break;
+        }
+    }
+    if (const_name.is_empty()) {
+        for (int ei = 0; ei < ast_root->enums.size(); ei++) {
+            EnumDefinition *ed = ast_root->enums[ei];
+            if (!ed) {
+                continue;
+            }
+            for (int em = 0; em < ed->values.size(); em++) {
+                if (ed->values[em].name.nocasecmp_to(p_name) == 0) {
+                    r_ret = ed->values[em].value;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    VisualGasicInstance *instance = ensure_static_owner();
+    if (instance && instance->get_variable(const_name, r_ret)) {
+        return true;
+    }
+    return false;
+}
+
+Variant VisualGasicScript::call_static_method(const String &p_method, const Array &p_args) const {
+    if (!is_static_method_name(p_method) || !_is_valid()) {
+        return Variant();
+    }
+    VisualGasicInstance *instance = ensure_static_owner();
+    if (!instance) {
+        return Variant();
+    }
+    bool found = false;
+    Variant result = instance->call_internal(p_method, p_args, found);
+    if (!found) {
+        String pascal = p_method;
+        if (p_method.find("_") >= 0) {
+            pascal = String();
+            bool cap_next = true;
+            for (int i = 0; i < p_method.length(); i++) {
+                char32_t c = p_method[i];
+                if (c == '_') {
+                    cap_next = true;
+                } else {
+                    if (cap_next && c >= 'a' && c <= 'z') {
+                        c = c - 'a' + 'A';
+                    }
+                    pascal += String::chr(c);
+                    cap_next = false;
+                }
+            }
+            result = instance->call_internal(pascal, p_args, found);
+        }
+    }
+    return found ? result : Variant();
 }
 
 TypedArray<Dictionary> VisualGasicScript::_get_documentation() const {

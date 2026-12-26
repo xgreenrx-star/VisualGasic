@@ -1,0 +1,19 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim text As String
+	text = ErrorString(FileAccess.GetOpenError())
+	Check(text <> "", "error_string")
+	PushWarning("vg push_warning probe")
+	Check(True, "push_warning")
+	GetTree().Quit(0)
+End Sub

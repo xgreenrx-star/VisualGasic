@@ -6,6 +6,14 @@
 #include <algorithm>
 #include <chrono>
 
+void VGScriptFunctionState::_bind_methods() {
+	ADD_SIGNAL(MethodInfo("completed", PropertyInfo(Variant::NIL, "result")));
+}
+
+void VGScriptFunctionState::finish(const Variant &p_result) {
+	emit_signal("completed", p_result);
+}
+
 namespace VisualGasic {
 namespace Async {
 

@@ -1,0 +1,62 @@
+' MAX_FRAMES: 180
+Option Explicit
+
+Dim after_helper As Boolean = False
+Dim after_ready_call As Boolean = False
+Dim function_result As Boolean = False
+Dim nested_done As Boolean = False
+Dim awaited_function As Boolean = False
+
+Function WaitFlag() As Boolean
+	Await 0.02
+	WaitFlag = True
+End Function
+
+Sub InnerWait()
+	Await 0.02
+	nested_done = True
+End Sub
+
+Sub Helper()
+	Await InnerWait()
+	after_helper = True
+End Sub
+
+Sub FireAndForget()
+	Await 0.05
+	nested_done = False
+End Sub
+
+Sub _Ready()
+	Await Helper()
+	after_ready_call = after_helper And nested_done
+	If after_ready_call Then
+		Print "PASS: nested_sub_call_waits"
+	Else
+		Print "FAIL: nested_sub_call_waits"
+	End If
+
+	function_result = WaitFlag()
+	If function_result Then
+		Print "PASS: function_await_returns_to_caller"
+	Else
+		Print "FAIL: function_await_returns_to_caller"
+	End If
+
+	Await WaitFlag()
+	awaited_function = True
+	If awaited_function Then
+		Print "PASS: await_function_call_completes"
+	Else
+		Print "FAIL: await_function_call_completes"
+	End If
+
+	nested_done = True
+	FireAndForget
+	If nested_done Then
+		Print "PASS: statement_call_stays_fire_and_forget"
+	Else
+		Print "FAIL: statement_call_stays_fire_and_forget"
+	End If
+	GetTree().Quit(0)
+End Sub

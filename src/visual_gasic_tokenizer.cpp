@@ -508,13 +508,14 @@ Vector<VisualGasicTokenizer::Token> VisualGasicTokenizer::tokenize(const String 
             t.line = line;
             t.column = column;
 
-            // Check if keyword (Case insensitive)
+            // Check if keyword (Case insensitive). Keep the source spelling in
+            // t.value so Dim input / Dim error stay visible to GDScript as
+            // "input" / "error". Keyword matching uses TOKEN_KEYWORD plus
+            // case-insensitive compares.
             bool is_keyword = false;
             for (int i = 0; i < keywords.size(); i++) {
                 if (keywords[i].nocasecmp_to(text) == 0) {
                     is_keyword = true;
-                    // Store normalized keyword? Or original?
-                    t.value = keywords[i]; 
                     break;
                 }
             }

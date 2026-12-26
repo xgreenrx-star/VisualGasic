@@ -1,0 +1,19 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Check("AbC".ToLower() = "abc", "tolower_pascal")
+	Check("AbC".ToUpper() = "ABC", "toupper_pascal")
+	Check("  x  ".StripEdges() = "x", "stripedges_pascal")
+	Check("abc".BeginsWith("a"), "beginswith_pascal")
+	Check("abc".Replace("b", "z") = "azc", "replace_pascal")
+	GetTree().Quit(0)
+End Sub

@@ -1,0 +1,10 @@
+Option Explicit
+Inherits "res://vg_inherit_base.vg"
+
+Dim extra As Integer
+
+Sub ping()
+	extra = extra + 1
+	hits = hits + 10
+	marker = "child-ping"
+End Sub

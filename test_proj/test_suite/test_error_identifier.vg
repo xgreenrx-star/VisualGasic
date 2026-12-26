@@ -1,0 +1,27 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim error As Object
+Dim raised As Boolean = False
+
+Sub _Ready()
+	Set error = Label.new()
+	error.Text = "picker"
+	error.Visible = False
+	If TypeOf error Is Label And error.Text = "picker" And Not error.Visible Then
+		Print "PASS: error_member_access"
+	Else
+		Print "FAIL: error_member_access"
+	End If
+
+	On Error Resume Next
+	Error 5
+	If Err.Number = 5 Then
+		Print "PASS: error_statement_still_raises"
+	Else
+		Print "FAIL: error_statement_still_raises"
+	End If
+	Err.Clear
+	error.Free()
+	GetTree().Quit(0)
+End Sub

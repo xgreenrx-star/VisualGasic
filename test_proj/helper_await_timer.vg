@@ -1,0 +1,17 @@
+Option Explicit
+Inherits Node
+
+Function wait_timer() As Integer
+	Await 0.05
+	wait_timer = 11
+End Function
+
+Function wait_timer_loop() As Integer
+	Dim n As Integer
+	n = 0
+	Do While n < 3
+		Await 0.05
+		n = n + 1
+	Loop
+	wait_timer_loop = n
+End Function

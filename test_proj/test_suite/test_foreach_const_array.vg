@@ -1,0 +1,68 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Const RESULTS As Variant = ["Pass", "N/A", "Fail"]
+Const NAMES As Variant = ["a", "b"]
+Dim ModuleItems As Variant
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function CountConst() As Integer
+	Dim n As Integer
+	Dim choice As Variant
+	n = 0
+	For Each choice In RESULTS
+		n = n + 1
+	Next
+	CountConst = n
+End Function
+
+Sub _Ready()
+	Dim items As Variant
+	Dim choice As Variant
+	Dim n As Integer
+	Dim joined As String
+	Dim i As Integer
+
+	items = ["Pass", "N/A", "Fail"]
+	n = 0
+	joined = ""
+	For Each choice In items
+		n = n + 1
+		joined = joined & CStr(choice)
+	Next
+	Check(n = 3 And joined = "PassN/AFail", "foreach_local_array")
+
+	ModuleItems = ["Pass", "N/A", "Fail"]
+	n = 0
+	joined = ""
+	For Each choice In ModuleItems
+		n = n + 1
+		joined = joined & CStr(choice)
+	Next
+	Check(n = 3 And joined = "PassN/AFail", "foreach_module_array")
+
+	n = 0
+	joined = ""
+	For Each choice In RESULTS
+		n = n + 1
+		joined = joined & CStr(choice)
+	Next
+	Check(n = 3 And joined = "PassN/AFail", "foreach_const_array")
+
+	n = 0
+	For i = 0 To RESULTS.Size() - 1
+		n = n + 1
+	Next i
+	Check(RESULTS.Size() = 3 And n = 3, "index_const_array")
+
+	Check(CountConst() = 3, "foreach_const_array_in_function")
+	Check(CStr(NAMES(0)) = "a" And NAMES.Size() = 2, "const_array_index")
+	GetTree().Quit(0)
+End Sub

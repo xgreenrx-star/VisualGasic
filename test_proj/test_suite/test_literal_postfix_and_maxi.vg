@@ -1,0 +1,24 @@
+' MAX_FRAMES: 20
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim parts As Variant
+	Check("  x  ".StripEdges() = "x", "string_literal_stripedges")
+	Check("ab".ToUpper() = "AB", "string_literal_toupper")
+	parts = "A B".Split(" ", False)
+	Check(" ".Join(parts) = "A B", "string_literal_join")
+	Check(["Pass", "N/A", "Fail"].Find("N/A") = 1, "array_literal_find")
+	Check(Maxi(3, 9) = 9, "maxi")
+	Check(Mini(3, 9) = 3, "mini")
+	Check(Ceili(1.2) = 2, "ceili")
+	Check(Clampi(5, 0, 3) = 3, "clampi")
+	GetTree().Quit(0)
+End Sub

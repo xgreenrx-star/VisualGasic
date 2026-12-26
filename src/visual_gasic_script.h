@@ -5,6 +5,7 @@
 #include <list>
 #include <godot_cpp/classes/script_extension.hpp>
 #include <godot_cpp/classes/script_language.hpp>
+#include <godot_cpp/core/object_id.hpp>
 #include <godot_cpp/templates/hash_set.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 #include <mutex>
@@ -15,6 +16,7 @@
 
 // Forward declaration for hot reload registry
 class VisualGasicLanguage;
+class VisualGasicInstance;
 
 using namespace godot;
 
@@ -46,6 +48,10 @@ class VisualGasicScript : public ScriptExtension {
     // may trigger compilation of other functions, which would invalidate pointers in a vector.
     std::list<CompiledEntry> bytecode_cache;
 	HashSet<String> method_names_lower;
+	HashSet<String> static_method_names_lower;
+	HashSet<String> instance_variable_names_lower;
+	mutable ObjectID static_owner_id;
+	void clear_static_owner() const;
 	// has_method is asked by the engine for every untyped call / signal
 	// connect and used to build several StringNames (global mutex) plus a
 	// to_lower per query.  Memoized per parse; bit0 = script method,
@@ -102,6 +108,15 @@ public:
     virtual Variant _get_rpc_config() const override;
     virtual bool _has_static_method(const StringName &p_method) const override;
     virtual TypedArray<Dictionary> _get_documentation() const override;
+    bool _get(const StringName &p_name, Variant &r_ret) const;
+    Variant vg_new() const;
+    Variant call_static_method(const String &p_method, const Array &p_args) const;
+    bool is_static_method_name(const String &p_method) const;
+    bool is_instance_variable_name(const String &p_name) const;
+    bool get_script_constant(const String &p_name, Variant &r_ret) const;
+    Ref<Script> get_base_script_ref() const { return base_script; }
+    VisualGasicScript *get_vg_base_script() const;
+    VisualGasicInstance *ensure_static_owner() const;
     bool has_reload_errors() const { return last_reload_had_error; }
     const Vector<VisualGasicParser::ParsingError>& get_parser_errors() const { return parser.errors; }
     const Vector<VgSourceLineEntry> &get_source_line_map() const { return source_line_map; }

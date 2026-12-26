@@ -1,0 +1,11 @@
+Option Explicit
+Inherits Node
+
+Const MAX_SIZE As Integer = 100
+Const GREETING As String = "Hello"
+Const RESULT_COLORS As Dictionary = {"Pass": [Color("#d9f0e2"), Color("#185b35")], "N/A": [Color("#e4e9ef"), Color("#2f3d4b")]}
+
+Enum Outcome
+	Pass = 1
+	Fail = 2
+End Enum

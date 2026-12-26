@@ -1,0 +1,28 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim resumed As Integer
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub WaitFrame(ByVal tag As String)
+	Await GetTree().process_frame
+	resumed = resumed + 1
+	Print "resumed " & tag
+End Sub
+
+Sub _Ready()
+	resumed = 0
+	Call WaitFrame("a")
+	Call WaitFrame("b")
+	Await GetTree().process_frame
+	Await GetTree().process_frame
+	Check(resumed = 2, "overlapping_await_same_signal")
+	GetTree().Quit(0)
+End Sub

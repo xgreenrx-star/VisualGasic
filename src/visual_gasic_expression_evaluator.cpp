@@ -38,6 +38,22 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
         return ctx.with_stack[ctx.with_stack.size() - 1];
     }
     if (expr->type == ExpressionNode::LITERAL) {
+        ArrayLiteralNode *arr_lit = dynamic_cast<ArrayLiteralNode *>(expr);
+        if (arr_lit) {
+            Array result;
+            for (int i = 0; i < arr_lit->elements.size(); i++) {
+                result.push_back(evaluate(arr_lit->elements[i], ctx));
+            }
+            return result;
+        }
+        DictLiteralNode *dict_lit = dynamic_cast<DictLiteralNode *>(expr);
+        if (dict_lit) {
+            Dictionary result;
+            for (int i = 0; i < dict_lit->keys.size(); i++) {
+                result[evaluate(dict_lit->keys[i], ctx)] = evaluate(dict_lit->values[i], ctx);
+            }
+            return result;
+        }
         return ((LiteralNode*)expr)->value;
     }
     if (expr->type == ExpressionNode::ME) {
@@ -109,6 +125,13 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
         {
             Variant folded;
             if (vg_try_global_enum_value(name, folded)) return folded;
+            String native_cls = "Node";
+            if (ctx.instance) {
+                if (ctx.instance->get_owner()) {
+                    native_cls = ctx.instance->get_owner()->get_class();
+                }
+            }
+            if (vg_try_classdb_integer_constant(native_cls, name, folded)) return folded;
         }
         // Fallback to built-in VB6/Godot constants (matches the main
         // tree-walk evaluator's behavior in visual_gasic_instance_evaluate.inc).
@@ -151,10 +174,10 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
         // Color.White, Color.Red, etc. — named color constants
         if (ma->base_object->type == ExpressionNode::VARIABLE) {
             String base_name = ((VariableNode*)ma->base_object)->name;
+            if (base_name.nocasecmp_to("Color") == 0 && Color::find_named_color(ma->member_name) >= 0) {
+                return Color::named(ma->member_name);
+            }
             if (!ctx.variables.has(base_name)) {
-                if (base_name == "Color" && Color::find_named_color(ma->member_name) >= 0) {
-                    return Color::named(ma->member_name);
-                }
                 Variant folded;
                 if (vg_try_variant_type_constant(base_name, ma->member_name, folded) ||
                         vg_try_global_enum_constant(base_name, ma->member_name, folded)) {
@@ -322,6 +345,10 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
     }
     if (expr->type == ExpressionNode::ARRAY_ACCESS) {
         ArrayAccessNode* aa = (ArrayAccessNode*)expr;
+        if (aa->base && aa->base->type == ExpressionNode::VARIABLE && ctx.instance &&
+                ctx.instance->procedure_call_preferred(((VariableNode*)aa->base)->name)) {
+            return ctx.instance->evaluate_expression_full(expr);
+        }
         Variant base = evaluate(aa->base, ctx);
         if (base.get_type() == Variant::DICTIONARY) {
             Dictionary d = base;
@@ -406,12 +433,15 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
         if (call->base_object) {
             if (call->base_object->type == ExpressionNode::VARIABLE) {
                 const String type_name = ((VariableNode *)call->base_object)->name;
+                Array static_args;
+                for (int i = 0; i < call->arguments.size(); i++) {
+                    static_args.push_back(evaluate(call->arguments[i], ctx));
+                }
+                Variant static_ret;
+                if (vg_try_classdb_static_only(type_name, call->method_name, static_args, static_ret)) {
+                    return static_ret;
+                }
                 if (!ctx.variables.has(type_name)) {
-                    Array static_args;
-                    for (int i = 0; i < call->arguments.size(); i++) {
-                        static_args.push_back(evaluate(call->arguments[i], ctx));
-                    }
-                    Variant static_ret;
                     if (vg_try_classdb_static_method(type_name, call->method_name, static_args, static_ret)) {
                         return static_ret;
                     }
@@ -435,6 +465,13 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
                     Variant virt_ret;
                     if (VisualGasicInstance::call_vg_engine_virtual(obj, call->method_name, args, virt_ret)) {
                         return virt_ret;
+                    }
+                    {
+                        Variant vg_static_ret;
+                        if (Object::cast_to<VisualGasicScript>(obj) &&
+                                VisualGasicInstance::try_call_vg_owner_method(obj, call->method_name, args, vg_static_ret)) {
+                            return vg_static_ret;
+                        }
                     }
                     if (obj->has_method(call->method_name)) {
                         return obj->callv(call->method_name, args);
@@ -462,6 +499,12 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
     }
     if (expr->type == ExpressionNode::UNARY_OP) {
         UnaryOpNode* u = (UnaryOpNode*)expr;
+        if (u->op.nocasecmp_to("AddressOf") == 0) {
+            if (ctx.instance) {
+                return ctx.instance->evaluate_expression_full(expr);
+            }
+            return Variant();
+        }
         Variant val = evaluate(u->operand, ctx);
         if (u->op.nocasecmp_to("Not") == 0) {
             return !val.booleanize();

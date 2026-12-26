@@ -1,0 +1,20 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim helper As Object
+	Set helper = Load("res://probe_gd_async.gd").new()
+	Me.AddChild(helper)
+	Await helper.wait_value()
+	Check(helper.done, "await_gdscript_coroutine")
+	Check(FileAccess.WRITE = 2, "fileaccess_write_const")
+	GetTree().Quit(0)
+End Sub

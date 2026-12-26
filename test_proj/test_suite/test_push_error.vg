@@ -1,0 +1,18 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Call PushError("vg push_error probe")
+	Check(True, "push_error_callable")
+	Call PushError("vg", "push_error", "joined")
+	Check(True, "push_error_multi_arg")
+	GetTree().Quit(0)
+End Sub

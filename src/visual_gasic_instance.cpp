@@ -29,6 +29,7 @@
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/variant/variant_internal.hpp>
+#include <godot_cpp/variant/signal.hpp>
 
 #include "visual_gasic_instance.h"
 #include "vg_indexed_store.h"
@@ -184,6 +185,9 @@ static Variant vg_module_default_for_declared_type(const String &type_name) {
 	if (t == "dictionary") {
 		return Dictionary();
 	}
+	if (t == "array") {
+		return Array();
+	}
 	if (t == "packedbytearray") {
 		return PackedByteArray();
 	}
@@ -249,6 +253,21 @@ String vg_resolve_classdb_alias(const String &p_name) {
 	if (p_name.nocasecmp_to("Recordset") == 0 || p_name.nocasecmp_to("ADODB.Recordset") == 0) return "VGRecordset";
 	if (p_name.begins_with("VG") && ClassDB::class_exists(p_name)) return p_name;
 	if (ClassDB::class_exists(p_name)) return p_name;
+	// VB identifiers are case-insensitive; ClassDB names are not. `image` must
+	// still resolve to Image so Image.CreateEmpty works beside Dim image.
+	static HashMap<String, String> canonical_by_lower;
+	const String key = p_name.to_lower();
+	if (canonical_by_lower.has(key)) {
+		return canonical_by_lower[key];
+	}
+	const PackedStringArray classes = ClassDB::get_class_list();
+	for (int i = 0; i < classes.size(); i++) {
+		const String class_name = classes[i];
+		canonical_by_lower[class_name.to_lower()] = class_name;
+	}
+	if (canonical_by_lower.has(key)) {
+		return canonical_by_lower[key];
+	}
 	return String();
 }
 
@@ -279,14 +298,16 @@ static Variant vg_classdb_call_static_unpacked(const String &p_class, const Stri
 }
 
 bool vg_classdb_find_static_method(const String &p_class, const String &p_method, String &r_name) {
-	if (p_class.is_empty() || p_method.is_empty() || !ClassDB::class_exists(p_class)) {
+	const String resolved = vg_resolve_classdb_alias(p_class);
+	const String class_name = resolved.is_empty() ? p_class : resolved;
+	if (class_name.is_empty() || p_method.is_empty() || !ClassDB::class_exists(class_name)) {
 		return false;
 	}
 	// ClassDB::get_method only sees GDExtension classes and errors on FileAccess.
 	// The engine method list has the real static flag. VB6 keywords capitalize
 	// Open/Close, so match the registered snake_case name too.
 	const String snake = p_method.to_snake_case();
-	const TypedArray<Dictionary> methods = ClassDB::class_get_method_list(p_class);
+	const TypedArray<Dictionary> methods = ClassDB::class_get_method_list(class_name);
 	String fallback;
 	for (int i = 0; i < methods.size(); i++) {
 		const Dictionary info = methods[i];
@@ -402,9 +423,74 @@ static bool vg_lookup_variant_type(const String &p_name, Variant::Type &r_type) 
 	return true;
 }
 
+static bool vg_lookup_vb_or_variant_type(const String &p_name, Variant::Type &r_type) {
+	if (vg_lookup_variant_type(p_name, r_type)) {
+		return true;
+	}
+	if (p_name.nocasecmp_to("Boolean") == 0 || p_name.nocasecmp_to("Bool") == 0) {
+		r_type = Variant::BOOL;
+		return true;
+	}
+	if (p_name.nocasecmp_to("Integer") == 0 || p_name.nocasecmp_to("Long") == 0 ||
+			p_name.nocasecmp_to("Int") == 0 || p_name.nocasecmp_to("Byte") == 0) {
+		r_type = Variant::INT;
+		return true;
+	}
+	if (p_name.nocasecmp_to("Single") == 0 || p_name.nocasecmp_to("Double") == 0 ||
+			p_name.nocasecmp_to("Float") == 0) {
+		r_type = Variant::FLOAT;
+		return true;
+	}
+	if (p_name.nocasecmp_to("Nothing") == 0) {
+		r_type = Variant::NIL;
+		return true;
+	}
+	return false;
+}
+
 bool vg_is_variant_type_name(const String &p_name) {
 	Variant::Type type = Variant::NIL;
 	return vg_lookup_variant_type(p_name, type);
+}
+
+bool vg_is_type_check_name(const String &p_name) {
+	if (p_name.is_empty()) {
+		return false;
+	}
+	if (p_name.nocasecmp_to("Nothing") == 0) {
+		return true;
+	}
+	if (ClassDB::class_exists(p_name)) {
+		return true;
+	}
+	Variant::Type type = Variant::NIL;
+	return vg_lookup_vb_or_variant_type(p_name, type);
+}
+
+bool vg_value_matches_type(const Variant &p_value, const String &p_type_name) {
+	if (p_type_name.nocasecmp_to("Nothing") == 0) {
+		return p_value.get_type() == Variant::NIL ||
+				(p_value.get_type() == Variant::OBJECT && (Object *)p_value == nullptr);
+	}
+	if (ClassDB::class_exists(p_type_name)) {
+		if (p_value.get_type() != Variant::OBJECT) {
+			return false;
+		}
+		Object *obj = Object::cast_to<Object>(p_value);
+		return obj && obj->is_class(p_type_name);
+	}
+	Variant::Type want = Variant::NIL;
+	if (!vg_lookup_vb_or_variant_type(p_type_name, want)) {
+		return false;
+	}
+	if (want == Variant::NIL) {
+		return p_value.get_type() == Variant::NIL ||
+				(p_value.get_type() == Variant::OBJECT && (Object *)p_value == nullptr);
+	}
+	if (want == Variant::OBJECT) {
+		return p_value.get_type() == Variant::OBJECT && (Object *)p_value != nullptr;
+	}
+	return p_value.get_type() == want;
 }
 
 static bool vg_try_variant_static_method(const String &p_type_name, const String &p_method, const Array &p_args, Variant &r_ret) {
@@ -486,6 +572,134 @@ bool vg_try_global_enum_value(const String &p_name, Variant &r_out) {
 		return false;
 	}
 	r_out = (int64_t)values[key];
+	return true;
+}
+
+String vg_native_class_from_inherits(const String &p_inherits_path) {
+	if (p_inherits_path.is_empty()) {
+		return "Node";
+	}
+	if (p_inherits_path.find("/") == -1 && p_inherits_path.find(".") == -1) {
+		const String resolved = vg_resolve_classdb_alias(p_inherits_path);
+		return resolved.is_empty() ? p_inherits_path : resolved;
+	}
+	return "Node";
+}
+
+bool vg_typed_array_return_elem(const String &p_return_type, String &r_elem) {
+	if (p_return_type.length() < 3 || !p_return_type.ends_with("()")) {
+		return false;
+	}
+	r_elem = p_return_type.substr(0, p_return_type.length() - 2).strip_edges();
+	return !r_elem.is_empty();
+}
+
+static Variant::Type vg_builtin_type_from_vb_elem(const String &p_elem) {
+	const String t = p_elem.to_lower();
+	if (t == "string") {
+		return Variant::STRING;
+	}
+	if (t == "integer" || t == "long" || t == "int" || t == "byte" || t == "int64") {
+		return Variant::INT;
+	}
+	if (t == "single" || t == "double" || t == "float" || t == "currency") {
+		return Variant::FLOAT;
+	}
+	if (t == "boolean" || t == "bool") {
+		return Variant::BOOL;
+	}
+	return Variant::NIL;
+}
+
+String vg_godot_array_hint_for_elem(const String &p_elem_type) {
+	const Variant::Type builtin = vg_builtin_type_from_vb_elem(p_elem_type);
+	if (builtin == Variant::NIL) {
+		return String();
+	}
+	return Variant::get_type_name(builtin);
+}
+
+Variant vg_coerce_typed_array_return(const Variant &p_value, const String &p_elem_type) {
+	const Variant::Type builtin = vg_builtin_type_from_vb_elem(p_elem_type);
+	if (builtin == Variant::NIL) {
+		return p_value;
+	}
+	Array src;
+	if (p_value.get_type() == Variant::ARRAY) {
+		src = p_value;
+	} else if (p_value.get_type() == Variant::NIL) {
+		Array empty;
+		empty.set_typed((uint32_t)builtin, StringName(), Variant());
+		return empty;
+	} else if (Variant::can_convert(p_value.get_type(), Variant::ARRAY)) {
+		src = Array(p_value);
+	} else {
+		Array empty;
+		empty.set_typed((uint32_t)builtin, StringName(), Variant());
+		return empty;
+	}
+	if (src.is_typed() && (Variant::Type)src.get_typed_builtin() == builtin && src.get_typed_class_name() == StringName()) {
+		return src;
+	}
+	Array typed;
+	typed.set_typed((uint32_t)builtin, StringName(), Variant());
+	for (int i = 0; i < src.size(); i++) {
+		Variant item = src[i];
+		switch (builtin) {
+			case Variant::STRING:
+				item = VisualGasicInstance::vb_display_string(item);
+				break;
+			case Variant::INT:
+				item = VisualGasicInstance::vb_to_integer(item);
+				break;
+			case Variant::FLOAT:
+				item = (double)item;
+				break;
+			case Variant::BOOL:
+				item = (bool)item;
+				break;
+			default:
+				break;
+		}
+		typed.push_back(item);
+	}
+	return typed;
+}
+
+bool vg_try_classdb_integer_constant(const String &p_class, const String &p_name, Variant &r_out) {
+	if (p_class.is_empty() || p_name.is_empty()) {
+		return false;
+	}
+	String cls = vg_resolve_classdb_alias(p_class);
+	if (cls.is_empty()) {
+		cls = p_class;
+	}
+	const String upper = p_name.to_upper();
+	int guard = 0;
+	while (!cls.is_empty() && guard++ < 64) {
+		if (ClassDB::class_has_integer_constant(cls, p_name)) {
+			r_out = (int64_t)ClassDB::class_get_integer_constant(cls, p_name);
+			return true;
+		}
+		if (upper != p_name && ClassDB::class_has_integer_constant(cls, upper)) {
+			r_out = (int64_t)ClassDB::class_get_integer_constant(cls, upper);
+			return true;
+		}
+		cls = ClassDB::get_parent_class(cls);
+	}
+	return false;
+}
+
+bool vg_try_classdb_static_only(const String &p_name, const String &p_method, const Array &p_args, Variant &r_ret) {
+	const String resolved = vg_resolve_classdb_alias(p_name);
+	if (resolved.is_empty() || Engine::get_singleton()->has_singleton(resolved)) {
+		return false;
+	}
+	String call_name;
+	if (!vg_classdb_find_static_method(resolved, p_method, call_name)) {
+		return false;
+	}
+	r_ret = vg_classdb_call_static_unpacked(resolved, call_name, p_args);
 	return true;
 }
 
@@ -1539,6 +1753,7 @@ VisualGasicInstance::VisualGasicInstance(Ref<VisualGasicScript> p_script, Object
     if (script.is_valid()) {
         VisualGasicScript *vs = Object::cast_to<VisualGasicScript>(script.ptr());
         if (vs && vs->ast_root) {
+            apply_vg_script_bases();
             cached_ast_root = vs->ast_root;
             // Module-level Variables
             // Note: Parser stores module level Dims in 'variables' (VariableDefinition) 
@@ -2362,6 +2577,74 @@ VisualGasicInstance::~VisualGasicInstance() {
 }
 
 // ── Multi-Module: find a Sub/Function across all imported modules (v4.3.0) ──
+void VisualGasicInstance::apply_vg_script_bases() {
+    if (!script.is_valid()) {
+        return;
+    }
+    Vector<VisualGasicScript *> bases;
+    VisualGasicScript *cursor = script->get_vg_base_script();
+    int guard = 0;
+    while (cursor && guard++ < 32) {
+        bases.push_back(cursor);
+        cursor = cursor->get_vg_base_script();
+    }
+    for (int bi = bases.size() - 1; bi >= 0; bi--) {
+        VisualGasicScript *base = bases[bi];
+        if (!base || !base->ast_root) {
+            continue;
+        }
+        ModuleNode *base_ast = base->ast_root;
+        String full_path = base->get_path();
+        bool already = false;
+        for (int mi = 0; mi < imported_modules.size(); mi++) {
+            if (!full_path.is_empty() && imported_modules[mi].full_path == full_path) {
+                already = true;
+                break;
+            }
+        }
+        for (int vi = 0; vi < base_ast->variables.size(); vi++) {
+            VariableDefinition *v = base_ast->variables[vi];
+            if (!v || v->array_sizes.size() > 0) {
+                continue;
+            }
+            if (!variables.has(v->name)) {
+                variables[v->name] = vg_module_default_for_declared_type(v->type);
+            }
+        }
+        for (int ci = 0; ci < base_ast->constants.size(); ci++) {
+            ConstStatement *c = base_ast->constants[ci];
+            if (c && c->value && !variables.has(c->name)) {
+                variables[c->name] = evaluate_expression(c->value);
+            }
+        }
+        {
+            bool prev_whenever_suppress = whenever_init_suppress;
+            whenever_init_suppress = true;
+            for (int gi = 0; gi < base_ast->global_statements.size(); gi++) {
+                Statement *stmt = base_ast->global_statements[gi];
+                if (stmt && (stmt->type == STMT_DIM || stmt->type == STMT_CONST || stmt->type == STMT_WHENEVER_SECTION)) {
+                    execute_statement(stmt);
+                }
+            }
+            whenever_init_suppress = prev_whenever_suppress;
+        }
+        if (already) {
+            continue;
+        }
+        ImportedModule im;
+        im.module_name = full_path.get_file().get_basename();
+        if (im.module_name.is_empty()) {
+            im.module_name = "vg_base";
+        }
+        im.full_path = full_path;
+        im.ast = base_ast;
+        im.ast_is_shared = true;
+        im.parser = nullptr;
+        im.tokenizer = nullptr;
+        imported_modules.push_back(im);
+    }
+}
+
 SubDefinition* VisualGasicInstance::find_imported_sub(const String& name, int arg_count, String* r_module_name) {
     for (int m = 0; m < imported_modules.size(); m++) {
         ModuleNode* ast = imported_modules[m].ast;
@@ -2646,9 +2929,43 @@ void VisualGasicInstance::raise_runtime_error(const String &p_msg, int p_code, c
     raise_error(p_msg, p_code, p_source);
 }
 
-bool VisualGasicInstance::set(const StringName &p_name, const Variant &p_value) {
+bool VisualGasicInstance::static_method_blocks_instance_member(const String &p_name) const {
+    if (!current_sub || !current_sub->is_static_method) {
+        return false;
+    }
+    if (!script.is_valid()) {
+        return false;
+    }
+    return script->is_instance_variable_name(p_name);
+}
+
+bool VisualGasicInstance::declared_variable_key(const String &p_name, String &r_key) const {
     if (variables.has(p_name)) {
-        variables[p_name] = p_value;
+        r_key = p_name;
+        return true;
+    }
+    // Keep the VB Err object distinct from a user variable named error/Error.
+    const bool request_err_builtin = (p_name == "Err" || p_name == "err" || p_name == "ERR");
+    const Array keys = variables.keys();
+    for (int i = 0; i < keys.size(); i++) {
+        const String k = keys[i];
+        if (k.nocasecmp_to(p_name) != 0) {
+            continue;
+        }
+        if (request_err_builtin && k.nocasecmp_to("error") == 0 &&
+                k != "Err" && k != "err" && k != "ERR") {
+            continue;
+        }
+        r_key = k;
+        return true;
+    }
+    return false;
+}
+
+bool VisualGasicInstance::set(const StringName &p_name, const Variant &p_value) {
+    String key;
+    if (declared_variable_key(String(p_name), key)) {
+        variables[key] = p_value;
         return true;
     }
     // Check if it is a public variable defined in script, but not yet initialized in variables map
@@ -2656,11 +2973,24 @@ bool VisualGasicInstance::set(const StringName &p_name, const Variant &p_value) 
     
     if (script.is_valid() && script->ast_root) {
         for(int i=0; i<script->ast_root->variables.size(); i++) {
-            if (script->ast_root->variables[i]->name == p_name) {
-                 variables[p_name] = p_value;
+            if (script->ast_root->variables[i]->name.nocasecmp_to(String(p_name)) == 0) {
+                 variables[script->ast_root->variables[i]->name] = p_value;
                  return true;
             }
         }
+    }
+    VisualGasicScript *base = script.is_valid() ? script->get_vg_base_script() : nullptr;
+    int guard = 0;
+    while (base && guard++ < 32) {
+        if (base->ast_root) {
+            for (int i = 0; i < base->ast_root->variables.size(); i++) {
+                if (base->ast_root->variables[i] && base->ast_root->variables[i]->name.nocasecmp_to(String(p_name)) == 0) {
+                    variables[base->ast_root->variables[i]->name] = p_value;
+                    return true;
+                }
+            }
+        }
+        base = base->get_vg_base_script();
     }
     return false;
 }
@@ -2727,13 +3057,40 @@ Variant VisualGasicInstance::lookup_builtin_constant(const String &p_name) {
 }
 
 bool VisualGasicInstance::get(const StringName &p_name, Variant &r_ret) {
-    if (variables.has(p_name)) {
-        r_ret = variables[p_name];
+    String key;
+    if (declared_variable_key(String(p_name), key)) {
+        r_ret = variables[key];
         return true;
     }
     // Fallback to built-in constants (separated so debugger only shows user vars)
     if (builtin_constants.has(p_name)) {
         r_ret = builtin_constants[p_name];
+        return true;
+    }
+    // GDScript reads Event signals as properties: overlay.column_resized.connect(...)
+    // has_signal() already sees Event declarations, but Object.get() used to miss
+    // them, so remaining GDScript callers could not connect.
+    if (owner && script.is_valid()) {
+        const String requested = String(p_name);
+        VisualGasicScript *cursor = Object::cast_to<VisualGasicScript>(script.ptr());
+        int guard = 0;
+        while (cursor && guard++ < 32) {
+            if (cursor->ast_root) {
+                for (int i = 0; i < cursor->ast_root->events.size(); i++) {
+                    EventDefinition *evt = cursor->ast_root->events[i];
+                    if (evt && evt->name.nocasecmp_to(requested) == 0) {
+                        r_ret = Signal(owner, StringName(evt->name));
+                        return true;
+                    }
+                }
+            }
+            cursor = cursor->get_vg_base_script();
+        }
+    }
+    // GDScript reads methods as Callables: signal.connect(node._handler).
+    // Variables and Event signals stay first so a Dim of the same name wins.
+    if (owner && script.is_valid() && script->_has_method(p_name)) {
+        r_ret = Callable(owner, p_name);
         return true;
     }
     return false;
@@ -2972,8 +3329,9 @@ bool VisualGasicInstance::try_native_node_property_set(Object *obj, const String
 // Retrieve a variable by name into r_ret. Returns true if found.
 // Falls back to builtin_constants for VB6/Godot constants.
 bool VisualGasicInstance::get_variable(const String &p_name, Variant &r_ret) {
-    if (variables.has(p_name)) {
-        r_ret = variables[p_name];
+    String key;
+    if (declared_variable_key(p_name, key)) {
+        r_ret = variables[key];
         return true;
     }
     if (builtin_constants.has(p_name)) {

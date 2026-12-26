@@ -1,5 +1,6 @@
 void VisualGasicInstance::execute_statement(Statement* stmt) {
     if (!stmt) return;
+    if (ast_join_pending) return;
 
     // Keep the debugger's line tracker in sync during tree-walk execution.
     // `debug_state.current_line` (read by raise_error() for error messages)
@@ -364,6 +365,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                         else if (t == "string") variables[s->variable_name] = "";
                         else if (t == "boolean") variables[s->variable_name] = false;
                         else if (t == "dictionary") variables[s->variable_name] = Dictionary();
+                        else if (t == "array") variables[s->variable_name] = Array();
                         else if (t == "packedbytearray") variables[s->variable_name] = PackedByteArray();
                         else if (t == "packedint32array") variables[s->variable_name] = PackedInt32Array();
                         else if (t == "packedint64array") variables[s->variable_name] = PackedInt64Array();
@@ -1244,8 +1246,12 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                          break;
                      }
                      // Same ClassDB static path as the expression evaluator
-                     // (FileAccess.open). A variable that already holds an
-                     // object keeps its instance methods.
+                     // (FileAccess.open). A same-named local must not hide
+                     // Image.CreateEmpty; instance methods stay on the object.
+                     Variant class_static_ret;
+                     if (vg_try_classdb_static_only(var_name, s->method_name, call_args, class_static_ret)) {
+                         break;
+                     }
                      bool var_is_real_object = variables.has(var_name) &&
                          ((Variant)variables[var_name]).get_type() == Variant::OBJECT;
                      if (!var_is_real_object && !variables.has(var_name)) {
@@ -1421,6 +1427,11 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                                  break;
                              }
                          }
+                         Variant vg_static_ret;
+                         if (Object::cast_to<VisualGasicScript>(obj) &&
+                                 try_call_vg_owner_method(obj, s->method_name, call_args, vg_static_ret)) {
+                             break;
+                         }
                          if (obj->has_method(resolved_method)) {
                              obj->callv(resolved_method, call_args);
                          } else if (obj->has_method(s->method_name)) {
@@ -1462,15 +1473,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                         // Statement form is rare; keep parity with expression path.
                         break;
                     }
-                    String method_to_call;
-                    if (base.has_method(s->method_name)) {
-                        method_to_call = s->method_name;
-                    } else {
-                        String snake = s->method_name.to_snake_case();
-                        if (base.has_method(snake)) {
-                            method_to_call = snake;
-                        }
-                    }
+                    String method_to_call = VisualGasicBuiltins::resolve_variant_method_name(base, s->method_name);
                     if (!method_to_call.is_empty()) {
                         GDExtensionCallError err;
                         Variant res;
@@ -2552,9 +2555,16 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                      break;
                 }
 
-                // Try Internal Call
+                // Try Internal Call. Statement calls stay fire-and-forget when
+                // the callee Awaits, matching overlapping Await Sub tests.
                 bool found = false;
+                await_call_must_join = false;
                 call_internal(s->method_name, call_args, found);
+                await_call_must_join = true;
+                if (ast_join_pending) {
+                    break;
+                }
+                await_call_suspended = false;
                 
                 // Handle ByRef parameter write-back.
                 // Imported Subs are not in the caller script's AST. Looking
@@ -3597,6 +3607,13 @@ bool VisualGasicInstance::call_vg_engine_virtual(Object *obj, const String &meth
 
 bool VisualGasicInstance::try_call_vg_owner_method(Object *obj, const String &method, const Array &args, Variant &r_ret) {
     if (!obj) {
+        return false;
+    }
+    if (VisualGasicScript *vg_script = Object::cast_to<VisualGasicScript>(obj)) {
+        if (vg_script->is_static_method_name(method)) {
+            r_ret = vg_script->call_static_method(method, args);
+            return true;
+        }
         return false;
     }
     VisualGasicInstance *target = VisualGasicDebug::get_instance_for_owner(obj);

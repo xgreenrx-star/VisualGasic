@@ -1,0 +1,24 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim cmp As Variant
+	Dim snake As Variant
+	cmp = "A".NaturalNocasecmpTo("B")
+	Check(TypeName(cmp) = "Integer" Or TypeName(cmp) = "Long", "natural_returns_integer")
+	Check(CInt(cmp) < 0, "natural_a_before_b")
+	snake = "A".naturalnocasecmp_to("B")
+	Check(CInt(snake) < 0, "snake_natural_a_before_b")
+	Check("A".NocasecmpTo("a") = 0, "nocasecmp_equal")
+	Check("A2".NaturalNocasecmpTo("A10") < 0, "natural_numeric_a2_before_a10")
+	Check("short".NaturalNocasecmpTo("Short") = 0, "natural_nocase_equal")
+	GetTree().Quit(0)
+End Sub

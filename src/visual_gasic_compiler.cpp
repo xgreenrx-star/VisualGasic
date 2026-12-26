@@ -17,6 +17,18 @@ constexpr bool kEnableLoopFusions = true;
 constexpr bool kTraceDrawFusion = false;
 constexpr bool kTraceArraySumMatcher = false;
 
+void vg_register_const_container(const String &name, const Variant &value,
+        HashSet<String> &array_vars, HashSet<String> &dictionary_vars) {
+    const String key = name.to_lower();
+    const Variant::Type t = value.get_type();
+    if (t == Variant::DICTIONARY) {
+        dictionary_vars.insert(key);
+    } else if (t == Variant::ARRAY ||
+            (t >= Variant::PACKED_BYTE_ARRAY && t <= Variant::PACKED_COLOR_ARRAY)) {
+        array_vars.insert(key);
+    }
+}
+
 bool vg_variant_truthy(const Variant &value) {
     switch (value.get_type()) {
         case Variant::BOOL:
@@ -791,7 +803,15 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
         for (int ci = 0; ci < module->constants.size(); ci++) {
             ConstStatement *cs = module->constants[ci];
             if (cs && cs->value && is_constant_expr(cs->value)) {
-                local_const_map[cs->name.to_lower()] = eval_constant_expr(cs->value);
+                Variant folded = eval_constant_expr(cs->value);
+                local_const_map[cs->name.to_lower()] = folded;
+                vg_register_const_container(cs->name, folded, array_vars, dictionary_vars);
+            } else if (cs && cs->value && (cs->value->is_array_literal() || cs->value->is_dict_literal())) {
+                if (cs->value->is_dict_literal()) {
+                    dictionary_vars.insert(cs->name.to_lower());
+                } else {
+                    array_vars.insert(cs->name.to_lower());
+                }
             }
         }
     }
@@ -931,6 +951,7 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
         // name must shadow them or PadInt's width is Nothing.
         param_vars.insert(pkey);
         non_local_names.erase(pkey);
+        local_const_map.erase(pkey);
         ValueType pvt = VT_UNKNOWN;
         String t = sub->parameters[i].type_hint.to_lower();
         if (sub->parameters[i].is_param_array || sub->parameters[i].is_array) {
@@ -1066,7 +1087,15 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
             }
             String ckey = cs->name.to_lower();
             if (!local_const_map.has(ckey) && cs->value && is_constant_expr(cs->value)) {
-                local_const_map[ckey] = eval_constant_expr(cs->value);
+                Variant folded = eval_constant_expr(cs->value);
+                local_const_map[ckey] = folded;
+                vg_register_const_container(cs->name, folded, array_vars, dictionary_vars);
+            } else if (cs->value && (cs->value->is_array_literal() || cs->value->is_dict_literal())) {
+                if (cs->value->is_dict_literal()) {
+                    dictionary_vars.insert(ckey);
+                } else {
+                    array_vars.insert(ckey);
+                }
             }
             if (!(fast_params_ok && local_slots.has(ckey))) {
                 non_local_names.insert(ckey);
@@ -1426,6 +1455,7 @@ bool VisualGasicCompiler::is_declared_string_var(const String &name) const {
 static bool vg_expr_yields_string(ExpressionNode *value) {
     if (!value) return false;
     if (value->type == ExpressionNode::LITERAL) {
+        if (value->is_array_literal() || value->is_dict_literal()) return false;
         return ((LiteralNode *)value)->value.get_type() == Variant::STRING;
     }
     if (value->type == ExpressionNode::BINARY_OP) {
@@ -1471,6 +1501,25 @@ uint8_t VisualGasicCompiler::to_local_type(ValueType type) const {
     return 0;
 }
 
+bool VisualGasicCompiler::local_shadows_const(const String &name) const {
+    const String key = name.to_lower();
+    if (local_slots.has(key) || param_vars.has(key)) {
+        return true;
+    }
+    int frame = 0;
+    int offset = 0;
+    return lookup_block_local(name, frame, offset);
+}
+
+bool VisualGasicCompiler::unshadowed_procedure_call(const String &name, int arg_count) const {
+    const bool self_call = current_sub && current_chunk && current_chunk->return_slot >= 0 &&
+            name.nocasecmp_to(current_sub->name) == 0;
+    if (!self_call && local_shadows_const(name)) {
+        return false;
+    }
+    return resolve_call_target(name, arg_count) != nullptr;
+}
+
 void VisualGasicCompiler::collect_locals(Statement* stmt) {
     if (!stmt) return;
     switch (stmt->type) {
@@ -1484,6 +1533,7 @@ void VisualGasicCompiler::collect_locals(Statement* stmt) {
                 if (shadows) {
                     non_local_names.erase(key);
                 }
+                local_const_map.erase(key);
                 array_vars.insert(key);
                 String t = s->type_name.to_lower();
                 if (t == "string") string_key_arrays.insert(key);
@@ -1528,6 +1578,7 @@ void VisualGasicCompiler::collect_locals(Statement* stmt) {
                 // array `sx0` via OP_SET_GLOBAL and the exit flush.
                 String key = s->variable_name.to_lower();
                 bool shadows = non_local_names.has(key);
+                local_const_map.erase(key);
                 if (shadows) {
                     non_local_names.erase(key);
                     array_vars.erase(key);
@@ -1720,6 +1771,19 @@ void VisualGasicCompiler::collect_used_vars_assignment_target(ExpressionNode* ta
 
 void VisualGasicCompiler::collect_used_vars_expr(ExpressionNode* expr) {
     if (!expr) return;
+    if (expr->is_array_literal()) {
+        ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+        for (int i = 0; i < arr->elements.size(); i++) collect_used_vars_expr(arr->elements[i]);
+        return;
+    }
+    if (expr->is_dict_literal()) {
+        DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+        for (int i = 0; i < dict->keys.size(); i++) {
+            collect_used_vars_expr(dict->keys[i]);
+            collect_used_vars_expr(dict->values[i]);
+        }
+        return;
+    }
     switch (expr->type) {
         case ExpressionNode::VARIABLE: {
             VariableNode* v = (VariableNode*)expr;
@@ -1796,6 +1860,19 @@ void VisualGasicCompiler::collect_used_vars_expr(ExpressionNode* expr) {
 
 void VisualGasicCompiler::collect_vars_in_expr(ExpressionNode* expr, HashSet<String> &out) const {
     if (!expr) return;
+    if (expr->is_array_literal()) {
+        ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+        for (int i = 0; i < arr->elements.size(); i++) collect_vars_in_expr(arr->elements[i], out);
+        return;
+    }
+    if (expr->is_dict_literal()) {
+        DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+        for (int i = 0; i < dict->keys.size(); i++) {
+            collect_vars_in_expr(dict->keys[i], out);
+            collect_vars_in_expr(dict->values[i], out);
+        }
+        return;
+    }
     switch (expr->type) {
         case ExpressionNode::VARIABLE: {
             VariableNode* v = (VariableNode*)expr;
@@ -2118,6 +2195,10 @@ void VisualGasicCompiler::collect_used_vars_stmt(Statement* stmt) {
         case STMT_PRINT: {
             PrintStatement* s = (PrintStatement*)stmt;
             collect_used_vars_expr(s->expression);
+            collect_used_vars_expr(s->file_number);
+            for (int i = 0; i < s->extra_expressions.size(); i++) {
+                collect_used_vars_expr(s->extra_expressions[i]);
+            }
             break;
         }
         case STMT_SELECT: {
@@ -2174,6 +2255,32 @@ void VisualGasicCompiler::collect_used_vars_stmt(Statement* stmt) {
             if (s->msg) collect_used_vars_expr(s->msg);
             break;
         }
+        case STMT_RAISE_EVENT: {
+            // RaiseEvent arguments are live reads. Without this, a local used
+            // only as `width = proposed` / `RaiseEvent column_resized(..., width)`
+            // is deleted as a dead store and the event emits the zero default.
+            RaiseEventStatement* s = (RaiseEventStatement*)stmt;
+            for (int i = 0; i < s->arguments.size(); i++) {
+                collect_used_vars_expr(s->arguments[i]);
+            }
+            break;
+        }
+        case STMT_AWAIT: {
+            AwaitStatement* s = (AwaitStatement*)stmt;
+            if (s->expression) collect_used_vars_expr(s->expression);
+            break;
+        }
+        case STMT_SWAP: {
+            SwapStatement* s = (SwapStatement*)stmt;
+            if (s->left) collect_used_vars_expr(s->left);
+            if (s->right) collect_used_vars_expr(s->right);
+            break;
+        }
+        case STMT_KILL: {
+            KillStatement* s = (KillStatement*)stmt;
+            if (s->path) collect_used_vars_expr(s->path);
+            break;
+        }
         case STMT_ERASE: {
             EraseStatement* es = (EraseStatement*)stmt;
             used_vars.insert(es->variable_name.to_lower());
@@ -2199,6 +2306,118 @@ void VisualGasicCompiler::collect_used_vars_stmt(Statement* stmt) {
             }
             break;
         }
+        case STMT_OPEN: {
+            OpenStatement* s = (OpenStatement*)stmt;
+            if (s->path) collect_used_vars_expr(s->path);
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            break;
+        }
+        case STMT_CLOSE: {
+            CloseStatement* s = (CloseStatement*)stmt;
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            break;
+        }
+        case STMT_INPUT: {
+            InputStatement* s = (InputStatement*)stmt;
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            for (int i = 0; i < s->variables.size(); i++) {
+                collect_used_vars_assignment_target(s->variables[i]);
+            }
+            break;
+        }
+        case STMT_WRITE: {
+            WriteStatement* s = (WriteStatement*)stmt;
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            for (int i = 0; i < s->expressions.size(); i++) {
+                collect_used_vars_expr(s->expressions[i]);
+            }
+            break;
+        }
+        case STMT_READ: {
+            ReadStatement* s = (ReadStatement*)stmt;
+            for (int i = 0; i < s->targets.size(); i++) {
+                collect_used_vars_assignment_target(s->targets[i]);
+            }
+            break;
+        }
+        case STMT_RESTORE: {
+            RestoreStatement* s = (RestoreStatement*)stmt;
+            if (s->label_expr) collect_used_vars_expr(s->label_expr);
+            break;
+        }
+        case STMT_SEEK: {
+            SeekStatement* s = (SeekStatement*)stmt;
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            if (s->position) collect_used_vars_expr(s->position);
+            break;
+        }
+        case STMT_NAME: {
+            NameStatement* s = (NameStatement*)stmt;
+            if (s->old_path) collect_used_vars_expr(s->old_path);
+            if (s->new_path) collect_used_vars_expr(s->new_path);
+            break;
+        }
+        case STMT_ON_GOTO: {
+            OnGotoStatement* s = (OnGotoStatement*)stmt;
+            if (s->index_expression) collect_used_vars_expr(s->index_expression);
+            break;
+        }
+        case STMT_ON_GOSUB: {
+            OnGosubStatement* s = (OnGosubStatement*)stmt;
+            if (s->index_expression) collect_used_vars_expr(s->index_expression);
+            break;
+        }
+        case STMT_GET_FILE: {
+            GetFileStatement* s = (GetFileStatement*)stmt;
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            if (s->record_number) collect_used_vars_expr(s->record_number);
+            collect_used_vars_assignment_target(s->variable);
+            break;
+        }
+        case STMT_PUT_FILE: {
+            PutFileStatement* s = (PutFileStatement*)stmt;
+            if (s->file_number) collect_used_vars_expr(s->file_number);
+            if (s->record_number) collect_used_vars_expr(s->record_number);
+            if (s->expression) collect_used_vars_expr(s->expression);
+            break;
+        }
+        case STMT_PARALLEL_FOR: {
+            ParallelForStatement* s = (ParallelForStatement*)stmt;
+            if (s->start_expr) collect_used_vars_expr(s->start_expr);
+            if (s->end_expr) collect_used_vars_expr(s->end_expr);
+            if (s->step_expr) collect_used_vars_expr(s->step_expr);
+            for (int i = 0; i < s->body.size(); i++) collect_used_vars_stmt(s->body[i]);
+            break;
+        }
+        case STMT_PARALLEL_SECTION: {
+            ParallelSectionStatement* s = (ParallelSectionStatement*)stmt;
+            for (int i = 0; i < s->section_body.size(); i++) {
+                collect_used_vars_stmt(s->section_body[i]);
+            }
+            break;
+        }
+        case STMT_TASK_RUN: {
+            TaskRunStatement* s = (TaskRunStatement*)stmt;
+            for (int i = 0; i < s->task_body.size(); i++) {
+                collect_used_vars_stmt(s->task_body[i]);
+            }
+            break;
+        }
+        case STMT_PATTERN_MATCH: {
+            PatternMatchStatement* s = (PatternMatchStatement*)stmt;
+            if (s->expression) collect_used_vars_expr(s->expression);
+            for (int i = 0; i < s->cases.size(); i++) {
+                MatchCase* mc = s->cases[i];
+                if (!mc) continue;
+                if (mc->pattern && mc->pattern->guard_expression) {
+                    collect_used_vars_expr(mc->pattern->guard_expression);
+                }
+                for (int j = 0; j < mc->statements.size(); j++) {
+                    collect_used_vars_stmt(mc->statements[j]);
+                }
+            }
+            break;
+        }
         default:
             break;
     }
@@ -2208,6 +2427,21 @@ bool VisualGasicCompiler::is_pure_expr(ExpressionNode* expr) const {
     if (!expr) return true;
     switch (expr->type) {
         case ExpressionNode::LITERAL:
+            if (expr->is_array_literal()) {
+                ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+                for (int i = 0; i < arr->elements.size(); i++) {
+                    if (!is_pure_expr(arr->elements[i])) return false;
+                }
+                return true;
+            }
+            if (expr->is_dict_literal()) {
+                DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+                for (int i = 0; i < dict->keys.size(); i++) {
+                    if (!is_pure_expr(dict->keys[i]) || !is_pure_expr(dict->values[i])) return false;
+                }
+                return true;
+            }
+            return true;
         case ExpressionNode::VARIABLE:
             return true;
         case ExpressionNode::UNARY_OP: {
@@ -2216,13 +2450,17 @@ bool VisualGasicCompiler::is_pure_expr(ExpressionNode* expr) const {
         }
         case ExpressionNode::BINARY_OP: {
             BinaryOpNode* b = (BinaryOpNode*)expr;
+            // Division and Mod can raise Error 11. Treating them as pure let
+            // DCE drop `value = 1 / 0` when `value` was never read.
+            if (b->op == "/" || b->op == "\\" || b->op == "\\\\" || b->op == "//" ||
+                    b->op == "%" || b->op.nocasecmp_to("Mod") == 0) {
+                return false;
+            }
             return is_pure_expr(b->left) && is_pure_expr(b->right);
         }
         case ExpressionNode::ARRAY_ACCESS: {
-            ArrayAccessNode* aa = (ArrayAccessNode*)expr;
-            if (!is_pure_expr(aa->base)) return false;
-            for (int i = 0; i < aa->indices.size(); i++) if (!is_pure_expr(aa->indices[i])) return false;
-            return true;
+            // Indexing can raise; an unused read must still execute.
+            return false;
         }
         default:
             return false;
@@ -2266,6 +2504,21 @@ bool VisualGasicCompiler::expr_reads_unproven_int(ExpressionNode *expr) const {
     if (!expr) return false;
     switch (expr->type) {
         case ExpressionNode::LITERAL:
+            if (expr->is_array_literal()) {
+                ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+                for (int i = 0; i < arr->elements.size(); i++) {
+                    if (expr_reads_unproven_int(arr->elements[i])) return true;
+                }
+                return false;
+            }
+            if (expr->is_dict_literal()) {
+                DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+                for (int i = 0; i < dict->keys.size(); i++) {
+                    if (expr_reads_unproven_int(dict->keys[i]) || expr_reads_unproven_int(dict->values[i])) return true;
+                }
+                return false;
+            }
+            return false;
         case ExpressionNode::ME:
         case ExpressionNode::SUPER:
         case ExpressionNode::WITH_CONTEXT:
@@ -2359,6 +2612,17 @@ void VisualGasicCompiler::note_int_array_copied(ExpressionNode *expr) const {
     if (!expr) return;
     switch (expr->type) {
         case ExpressionNode::LITERAL:
+            if (expr->is_array_literal()) {
+                ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+                for (int i = 0; i < arr->elements.size(); i++) note_int_array_copied(arr->elements[i]);
+            } else if (expr->is_dict_literal()) {
+                DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+                for (int i = 0; i < dict->keys.size(); i++) {
+                    note_int_array_copied(dict->keys[i]);
+                    note_int_array_copied(dict->values[i]);
+                }
+            }
+            break;
         case ExpressionNode::ME:
         case ExpressionNode::SUPER:
         case ExpressionNode::WITH_CONTEXT:
@@ -2516,6 +2780,9 @@ const Vector<ExpressionNode*> *VisualGasicCompiler::array_literal_elements(Expre
         if (((VariableNode*)aa->base)->name.nocasecmp_to("Array") != 0) return nullptr;
         return &aa->indices;
     }
+    if (expr->is_array_literal()) {
+        return &static_cast<ArrayLiteralNode *>(expr)->elements;
+    }
     return nullptr;
 }
 
@@ -2539,29 +2806,35 @@ bool VisualGasicCompiler::try_emit_classdb_static_call(ExpressionNode *base, con
     }
     const String var_name = static_cast<VariableNode *>(base)->name;
     const String key = var_name.to_lower();
-    // A declared variable, parameter, module global, or engine singleton
-    // keeps the ordinary method-call path. FileAccess is none of those.
-    if (local_slots.has(key) || param_vars.has(key) || non_local_names.has(key)) {
-        return false;
-    }
-    int frame = 0;
-    int offset = 0;
-    if (lookup_block_local(var_name, frame, offset)) {
-        return false;
-    }
     const String resolved = vg_resolve_classdb_alias(var_name);
     String emit_class;
     String emit_method;
+    // ClassDB static methods stay static even when a same-named local exists.
+    // VB is case-insensitive, so Dim image must not turn Image.CreateEmpty
+    // into a method call on the Null local. Instance methods such as
+    // image.SetPixel are not static and still use the variable.
     if (!resolved.is_empty() && !Engine::get_singleton()->has_singleton(resolved) &&
             vg_classdb_find_static_method(resolved, method, emit_method)) {
         emit_class = resolved;
-    } else if (vg_is_variant_type_name(var_name)) {
-        // Color.html, String.num, and the other builtin-type static methods.
-        // They are not ClassDB classes, so the class lookup above misses them.
-        emit_class = var_name;
-        emit_method = method;
     } else {
-        return false;
+        // A declared variable, parameter, module global, or engine singleton
+        // keeps the ordinary method-call path. FileAccess is none of those.
+        if (local_slots.has(key) || param_vars.has(key) || non_local_names.has(key)) {
+            return false;
+        }
+        int frame = 0;
+        int offset = 0;
+        if (lookup_block_local(var_name, frame, offset)) {
+            return false;
+        }
+        if (vg_is_variant_type_name(var_name)) {
+            // Color.html, String.num, and the other builtin-type static methods.
+            // They are not ClassDB classes, so the class lookup above misses them.
+            emit_class = var_name;
+            emit_method = method;
+        } else {
+            return false;
+        }
     }
     for (int i = 0; i < args.size(); i++) {
         compile_expression(args[i]);
@@ -2679,6 +2952,7 @@ bool VisualGasicCompiler::is_buffer_var(const String &name) const {
 static bool _vg_string_dict_key(ExpressionNode *expr, const HashSet<String> &string_arrays) {
     if (!expr) return false;
     if (expr->type == ExpressionNode::LITERAL) {
+        if (expr->is_array_literal() || expr->is_dict_literal()) return false;
         return ((LiteralNode*)expr)->value.get_type() == Variant::STRING;
     }
     if (expr->type == ExpressionNode::ARRAY_ACCESS) {
@@ -2792,6 +3066,22 @@ void VisualGasicCompiler::_check_expr_escapes(ExpressionNode* expr, HashSet<Stri
             break;
         }
         case ExpressionNode::LITERAL:
+            if (expr->is_array_literal()) {
+                ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+                for (int i = 0; i < arr->elements.size(); i++) {
+                    note_int_array_copied(arr->elements[i]);
+                    _check_expr_escapes(arr->elements[i], escaped);
+                }
+            } else if (expr->is_dict_literal()) {
+                DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+                for (int i = 0; i < dict->keys.size(); i++) {
+                    note_int_array_copied(dict->keys[i]);
+                    note_int_array_copied(dict->values[i]);
+                    _check_expr_escapes(dict->keys[i], escaped);
+                    _check_expr_escapes(dict->values[i], escaped);
+                }
+            }
+            break;
         case ExpressionNode::ME:
         case ExpressionNode::SUPER:
         case ExpressionNode::WITH_CONTEXT:
@@ -5556,6 +5846,7 @@ bool VisualGasicCompiler::is_nested_branch_loop(ForStatement* outer, String &sum
     auto is_int_literal = [&](ExpressionNode *expr, int64_t expected) -> bool {
         if (!expr) return false;
         if (expr->type == ExpressionNode::LITERAL) {
+            if (expr->is_array_literal() || expr->is_dict_literal()) return false;
             LiteralNode* l = (LiteralNode*)expr;
             int64_t v = 0;
             if (l->value.get_type() == Variant::INT) v = (int64_t)l->value;
@@ -6101,17 +6392,40 @@ bool VisualGasicCompiler::is_nested_dict_keys_set_sum(ForStatement* outer, Strin
 
 bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
     if (!expr) return false;
-    if (expr->type == ExpressionNode::LITERAL) return true;
+    if (expr->type == ExpressionNode::LITERAL) {
+        if (expr->is_array_literal()) {
+            ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+            for (int i = 0; i < arr->elements.size(); i++) {
+                if (!is_constant_expr(arr->elements[i])) return false;
+            }
+            return true;
+        }
+        if (expr->is_dict_literal()) {
+            DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+            for (int i = 0; i < dict->keys.size(); i++) {
+                if (!is_constant_expr(dict->keys[i]) || !is_constant_expr(dict->values[i])) return false;
+            }
+            return true;
+        }
+        return true;
+    }
     if (expr->type == ExpressionNode::VARIABLE) {
         VariableNode *vn = (VariableNode *)expr;
         if (vn->name.nocasecmp_to("Nothing") == 0) {
             return true;
         }
-        if (local_const_map.has(vn->name.to_lower())) {
+        if (local_const_map.has(vn->name.to_lower()) && !local_shadows_const(vn->name)) {
             return true;
         }
         Variant ignored;
-        return vg_try_engine_builtin_constant(vn->name, ignored);
+        if (vg_try_engine_builtin_constant(vn->name, ignored)) {
+            return true;
+        }
+        if (vg_try_global_enum_value(vn->name, ignored)) {
+            return true;
+        }
+        const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
+        return vg_try_classdb_integer_constant(native_cls, vn->name, ignored);
     }
     if (expr->type == ExpressionNode::UNARY_OP) {
         UnaryOpNode* u = (UnaryOpNode*)expr;
@@ -6119,7 +6433,24 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
     }
     if (expr->type == ExpressionNode::BINARY_OP) {
         BinaryOpNode* b = (BinaryOpNode*)expr;
-        return is_constant_expr(b->left) && is_constant_expr(b->right);
+        if (!is_constant_expr(b->left) || !is_constant_expr(b->right)) {
+            return false;
+        }
+        // Folding 1/0 or 1\0 would hide VB Error 11. Leave those for runtime.
+        const bool is_div = (b->op == "/" || b->op == "\\" || b->op == "\\\\" || b->op == "//");
+        const bool is_mod = (b->op.nocasecmp_to("Mod") == 0);
+        bool is_numeric_percent = false;
+        if (b->op == "%") {
+            Variant left = eval_constant_expr(b->left);
+            is_numeric_percent = left.get_type() != Variant::STRING;
+        }
+        if (is_div || is_mod || is_numeric_percent) {
+            Variant denom = eval_constant_expr(b->right);
+            if ((double)denom == 0.0) {
+                return false;
+            }
+        }
+        return true;
     }
     if (expr->type == ExpressionNode::ARRAY_ACCESS) {
         ArrayAccessNode* aa = (ArrayAccessNode*)expr;
@@ -6131,6 +6462,9 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
             return aa->indices.size() == 1 && is_constant_expr(aa->indices[0]);
         }
         if (name == "color") {
+            if (aa->indices.size() == 1) {
+                return is_constant_expr(aa->indices[0]);
+            }
             if (aa->indices.size() < 3) {
                 return false;
             }
@@ -6158,6 +6492,9 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
             return call->arguments.size() == 1 && is_constant_expr(call->arguments[0]);
         }
         if (name == "color") {
+            if (call->arguments.size() == 1) {
+                return is_constant_expr(call->arguments[0]);
+            }
             if (call->arguments.size() < 3) {
                 return false;
             }
@@ -6181,6 +6518,24 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
 Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
     if (!expr) return Variant();
     if (expr->type == ExpressionNode::LITERAL) {
+        if (expr->is_array_literal()) {
+            ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+            Array result;
+            for (int i = 0; i < arr->elements.size(); i++) {
+                result.push_back(eval_constant_expr(arr->elements[i]));
+            }
+            return result;
+        }
+        if (expr->is_dict_literal()) {
+            DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+            Dictionary result;
+            for (int i = 0; i < dict->keys.size(); i++) {
+                Variant key = eval_constant_expr(dict->keys[i]);
+                Variant val = (i < dict->values.size()) ? eval_constant_expr(dict->values[i]) : Variant();
+                result[key] = val;
+            }
+            return result;
+        }
         return ((LiteralNode*)expr)->value;
     }
     if (expr->type == ExpressionNode::VARIABLE) {
@@ -6189,11 +6544,18 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
         if (lower == "nothing") {
             return Variant();
         }
-        if (local_const_map.has(lower)) {
+        if (local_const_map.has(lower) && !local_shadows_const(vn->name)) {
             return local_const_map[lower];
         }
         Variant engine_builtin;
         if (vg_try_engine_builtin_constant(vn->name, engine_builtin)) {
+            return engine_builtin;
+        }
+        if (vg_try_global_enum_value(vn->name, engine_builtin)) {
+            return engine_builtin;
+        }
+        const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
+        if (vg_try_classdb_integer_constant(native_cls, vn->name, engine_builtin)) {
             return engine_builtin;
         }
     }
@@ -6212,6 +6574,11 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
             }
             if (name == "csng" && aa->indices.size() == 1) {
                 return Variant((float)(double)eval_constant_expr(aa->indices[0]));
+            }
+            if (name == "color" && aa->indices.size() == 1) {
+                Array ctor_args;
+                ctor_args.push_back(eval_constant_expr(aa->indices[0]));
+                return construct_godot_type("Color", ctor_args);
             }
             if (name == "color" && aa->indices.size() >= 3) {
                 double r = (double)eval_constant_expr(aa->indices[0]);
@@ -6249,6 +6616,11 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
             }
             if (name == "csng" && call->arguments.size() == 1) {
                 return Variant((float)(double)eval_constant_expr(call->arguments[0]));
+            }
+            if (name == "color" && call->arguments.size() == 1) {
+                Array ctor_args;
+                ctor_args.push_back(eval_constant_expr(call->arguments[0]));
+                return construct_godot_type("Color", ctor_args);
             }
             if (name == "color" && call->arguments.size() >= 3) {
                 double r = (double)eval_constant_expr(call->arguments[0]);
@@ -6376,16 +6748,20 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
             }
         }
         else if (b->op.nocasecmp_to("Mod") == 0) {
-            valid = true;
             int64_t ai = (int64_t)a;
             int64_t ci = (int64_t)c;
-            res = ci != 0 ? (ai % ci) : 0;
+            if (ci != 0) {
+                valid = true;
+                res = ai % ci;
+            }
         }
         else if (b->op == "\\" || b->op == "\\\\") {
-            valid = true;
             int64_t ai = (int64_t)a;
             int64_t ci = (int64_t)c;
-            res = ci != 0 ? (ai / ci) : 0;
+            if (ci != 0) {
+                valid = true;
+                res = ai / ci;
+            }
         }
         else if (b->op == "^" || b->op == "**") {
             valid = true;
@@ -8087,6 +8463,7 @@ bool VisualGasicCompiler::try_emit_draw_call(CallStatement *s, SubDefinition *ta
 VisualGasicCompiler::ValueType VisualGasicCompiler::infer_type(ExpressionNode* expr) const {
     if (!expr) return VT_UNKNOWN;
     if (expr->type == ExpressionNode::LITERAL) {
+        if (expr->is_array_literal() || expr->is_dict_literal()) return VT_UNKNOWN;
         Variant v = ((LiteralNode*)expr)->value;
         if (v.get_type() == Variant::INT) return VT_INT;
         if (v.get_type() == Variant::FLOAT) return VT_FLOAT;
@@ -8459,7 +8836,7 @@ void VisualGasicCompiler::emit_byref_writebacks(SubDefinition* target_func, cons
         String argname = ((VariableNode*)arg)->name;
         // A procedure-scoped Const inlines its literal value when read — there is
         // no storage location to write back to, so skip it.
-        if (local_const_map.has(argname.to_lower())) continue;
+        if (local_const_map.has(argname.to_lower()) && !local_shadows_const(argname)) continue;
         // Push the callee's post-call value for this parameter name (or the
         // destination's current value as a fallback — see OP_BYREF_LOAD).
         // Resolve the SAME local/global decision the read path used when the
@@ -8491,7 +8868,7 @@ void VisualGasicCompiler::emit_byref_writebacks(SubDefinition* target_func, cons
 			}
             VariableNode* base_var = (VariableNode*)aa->base;
             String argname = base_var->name;
-            if (local_const_map.has(argname.to_lower())) continue;
+            if (local_const_map.has(argname.to_lower()) && !local_shadows_const(argname)) continue;
             int slot = get_or_add_local(argname, VT_UNKNOWN);
 			compile_expression(aa->base);
 			compile_expression(aa->indices[0]);
@@ -8515,7 +8892,7 @@ void VisualGasicCompiler::emit_byref_writebacks(SubDefinition* target_func, cons
             if (call->base_object || call->arguments.size() != 1) continue;
             String argname = call->method_name;
             String key = argname.to_lower();
-            if (local_const_map.has(key)) continue;
+            if (local_const_map.has(key) && !local_shadows_const(argname)) continue;
             if (!array_vars.has(key) && !dictionary_vars.has(key) &&
                     !local_slots.has(key) && !param_vars.has(key) && !is_buffer_var(argname)) {
                 continue;
@@ -8596,7 +8973,14 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 emit_byte(OP_PRINT_FILE);
                 emit_byte((uint8_t)arg_count);
             } else if (s->expression) {
+                // AST concatenates every comma/semicolon argument. Bytecode
+                // used to print only the first expression, so `Print "n=", n`
+                // dropped n.
                 compile_expression(s->expression);
+                for (int i = 0; i < s->extra_expressions.size(); i++) {
+                    compile_expression(s->extra_expressions[i]);
+                    emit_byte(OP_CONCAT);
+                }
                 emit_byte(s->is_debug ? OP_DEBUG_PRINT : OP_PRINT);
             }
             break;
@@ -8822,6 +9206,22 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                         }
                         break;
                     }
+                    else if (t == "array") {
+                        // Fresh empty Array per Dim, matching Dictionary and
+                        // packed-array defaults. A Nil slot made GDScript
+                        // typed Array access crash on `.is_empty()`.
+                        emit_constant(Variant((int64_t)0));
+                        emit_byte(OP_NEW_ARRAY);
+                        int slot = get_or_add_local(s->variable_name, VT_UNKNOWN);
+                        if (slot >= 0) {
+                            emit_bytes(OP_SET_LOCAL, (uint8_t)slot);
+                        } else {
+                            int gidx = current_chunk->add_constant(s->variable_name);
+                            emit_byte(OP_SET_GLOBAL);
+                            emit_const_index(gidx);
+                        }
+                        break;
+                    }
                     else if (vg_is_packed_array_type(t)) {
                         // A shared empty constant would alias every Dim of this type:
                         // append on one local mutates the others, and the next call
@@ -8905,6 +9305,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                  s->value && s->value->type == ExpressionNode::BINARY_OP) {
                  auto is_int_literal = [&](ExpressionNode *node, int64_t &out) -> bool {
                      if (!node || node->type != ExpressionNode::LITERAL) return false;
+                     if (node->is_array_literal() || node->is_dict_literal()) return false;
                      Variant v = ((LiteralNode*)node)->value;
                      if (v.get_type() != Variant::INT) return false;
                      out = (int64_t)v;
@@ -9391,6 +9792,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                  } else if (root && root->type == ExpressionNode::EXPRESSION_CALL) {
                      CallExpression *call = (CallExpression*)root;
                      if (!call->base_object && call->arguments.size() == 1 &&
+                             !unshadowed_procedure_call(call->method_name, call->arguments.size()) &&
                              (array_vars.has(call->method_name.to_lower()) || dictionary_vars.has(call->method_name.to_lower()))) {
                          indexed_base.name = call->method_name;
                          index_expr = call->arguments[0];
@@ -12156,7 +12558,15 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             // References to this name in compile_expression will be inlined directly.
             ConstStatement* cs = (ConstStatement*)stmt;
             if (cs->value && is_constant_expr(cs->value)) {
-                local_const_map[cs->name.to_lower()] = eval_constant_expr(cs->value);
+                Variant folded = eval_constant_expr(cs->value);
+                local_const_map[cs->name.to_lower()] = folded;
+                vg_register_const_container(cs->name, folded, array_vars, dictionary_vars);
+            } else if (cs->value && (cs->value->is_array_literal() || cs->value->is_dict_literal())) {
+                if (cs->value->is_dict_literal()) {
+                    dictionary_vars.insert(cs->name.to_lower());
+                } else {
+                    array_vars.insert(cs->name.to_lower());
+                }
             }
             break;
         }
@@ -12421,6 +12831,40 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
 void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
     switch (expr->type) {
         case ExpressionNode::LITERAL: {
+            if (expr->is_array_literal()) {
+                ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
+                if (is_constant_expr(expr)) {
+                    emit_constant(eval_constant_expr(expr));
+                    break;
+                }
+                if (arr->elements.size() > 255) {
+                    bail_to_ast("unnamed");
+                    break;
+                }
+                for (int i = 0; i < arr->elements.size(); i++) {
+                    compile_expression(arr->elements[i]);
+                }
+                int idx = current_chunk->add_constant(String("Array"));
+                emit_byte(OP_CALL);
+                emit_const_index(idx);
+                emit_byte((uint8_t)arr->elements.size());
+                break;
+            }
+            if (expr->is_dict_literal()) {
+                DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
+                if (is_constant_expr(expr)) {
+                    emit_constant(eval_constant_expr(expr));
+                    break;
+                }
+                emit_byte(OP_NEW_DICT);
+                for (int i = 0; i < dict->keys.size(); i++) {
+                    compile_expression(dict->keys[i]);
+                    compile_expression(dict->values[i]);
+                    emit_byte(OP_SET_ARRAY);
+                    emit_byte(1);
+                }
+                break;
+            }
             LiteralNode* l = (LiteralNode*)expr;
             emit_constant(l->value);
             break;
@@ -12492,7 +12936,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
             VariableNode* v = (VariableNode*)expr;
             // Check procedure-scoped Const map first — inline the value directly.
             String lower_name = v->name.to_lower();
-            if (local_const_map.has(lower_name)) {
+            if (local_const_map.has(lower_name) && !local_shadows_const(v->name)) {
                 emit_constant(local_const_map[lower_name]);
                 break;
             }
@@ -12535,6 +12979,13 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                 if (!shadowed && vg_try_global_enum_value(v->name, folded)) {
                     emit_constant(folded);
                     break;
+                }
+                if (!shadowed) {
+                    const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
+                    if (vg_try_classdb_integer_constant(native_cls, v->name, folded)) {
+                        emit_constant(folded);
+                        break;
+                    }
                 }
             }
             {
@@ -12581,7 +13032,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
             if ((b->op.nocasecmp_to("Is") == 0 || b->op.nocasecmp_to("IsNot") == 0) && b->right &&
                 b->right->type == ExpressionNode::VARIABLE) {
                 String class_name = ((VariableNode*)b->right)->name;
-                if (ClassDB::class_exists(class_name)) {
+                if (ClassDB::class_exists(class_name) || vg_is_type_check_name(class_name)) {
                     compile_expression(b->left);             // push object
                     emit_constant(class_name);               // push class name string
                     emit_byte(OP_IS_CLASS);                  // type-check
@@ -12906,6 +13357,10 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                 bool is_dict = is_dictionary_var(var_name);
                 bool is_local = local_slots.has(var_name.to_lower());
                 bool is_param = param_vars.has(var_name.to_lower());
+                if (unshadowed_procedure_call(var_name, aa->indices.size())) {
+                    is_array = false;
+                    is_dict = false;
+                }
                 // Dim ink As Color in this Sub, and a module Function Ink:
                 // Ink(...) is not an index of the (nil) local. Report VB6 328
                 // instead of OP_GET_ARRAY → Error 91 Object variable not set.
@@ -12953,12 +13408,12 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                         "vector4", "vector4i", "rect2", "rect2i",
                         "color", "transform2d", "transform3d",
                         "basis", "quaternion", "plane", "aabb", "projection",
-                        "nodepath", "stringname", "rid",
+                        "nodepath", "stringname", "rid", "callable",
                         nullptr
                     };
                     for (int _gi = 0; _godot_type_ctors[_gi]; ++_gi) {
                         if (vn_lower == _godot_type_ctors[_gi]) {
-                            if (vn_lower == "color" && aa->indices.size() >= 3) {
+                            if (vn_lower == "color" && (aa->indices.size() == 1 || aa->indices.size() >= 3)) {
                                 bool all_const = true;
                                 for (int i = 0; i < aa->indices.size(); i++) {
                                     if (!is_constant_expr(aa->indices[i])) {
@@ -13133,7 +13588,8 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
             bool trusted_dict = fast_dict && aa->base && aa->base->type == ExpressionNode::VARIABLE &&
                 is_trusted_dictionary_var(((VariableNode*)aa->base)->name);
             if ((fast_dict || trusted_dict) && aa->indices[0] &&
-                    aa->indices[0]->type == ExpressionNode::LITERAL) {
+                    aa->indices[0]->type == ExpressionNode::LITERAL &&
+                    !aa->indices[0]->is_array_literal() && !aa->indices[0]->is_dict_literal()) {
                 const Variant &key_lit = ((LiteralNode *)aa->indices[0])->value;
                 const Variant::Type kt = key_lit.get_type();
                 if (kt == Variant::STRING || kt == Variant::INT || kt == Variant::BOOL || kt == Variant::FLOAT) {
@@ -13172,17 +13628,19 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
         }
         case ExpressionNode::MEMBER_ACCESS: {
             MemberAccessNode* ma = (MemberAccessNode*)expr;
+            if (!ma->base_object) {
+                UtilityFunctions::print("Compiler: Member access has no base object");
+                bail_to_ast("unnamed");
+                break;
+            }
             bool resolved = false;
             // Check for Color.White, Color.Red, etc. — named color constants
             if (ma->base_object && ma->base_object->type == ExpressionNode::VARIABLE) {
                 String base_name = ((VariableNode*)ma->base_object)->name;
-                // Only fold when the member really is a named color and "Color" is not
-                // shadowed by a local/parameter (e.g. `color.r` on a Color variable).
-                int bl_frame = 0, bl_offset = 0;
-                bool color_is_variable = local_slots.has(base_name.to_lower()) ||
-                        lookup_block_local(base_name, bl_frame, bl_offset);
+                // Fold named colors even when Dim color exists. color.R is not a
+                // named color, so component access on the Color local still works.
                 if (base_name.nocasecmp_to("Color") == 0 && !ma->member_name.is_empty() &&
-                        !color_is_variable && Color::find_named_color(ma->member_name) >= 0) {
+                        Color::find_named_color(ma->member_name) >= 0) {
                     Color c = Color::named(ma->member_name);
                     int cidx = current_chunk->add_constant(c);
                     emit_byte(OP_CONSTANT);
@@ -13365,6 +13823,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                  break;
              }
              if (!_is_self_return_call && !_is_shadowed_godot_ctor &&
+                 !unshadowed_procedure_call(call->method_name, call->arguments.size()) &&
                  (array_vars.has(call_name) || dictionary_vars.has(call_name) || local_slots.has(call_name) || param_vars.has(call_name) || is_buffer_var(call->method_name))) {
                  if (call->arguments.size() != 1) {
                      bail_to_ast("unnamed");
@@ -13401,7 +13860,8 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                  bool fast_dict = is_dictionary_var(call->method_name);
                  bool trusted_dict = fast_dict && is_trusted_dictionary_var(call->method_name);
                  if ((fast_dict || trusted_dict) && call->arguments[0] &&
-                         call->arguments[0]->type == ExpressionNode::LITERAL) {
+                         call->arguments[0]->type == ExpressionNode::LITERAL &&
+                         !call->arguments[0]->is_array_literal() && !call->arguments[0]->is_dict_literal()) {
                      const Variant &key_lit = ((LiteralNode *)call->arguments[0])->value;
                      const Variant::Type kt = key_lit.get_type();
                      if (kt == Variant::STRING || kt == Variant::INT || kt == Variant::BOOL || kt == Variant::FLOAT) {
@@ -13437,7 +13897,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                      "vector4", "vector4i", "rect2", "rect2i",
                      "color", "transform2d", "transform3d",
                      "basis", "quaternion", "plane", "aabb", "projection",
-                     "nodepath", "stringname", "rid",
+                     "nodepath", "stringname", "rid", "callable",
                      "packedbytearray", "packedint32array", "packedint64array",
                      "packedfloat32array", "packedfloat64array", "packedstringarray",
                      "packedvector2array", "packedvector3array", "packedcolorarray",
@@ -13466,7 +13926,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                                  break;
                              }
                          }
-                         if ((call_name == "color" && call->arguments.size() >= 3) ||
+                         if ((call_name == "color" && (call->arguments.size() == 1 || call->arguments.size() >= 3)) ||
                                  ((call_name == "vector2" || call_name == "vector2i") && call->arguments.size() == 2) ||
                                  ((call_name == "vector3" || call_name == "vector3i") && call->arguments.size() == 3)) {
                              bool all_const = true;
@@ -13546,7 +14006,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                  break;
              }
 
-             if (call_name == "color" && call->arguments.size() >= 3) {
+             if (call_name == "color" && (call->arguments.size() == 1 || call->arguments.size() >= 3)) {
                  bool all_const = true;
                  for (int i = 0; i < call->arguments.size(); i++) {
                      if (!is_constant_expr(call->arguments[i])) {

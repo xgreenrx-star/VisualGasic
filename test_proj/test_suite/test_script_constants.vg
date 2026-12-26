@@ -1,0 +1,24 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim script As Object
+	Dim colors As Dictionary
+	Set script = Load("res://test_suite/helper_script_constants.vg")
+	Check(script <> Null, "load_constant_script")
+	If script <> Null Then
+		Check(script.MAX_SIZE = 100, "vg_script_const_integer")
+		Check(script.GREETING = "Hello", "vg_script_const_string")
+		colors = script.RESULT_COLORS
+		Check(colors("Pass")(1) = Color("#185b35"), "vg_script_const_dictionary")
+	End If
+	GetTree().Quit(0)
+End Sub

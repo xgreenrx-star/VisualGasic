@@ -1,0 +1,20 @@
+Option Explicit
+Inherits Node
+
+Dim marker As String
+
+Sub _Ready()
+	marker = "instance"
+End Sub
+
+Static Function Add(ByVal a As Integer, ByVal b As Integer) As Integer
+	Add = a + b
+End Function
+
+Static Function ReadMarker() As String
+	ReadMarker = marker
+End Function
+
+Function InstanceMarker() As String
+	InstanceMarker = marker
+End Function

@@ -1,0 +1,26 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub _Ready()
+	Dim script As Object
+	Dim inst As Object
+	Set script = Load("res://test_suite/helper_script_new.vg")
+	If script = Null Then
+		Print "FAIL: load_vg_script"
+		GetTree().Quit(0)
+		Exit Sub
+	End If
+	Set inst = script.new()
+	If inst = Null Then
+		Print "FAIL: script_new_instance"
+		GetTree().Quit(0)
+		Exit Sub
+	End If
+	If inst.Ping() = "pong" Then
+		Print "PASS: script_new_calls_method"
+	Else
+		Print "FAIL: script_new_calls_method"
+	End If
+	inst.free()
+	GetTree().Quit(0)
+End Sub

@@ -1,0 +1,32 @@
+' MAX_FRAMES: 20
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim image As Object
+	Dim color As Color
+	Dim width As Integer
+	Set image = Image.CreateEmpty(2, 2, False, Image.FORMAT_RGBA8)
+	Check(image <> Nothing, "image_create_empty_with_local_image")
+	If image <> Nothing Then
+		width = image.GetWidth()
+		Check(width = 2, "image_instance_getwidth")
+		image.SetPixel(0, 0, Color.WHITE)
+		Check(image.GetPixel(0, 0) = Color.WHITE, "image_instance_setpixel")
+	Else
+		Check(False, "image_instance_getwidth")
+		Check(False, "image_instance_setpixel")
+	End If
+	color = Color("#112233")
+	Check(color.R > 0.05 And color.R < 0.08, "color_ctor_with_local_color")
+	Set image = image.CreateEmpty(3, 3, False, Image.FORMAT_RGBA8)
+	Check(image <> Nothing And image.GetWidth() = 3, "lowercase_image_create_empty")
+	GetTree().Quit(0)
+End Sub

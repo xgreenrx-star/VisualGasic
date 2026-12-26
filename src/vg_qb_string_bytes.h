@@ -44,6 +44,18 @@ inline godot::String chr_qb(int p_code) {
 	return godot::String::chr(p_code);
 }
 
+// VB6 ChrW is Unicode. Godot String cannot hold U+0000, so ChrW(0) uses the
+// same private-use sentinel as Chr(0).
+inline godot::String chr_unicode(int p_code) {
+	if (p_code == 0) {
+		return godot::String::chr(NUL_SENTINEL);
+	}
+	if (p_code < 0 || p_code > 0x10FFFF) {
+		return godot::String();
+	}
+	return godot::String::chr(p_code);
+}
+
 } // namespace VGStringBytes
 
 #endif

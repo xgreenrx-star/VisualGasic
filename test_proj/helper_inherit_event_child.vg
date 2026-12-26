@@ -1,0 +1,6 @@
+Option Explicit
+Inherits "res://helper_inherit_event_base.vg"
+
+Sub fire_child(ByVal value As Integer)
+	RaiseEvent pinged(value)
+End Sub

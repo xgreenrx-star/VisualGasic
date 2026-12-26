@@ -1,0 +1,4 @@
+Option Explicit
+Inherits Node
+
+Dim requests As Array

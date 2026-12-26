@@ -1,0 +1,35 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Const MISSING As String = "No stored PM template for model "
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function probe() As String
+	Dim missing As Variant
+	Set missing = Array()
+	missing.Append("ELI 380")
+	probe = TypeName(missing) & ":" & CStr(missing.Size())
+End Function
+
+Function probe_param(ByVal missing As Variant) As String
+	probe_param = TypeName(missing) & ":" & CStr(missing.Size())
+End Function
+
+Sub _Ready()
+	Dim got As String
+	Dim arr As Variant
+	got = probe()
+	Check(got = "Array:1", "dim_shadows_const_missing")
+	Set arr = Array()
+	arr.Append("ELI 380")
+	Check(probe_param(arr) = "Array:1", "param_shadows_const_missing")
+	Check(MISSING = "No stored PM template for model ", "const_missing_unchanged")
+	GetTree().Quit(0)
+End Sub

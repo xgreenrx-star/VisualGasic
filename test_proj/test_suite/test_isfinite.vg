@@ -1,0 +1,24 @@
+' MAX_FRAMES: 30
+' Godot is_finite / is_nan / is_inf must be callable from VG.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim inf_value As Double
+	Dim nan_value As Double
+	inf_value = 1.7976931348623157e308 * 2.0
+	nan_value = inf_value - inf_value
+	Check(IsFinite(1.25), "finite_number")
+	Check(Not IsFinite(inf_value), "inf_not_finite")
+	Check(Not IsFinite(nan_value), "nan_not_finite")
+	Check(IsInf(inf_value), "inf_detected")
+	Check(IsNan(nan_value), "nan_detected")
+	Check(Not IsNan(1.25), "number_not_nan")
+End Sub

@@ -1,0 +1,12 @@
+Option Explicit
+Inherits Node
+
+Dim ticks As Integer
+
+Sub _Ready()
+	SetProcess(True)
+End Sub
+
+Sub _Process(ByVal delta As Double)
+	ticks = ticks + 1
+End Sub

@@ -26,6 +26,10 @@ namespace VisualGasicBuiltins {
     bool call_builtin_for_base_object(VisualGasicInstance *instance, const Variant &p_base, const String &p_method, const Array &p_args, Variant &r_ret);
     // Handle calls where the base is any Variant (dictionary, object, etc.)
     bool call_builtin_for_base_variant(VisualGasicInstance *instance, const Variant &p_base, const String &p_method, const Array &p_args, Variant &r_ret);
+    // Map a VB/PascalCase Variant method onto the Godot builtin spelling.
+    // `NaturalNocasecmpTo`.to_snake_case() is `natural_nocasecmp_to`, but Godot
+    // binds `naturalnocasecmp_to`. Empty string means no match.
+    String resolve_variant_method_name(const Variant &p_base, const String &p_method);
 
     // Native OS message box (zenity/kdialog on Linux, OS::alert() fallback).
     // Blocks until the user closes the dialog.  Returns VB6-style result:

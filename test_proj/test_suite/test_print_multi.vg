@@ -1,0 +1,25 @@
+' MAX_FRAMES: 30
+' Bytecode Print must emit every comma/semicolon argument, matching AST.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim n As Integer
+	Dim only_extra As String
+	n = 7
+	only_extra = "kept"
+	Print "lit=", 1
+	Print "s=", "hello"
+	Print "n=", n
+	Print "extra=", only_extra
+	Print "semi="; "joined"
+	Check(n = 7 And only_extra = "kept", "print_multi_side_effects")
+	GetTree().Quit(0)
+End Sub

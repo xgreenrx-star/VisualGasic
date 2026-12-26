@@ -1,0 +1,42 @@
+' MAX_FRAMES: 30
+' Const FRIENDLY and Function friendly are the same VB identifier.
+' friendly(message) must call the Function, not index the Const array.
+' A procedure Dim of that name still indexes the local array.
+Option Explicit
+
+Const FRIENDLY As Array = [["rule", "detail"]]
+Const FRIENDLY_RULES As Array = [["keep", "going"]]
+
+Function friendly(ByVal message As String) As Array
+	Return ["called", message]
+End Function
+
+Function pair_at(ByVal items As Array, ByVal idx As Integer) As String
+	Return CStr(items(idx))
+End Function
+
+Function shadow_index() As String
+	Dim friendly As Array
+	friendly = Array("local")
+	Return CStr(friendly(0))
+End Function
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim text As Array
+	Dim local_items As Array
+	text = friendly("x")
+	Check(text.Size() = 2 And CStr(text(0)) = "called" And CStr(text(1)) = "x", "function_wins_over_same_name_const")
+	Check(CStr(FRIENDLY_RULES(0)(0)) = "keep", "distinct_const_still_indexes")
+	local_items = Array("local")
+	Check(pair_at(local_items, 0) = "local", "array_param_still_indexes")
+	Check(shadow_index() = "local", "local_array_shadows_function")
+	GetTree().Quit(0)
+End Sub

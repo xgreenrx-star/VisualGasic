@@ -8,6 +8,7 @@
 
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -24,6 +25,19 @@
 #include <future>
 
 using namespace godot;
+
+// Returned to GDScript/Godot callers when a VG Sub/Function suspends on Await.
+// GDScript `await obj.method()` waits for a Signal, so the call returns
+// Signal(state, "completed") and the await expression yields the VG result.
+class VGScriptFunctionState : public RefCounted {
+	GDCLASS(VGScriptFunctionState, RefCounted);
+
+protected:
+	static void _bind_methods();
+
+public:
+	void finish(const Variant &p_result);
+};
 
 namespace VisualGasic {
 namespace Async {

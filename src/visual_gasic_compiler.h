@@ -249,6 +249,9 @@ private:
     bool is_nested_dict_keys_set_sum(ForStatement* outer, String &sum_var, String &dict_var, String &keys_var, String &iter_var) const;
     bool is_constant_expr(ExpressionNode* expr) const;
     Variant eval_constant_expr(ExpressionNode* expr) const;
+    bool local_shadows_const(const String &name) const;
+    // Module Const/Dim arrays must not steal `friendly(msg)` when Function friendly exists.
+    bool unshadowed_procedure_call(const String &name, int arg_count) const;
     bool try_constant_f64(ExpressionNode* expr, double &r_out) const;
     bool try_constant_bool(ExpressionNode* expr, bool &r_out) const;
     bool try_constant_color(ExpressionNode* expr, Color &r_out) const;

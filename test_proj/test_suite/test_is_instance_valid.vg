@@ -1,0 +1,29 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim edit As Object
+	Dim gone As Object
+
+	Check(Not IsInstanceValid(Null), "null_is_invalid")
+	Check(Not IsInstanceValid(Nothing), "nothing_is_invalid")
+	Check(Not IsInstanceValid(42), "integer_is_invalid")
+
+	Set edit = LineEdit.new()
+	Check(IsInstanceValid(edit), "live_lineedit_is_valid")
+
+	Set gone = LineEdit.new()
+	gone.Free()
+	Check(Not IsInstanceValid(gone), "freed_lineedit_is_invalid")
+
+	edit.Free()
+	GetTree().Quit(0)
+End Sub

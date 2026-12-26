@@ -4,6 +4,7 @@
 #include "visual_gasic_script.h"
 #include "visual_gasic_bytecode.h"
 #include "visual_gasic_ast.h"
+#include "visual_gasic_async.h"
 #include <cstdio>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -104,6 +105,7 @@ struct VGByRefFrozenArgs {
 
 class VisualGasicInstance {
     friend class VisualGasicExpressionEvaluator;
+    friend class VisualGasicScript;
     friend class godot::VGCanvasDrawDelegate;
     Ref<VisualGasicScript> script;
     Object *owner;
@@ -635,6 +637,9 @@ private:
         Dictionary local_variables;
         bool is_awaiting;
         Variant await_result;
+        int64_t join_target_id = 0;
+        bool join_ready = false;
+        Variant join_result;
         
         CoroutineState() : instruction_pointer(0), is_awaiting(false) {}
     };
@@ -718,6 +723,10 @@ private:
 		bool has_await = false;
 		Vector<String> locals;
 	};
+	struct AstCallRecord {
+		Variant result;
+		bool found = false;
+	};
 	struct AstCoroutine {
 		int64_t id = 0;
 		SubDefinition *function = nullptr;
@@ -728,14 +737,55 @@ private:
 		ErrorState error;
 		Variant awaited;
 		String source_file;
+		int64_t join_target_id = 0;
+		Vector<AstCallRecord> call_record;
+		int call_replay_cursor = 0;
+		bool replaying_calls = false;
 	};
 	HashMap<SubDefinition *, AstAwaitInfo> ast_await_info;
 	Vector<AstCoroutine> ast_coroutines;
 	int64_t next_ast_coroutine_id = 1;
+	AstCoroutine *active_ast_coroutine = nullptr;
+	bool ast_join_pending = false;
+	bool bytecode_coroutine_suspended = false;
+	bool await_call_suspended = false;
+	bool await_call_must_join = true;
+	bool pending_await_from_call = false;
+	int64_t last_suspended_coroutine_id = 0;
+	int64_t pending_await_join_id = 0;
+	struct AwaitJoinWaiter {
+		int64_t waiter_id = 0;
+		bool waiter_is_ast = false;
+	};
+	HashMap<int64_t, Vector<AwaitJoinWaiter>> await_join_waiters;
+	HashMap<int64_t, Variant> await_completed_results;
+	// Godot treats Callables that share an object and method as the same
+	// connection even when their binds differ, so overlapping Await of one
+	// signal cannot use a unique bound resume per coroutine. One dispatcher
+	// connection fans out to every waiter of that source+signal.
+	struct AwaitSignalWait {
+		uint64_t source_id = 0;
+		StringName signal_name;
+		Vector<int64_t> bytecode_ids;
+		Vector<int64_t> ast_ids;
+	};
+	Vector<AwaitSignalWait> await_signal_waits;
+	bool connect_await_signal(Object *source, const StringName &signal_name, int64_t id, bool is_ast);
+	void dispatch_await_signal(int64_t source_id, const StringName &signal_name, const Variant &completed_value = Variant());
+	Dictionary gdscript_function_await_results;
+	HashMap<int64_t, Ref<VGScriptFunctionState>> gdscript_await_states;
+	Variant wrap_external_async_result(const Variant &p_ret);
 	const AstAwaitInfo &get_ast_await_info(SubDefinition *function);
 	void run_ast_coroutine(AstCoroutine &coroutine);
 	bool suspend_ast_coroutine(AstCoroutine &coroutine, const Variant &awaited);
 	void resume_ast_coroutine(int64_t id);
+	bool suspend_ast_for_join(AstCoroutine &coroutine, int64_t target_id);
+	void register_await_join(int64_t target_id, int64_t waiter_id, bool waiter_is_ast);
+	void complete_await_coroutine(int64_t id, const Variant &result);
+	bool try_replay_ast_call(Variant &r_ret, bool &r_found);
+	void record_ast_call(const Variant &p_ret, bool p_found);
+	bool ast_coroutine_still_suspended(int64_t id) const;
+	Variant ast_function_result(SubDefinition *function) const;
 
     // Re-entrancy guard for the synthetic _OnError callback.  Set while the
     // user's _OnError handler runs so an error raised inside it is reported
@@ -880,6 +930,10 @@ private:
 
     // Retrieve a variable by name into r_ret. Returns true if found.
     bool get_variable(const String &p_name, Variant &r_ret);
+    // Exact key first, then a case-insensitive scan. VB identifiers are
+    // case-insensitive, and host get("input") must find Dim input.
+    bool declared_variable_key(const String &p_name, String &r_key) const;
+    bool static_method_blocks_instance_member(const String &p_name) const;
 
     void assign_to_target(ExpressionNode* target, Variant val);
     // True when AST ByRef write-back may assign into `target` (mirrors
@@ -1167,10 +1221,17 @@ public:
 
     // Multi-module: find a Sub/Function across imported modules
     SubDefinition* find_imported_sub(const String& name, int arg_count = -1, String* r_module_name = nullptr);
+    void apply_vg_script_bases();
     // True when the current procedure declares a scalar (Dim or parameter, not
     // an array/dictionary/buffer) with this name and a Sub or Function of the
     // same name exists. The procedure's own name is excluded so recursion works.
     bool scalar_decl_hides_procedure(const String &name);
+    // True when a Sub/Function of this name exists on this script or an import.
+    bool has_procedure(const String &name) const;
+    // True when the current procedure declares a parameter or Dim of this name.
+    bool current_procedure_declares(const String &name) const;
+    // `name(args)` is a procedure call unless the current procedure declares name.
+    bool procedure_call_preferred(const String &name) const;
     // Multi-module: find a Sub/Function in a specific imported module
     SubDefinition* find_sub_in_module(const String& module_name, const String& sub_name, int arg_count = -1);
     // Multi-module: get (compiling + caching on first use) the bytecode chunk for
@@ -1196,14 +1257,27 @@ String vg_resolve_classdb_alias(const String &p_name);
 Variant vg_classdb_type_sentinel(const String &p_name);
 // Engine ClassDB static method. r_name is the registered spelling (open, not Open).
 bool vg_classdb_find_static_method(const String &p_class, const String &p_method, String &r_name);
+// ClassDB static call by VB name. Singletons stay on the instance path.
+bool vg_try_classdb_static_only(const String &p_name, const String &p_method, const Array &p_args, Variant &r_ret);
 // Vector2.UP, Vector3.AXIS_Y, Basis.IDENTITY, and the other builtin-type constants.
 bool vg_try_variant_type_constant(const String &p_type, const String &p_member, Variant &r_out);
 // Key.KEY_ESCAPE, HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER, Error.FAILED.
 bool vg_try_global_enum_constant(const String &p_enum, const String &p_member, Variant &r_out);
 // Bare Godot names: KEY_ESCAPE, HORIZONTAL_ALIGNMENT_CENTER, MOUSE_BUTTON_LEFT.
 bool vg_try_global_enum_value(const String &p_name, Variant &r_out);
+// Native class integer constants, walking parents: Node.NOTIFICATION_READY, Control.PRESET_FULL_RECT.
+bool vg_try_classdb_integer_constant(const String &p_class, const String &p_name, Variant &r_out);
+// Native ClassDB base for an Inherits clause. VG script paths default to Node.
+String vg_native_class_from_inherits(const String &p_inherits_path);
+// `As String()` / `As Integer()` typed-array Function returns.
+bool vg_typed_array_return_elem(const String &p_return_type, String &r_elem);
+Variant vg_coerce_typed_array_return(const Variant &p_value, const String &p_elem_type);
+String vg_godot_array_hint_for_elem(const String &p_elem_type);
 // Color, Vector2, String, and the other builtin Variant types (not ClassDB classes).
 bool vg_is_variant_type_name(const String &p_name);
+// ClassDB classes, Variant types, VB aliases (Boolean/Integer/...), and Nothing.
+bool vg_is_type_check_name(const String &p_name);
+bool vg_value_matches_type(const Variant &p_value, const String &p_type_name);
 bool vg_try_classdb_static_method(const String &p_class, const String &p_method, const Array &p_args, Variant &r_ret);
 
 namespace VisualGasicDebug {

@@ -1,0 +1,23 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim sample As Dictionary
+	Dim key_list As Variant
+	Dim value_list As Variant
+	sample = New Dictionary
+	sample("a") = 1
+	key_list = Keys(sample)
+	value_list = Values(sample)
+	Check(TypeName(key_list) = "Array" And key_list.Size() = 1 And CStr(key_list(0)) = "a", "builtin_keys")
+	Check(TypeName(value_list) = "Array" And value_list.Size() = 1 And CInt(value_list(0)) = 1, "builtin_values")
+	GetTree().Quit(0)
+End Sub
