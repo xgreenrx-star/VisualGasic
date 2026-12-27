@@ -1,0 +1,31 @@
+' MAX_FRAMES: 30
+' Godot leaves current_scene null for --script hosts and for nodes added
+' beside the running scene. VG must not invent a scene root in that case.
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim tree As Object
+	Dim saved As Object
+	Dim prop As Object
+	Dim meth As Object
+	Set tree = GetTree()
+	Set saved = tree.CurrentScene
+	Check(saved = Me, "runner_sets_current_scene")
+	tree.CurrentScene = Nothing
+	Set prop = tree.CurrentScene
+	Set meth = tree.GetCurrentScene()
+	Check(prop Is Nothing, "current_scene_property_stays_nothing")
+	Check(meth Is Nothing, "get_current_scene_stays_nothing")
+	Check(Not (prop = Me), "unset_current_scene_is_not_me")
+	tree.CurrentScene = saved
+	Check(tree.CurrentScene = Me, "current_scene_restored")
+End Sub

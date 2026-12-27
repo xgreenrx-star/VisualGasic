@@ -1,0 +1,51 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: bytecode used to constant-fold array and dictionary literals
+' into the constant pool. Identical literals then shared one mutable
+' container, so `a = {}` and `b = {}` aliased and Clear() on one wiped both.
+' Each literal evaluation must produce a distinct Array or Dictionary.
+' The AST walker already constructed a fresh container.
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim empty_a As Dictionary
+	Dim empty_b As Dictionary
+	empty_a = {}
+	empty_b = {}
+	empty_a["x"] = 1
+	Check(Not (empty_a Is empty_b), "empty_dict_literals_are_distinct")
+	Check(empty_b.IsEmpty(), "empty_dict_write_does_not_alias")
+	empty_b.Clear()
+	Check(CInt(empty_a.Get("x", 0)) = 1, "empty_dict_clear_does_not_alias")
+
+	Dim filled_a As Dictionary
+	Dim filled_b As Dictionary
+	filled_a = {"k": 1}
+	filled_b = {"k": 1}
+	filled_a["k"] = 9
+	Check(Not (filled_a Is filled_b), "filled_dict_literals_are_distinct")
+	Check(CInt(filled_b.Get("k", 0)) = 1, "filled_dict_write_does_not_alias")
+
+	Dim arr_a As Array
+	Dim arr_b As Array
+	arr_a = []
+	arr_b = []
+	Call arr_a.Append(1)
+	Check(Not (arr_a Is arr_b), "empty_array_literals_are_distinct")
+	Check(arr_b.IsEmpty(), "empty_array_append_does_not_alias")
+
+	Dim filled_arr_a As Array
+	Dim filled_arr_b As Array
+	filled_arr_a = [1]
+	filled_arr_b = [1]
+	filled_arr_a[0] = 9
+	Check(Not (filled_arr_a Is filled_arr_b), "filled_array_literals_are_distinct")
+	Check(CInt(filled_arr_b[0]) = 1, "filled_array_write_does_not_alias")
+End Sub

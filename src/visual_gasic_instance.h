@@ -476,6 +476,16 @@ public:
             default: return String(v);
         }
     }
+    // Optional `= {}` / `= []` defaults must not alias across omitted calls.
+    static Variant copy_optional_default(const Variant &v) {
+        if (v.get_type() == Variant::DICTIONARY) {
+            return Dictionary(v).duplicate(true);
+        }
+        if (v.get_type() == Variant::ARRAY) {
+            return Array(v).duplicate(true);
+        }
+        return v;
+    }
     static inline Variant vb_to_integer(const Variant &v) {
         switch (v.get_type()) {
             case Variant::INT: return v;
@@ -1239,6 +1249,9 @@ public:
     // VisualGasicScript::get_bytecode_for() but scoped to that module.
     BytecodeChunk* get_bytecode_for_import(ImportedModule& mod, const String& entry_point);
     BytecodeChunk* get_bytecode_for_sub(const String& entry_point);
+    // Compile every module procedure up front so the first interactive call
+    // does not hitch on lazy bytecode compilation.
+    void compile_all_procedures();
     // Cross-module MemoryBuffer support (v4.4.0): lazily computed, cached union of
     // every "X = New MemoryBuffer(...)" variable name found across the main
     // script's AST *and* every imported module's AST. A Sub compiled out of one

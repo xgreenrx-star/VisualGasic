@@ -1310,14 +1310,19 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                 }
                 // ClassName.new() — GDScript-style static constructor
                 // e.g. Label.new(), MeshInstance3D.new(), StandardMaterial3D.new()
-                if (call->method_name.nocasecmp_to("new") == 0 && ClassDB::class_exists(var_name)) {
-                    if (ClassDB::can_instantiate(var_name)) {
-                        Variant inst = ClassDB::instantiate(var_name);
-                        if (inst.get_type() == Variant::OBJECT) {
-                            return inst;
+                // Resolve VB aliases first so Timer.new() matches bytecode VGTimer.
+                if (call->method_name.nocasecmp_to("new") == 0) {
+                    const String resolved_new = vg_resolve_classdb_alias(var_name);
+                    const String new_class = resolved_new.is_empty() ? var_name : resolved_new;
+                    if (ClassDB::class_exists(new_class)) {
+                        if (ClassDB::can_instantiate(new_class)) {
+                            Variant inst = ClassDB::instantiate(new_class);
+                            if (inst.get_type() == Variant::OBJECT) {
+                                return inst;
+                            }
                         }
+                        return Variant();
                     }
-                    return Variant();
                 }
                 // Only treat `var_name` as a bare class-facade reference (e.g.
                 // calling System.Foo() without ever Dim'ing a System variable)

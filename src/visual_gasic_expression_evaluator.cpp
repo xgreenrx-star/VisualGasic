@@ -86,10 +86,23 @@ Variant VisualGasicExpressionEvaluator::evaluate(ExpressionNode* expr, Context& 
         // Custom Structs or Types?
         // Check struct definitions
         // Not available in context, fallback to Variant()
-        // Try Godot ClassDB
-        if (ClassDB::class_exists(n->class_name)) {
-            Object* obj = ClassDB::instantiate(n->class_name);
-            if (obj) return obj;
+        // Resolve VB aliases (Timer -> VGTimer) before Godot ClassDB, matching bytecode/AST walker.
+        String resolved = vg_resolve_classdb_alias(n->class_name);
+        if (resolved.is_empty()) {
+            resolved = n->class_name;
+        }
+        if (ClassDB::class_exists(resolved)) {
+            if (Engine::get_singleton()->has_singleton(resolved)) {
+                Object *s = Engine::get_singleton()->get_singleton(resolved);
+                if (s) return Variant(s);
+                return Variant();
+            }
+            if (!ClassDB::can_instantiate(resolved)) {
+                return Variant();
+            }
+            // Keep as Variant so RefCounted subclasses retain their refcount.
+            Variant inst = ClassDB::instantiate(resolved);
+            if (inst.get_type() == Variant::OBJECT) return inst;
         }
         return Variant();
     }

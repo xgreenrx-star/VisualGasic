@@ -616,6 +616,8 @@ Run the test suite via the standard build harness:
 ./run_test_suite.sh --vg-only          # VG-only bytecode tests
 ```
 
+When testing name resolution, check both the default runtime and `VG_FORCE_AST=1`. A declared name such as `Dim ok As String` must take precedence over the bare Godot enum constant `OK`, including when the bytecode compiler folds a larger expression. See [the engine enum shadowing regression](test_proj/test_suite/test_engine_enum_shadowing.vg).
+
 The CI pipeline captures deterministic bytecode dumps for release and debug builds, compares against established baselines, and alerts on unexpected opcode changes. All regression data is tracked in [tests/](tests/) and [CHANGELOG.md](CHANGELOG.md).
 
 ## 🤝 **Contributing**

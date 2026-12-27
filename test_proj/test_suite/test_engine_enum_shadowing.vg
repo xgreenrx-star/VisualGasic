@@ -1,0 +1,39 @@
+' MAX_FRAMES: 30
+Option Explicit
+
+Dim failed As Integer
+Const ERR_BUSY As Integer = 101
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function LookupAccepted(ByVal workerOk As String) As Boolean
+	Dim ok As String
+	ok = workerOk
+	If ok <> "true" Then
+		LookupAccepted = False
+		Exit Function
+	End If
+	LookupAccepted = True
+End Function
+
+Function ParameterWins(ByVal OK As Integer) As Boolean
+	ParameterWins = ok = 17
+End Function
+
+Sub _Ready()
+	Check(Not LookupAccepted("false"), "failed_lookup_stays_failed")
+	Check(LookupAccepted("true"), "successful_lookup_stays_successful")
+	Check(ParameterWins(17), "parameter_shadows_engine_enum_case_insensitively")
+	failed = 0
+	Check(failed = 0, "module_counter_shadows_engine_enum_at_zero")
+	failed = 2
+	Check(failed = 2, "module_counter_is_not_a_folded_constant")
+	Check(ERR_BUSY = 101, "module_const_shadows_engine_enum")
+	Check(OK = 0, "unshadowed_engine_enum_still_resolves")
+End Sub

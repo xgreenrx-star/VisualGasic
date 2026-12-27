@@ -1,0 +1,33 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: a typed local Dictionary starts as a sole-owner VGDict slot.
+' A direct method call such as parsed.Get("ok") already revokes that slot.
+' A chained call such as parsed.Get("data").Get("request_id") must revoke it
+' too; otherwise bytecode reads the empty placeholder and raises Error 91.
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim parsed As Dictionary
+	Dim data As Dictionary
+	parsed = New Dictionary
+	data = New Dictionary
+	data("request_id") = "abc"
+	parsed("ok") = True
+	parsed("data") = data
+
+	Check(CStr(parsed.Get("data").Get("request_id")) = "abc", "chained_get_reads_nested_value")
+	Check(parsed.Get("data").Get("request_id") = "abc", "chained_get_compares_nested_value")
+	Check(CBool(parsed.Get("ok", False)), "direct_get_with_default_still_works")
+	Check(CStr(parsed("data").Get("request_id")) = "abc", "index_then_get_still_works")
+
+	Dim missing As Variant
+	missing = parsed.Get("data").Get("missing", "fallback")
+	Check(CStr(missing) = "fallback", "chained_get_honors_default")
+End Sub

@@ -1,0 +1,22 @@
+' MAX_FRAMES: 30
+' Godot randf / randf_range / linear_to_db must be callable from VG.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim sample As Double
+	Dim ranged As Double
+	sample = Randf()
+	Check(sample >= 0.0 And sample <= 1.0, "randf_unit_interval")
+	ranged = RandfRange(-0.6, 0.6)
+	Check(ranged >= -0.6 And ranged <= 0.6, "randf_range_bounds")
+	Check(LinearToDb(1.0) = 0.0, "linear_to_db_unity")
+	Check(LinearToDb(0.4) < 0.0, "linear_to_db_fraction")
+End Sub

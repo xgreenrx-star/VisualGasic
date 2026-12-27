@@ -1,0 +1,23 @@
+' MAX_FRAMES: 30
+' Timer.new() is VGTimer. Godot Timer must be created with ClassDB.Instantiate.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim vb As Object
+	Dim godot_timer As Object
+	Set vb = Timer.new()
+	Check(TypeOf vb Is Node = False, "timer_new_is_not_godot_node")
+	Check(vb.HasMethod("HasFired"), "timer_new_is_vbtimer")
+	Set godot_timer = ClassDB.Instantiate("Timer")
+	Check(TypeOf godot_timer Is Timer, "classdb_timer_is_godot_timer")
+	Check(godot_timer.HasSignal("timeout"), "classdb_timer_has_timeout")
+	godot_timer.Free()
+End Sub

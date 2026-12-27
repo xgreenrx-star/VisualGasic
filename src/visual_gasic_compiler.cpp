@@ -1511,6 +1511,34 @@ bool VisualGasicCompiler::local_shadows_const(const String &name) const {
     return lookup_block_local(name, frame, offset);
 }
 
+bool VisualGasicCompiler::try_fold_engine_constant(const String &name, Variant &r_value) const {
+    Variant value;
+    if (!vg_try_engine_builtin_constant(name, value) && !vg_try_global_enum_value(name, value)) {
+        const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
+        if (!vg_try_classdb_integer_constant(native_cls, name, value)) {
+            return false;
+        }
+    }
+    // Bare engine constants are fallbacks, not replacements for declared VG names.
+    if (local_shadows_const(name)) {
+        return false;
+    }
+    if (current_module) {
+        for (const VariableDefinition *variable : current_module->variables) {
+            if (variable->name.nocasecmp_to(name) == 0) {
+                return false;
+            }
+        }
+        for (const ConstStatement *constant : current_module->constants) {
+            if (constant->name.nocasecmp_to(name) == 0) {
+                return false;
+            }
+        }
+    }
+    r_value = value;
+    return true;
+}
+
 bool VisualGasicCompiler::unshadowed_procedure_call(const String &name, int arg_count) const {
     const bool self_call = current_sub && current_chunk && current_chunk->return_slot >= 0 &&
             name.nocasecmp_to(current_sub->name) == 0;
@@ -3010,12 +3038,20 @@ void VisualGasicCompiler::_check_expr_escapes(ExpressionNode* expr, HashSet<Stri
                     if (!_vg_string_dict_key(c->arguments[i], string_key_arrays)) escaped.insert(c->method_name.to_lower());
                 }
             }
-            // Method call on a dict var (e.g. ages.Count()) requires a real Dictionary
+            // Method call on a dict var (e.g. ages.Count()) requires a real Dictionary.
+            // Recurse into the receiver so a chained call such as
+            // parsed.Get("data").Get("id") still marks `parsed` as escaped.
+            // The sole-owner VGDict slot keeps an empty placeholder in locals[],
+            // so OP_METHOD_CALL on that local would otherwise read the placeholder.
             if (c->base_object && c->base_object->type == ExpressionNode::VARIABLE) {
                 String name = ((VariableNode*)c->base_object)->name.to_lower();
                 if (sole_owner_dict_vars.has(name)) {
                     escaped.insert(name);
                 }
+            }
+            if (c->base_object) {
+                note_int_array_copied(c->base_object);
+                _check_expr_escapes(c->base_object, escaped);
             }
             // If any dict var is passed as an argument to a call, it escapes.
             // An integer array passed to a call can come back holding any value.
@@ -3119,8 +3155,10 @@ void VisualGasicCompiler::_check_expr_escapes(ExpressionNode* expr, HashSet<Stri
             break;
         }
         default:
-            // A shape this walk does not name can still carry the array.
+            // A shape this walk does not name can still carry the array or
+            // hand a dictionary to a real Godot Dictionary method call.
             note_every_int_array_unproven();
+            for (const String &name : sole_owner_dict_vars) escaped.insert(name);
             break;
     }
 }
@@ -3334,6 +3372,10 @@ void VisualGasicCompiler::_check_dict_escapes(Statement* stmt, HashSet<String> &
                 if (sole_owner_dict_vars.has(name)) {
                     escaped.insert(name);
                 }
+            }
+            if (s->base_object) {
+                note_int_array_copied(s->base_object);
+                _check_expr_escapes(s->base_object, escaped);
             }
             // If a dict var is passed as argument, it escapes.
             // Passing an integer array lets the callee store any element value.
@@ -6418,14 +6460,7 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
             return true;
         }
         Variant ignored;
-        if (vg_try_engine_builtin_constant(vn->name, ignored)) {
-            return true;
-        }
-        if (vg_try_global_enum_value(vn->name, ignored)) {
-            return true;
-        }
-        const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
-        return vg_try_classdb_integer_constant(native_cls, vn->name, ignored);
+        return try_fold_engine_constant(vn->name, ignored);
     }
     if (expr->type == ExpressionNode::UNARY_OP) {
         UnaryOpNode* u = (UnaryOpNode*)expr;
@@ -6548,14 +6583,7 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
             return local_const_map[lower];
         }
         Variant engine_builtin;
-        if (vg_try_engine_builtin_constant(vn->name, engine_builtin)) {
-            return engine_builtin;
-        }
-        if (vg_try_global_enum_value(vn->name, engine_builtin)) {
-            return engine_builtin;
-        }
-        const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
-        if (vg_try_classdb_integer_constant(native_cls, vn->name, engine_builtin)) {
+        if (try_fold_engine_constant(vn->name, engine_builtin)) {
             return engine_builtin;
         }
     }
@@ -12833,10 +12861,9 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
         case ExpressionNode::LITERAL: {
             if (expr->is_array_literal()) {
                 ArrayLiteralNode *arr = static_cast<ArrayLiteralNode *>(expr);
-                if (is_constant_expr(expr)) {
-                    emit_constant(eval_constant_expr(expr));
-                    break;
-                }
+                // Always construct a fresh Array. Folding `[]` / `[1, 2]` into
+                // the constant pool shares one mutable Array across every
+                // evaluation, including identical literals in different variables.
                 if (arr->elements.size() > 255) {
                     bail_to_ast("unnamed");
                     break;
@@ -12852,10 +12879,9 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
             }
             if (expr->is_dict_literal()) {
                 DictLiteralNode *dict = static_cast<DictLiteralNode *>(expr);
-                if (is_constant_expr(expr)) {
-                    emit_constant(eval_constant_expr(expr));
-                    break;
-                }
+                // Always construct a fresh Dictionary. Folding `{}` / `{k: v}`
+                // into the constant pool shares one mutable Dictionary across
+                // every evaluation, so `a = {}` and `b = {}` alias.
                 emit_byte(OP_NEW_DICT);
                 for (int i = 0; i < dict->keys.size(); i++) {
                     compile_expression(dict->keys[i]);
@@ -12957,35 +12983,9 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
 			}
             {
                 Variant engine_builtin;
-                if (vg_try_engine_builtin_constant(v->name, engine_builtin)) {
+                if (try_fold_engine_constant(v->name, engine_builtin)) {
                     emit_constant(engine_builtin);
                     break;
-                }
-            }
-            {
-                int frame = 0;
-                int offset = 0;
-                bool shadowed = local_slots.has(lower_name) || param_vars.has(lower_name) ||
-                        lookup_block_local(v->name, frame, offset);
-				if (!shadowed && current_module) {
-					for (int mi = 0; mi < current_module->variables.size() && !shadowed; mi++) {
-						shadowed = current_module->variables[mi]->name.nocasecmp_to(v->name) == 0;
-					}
-					for (int mi = 0; mi < current_module->constants.size() && !shadowed; mi++) {
-						shadowed = current_module->constants[mi]->name.nocasecmp_to(v->name) == 0;
-					}
-				}
-                Variant folded;
-                if (!shadowed && vg_try_global_enum_value(v->name, folded)) {
-                    emit_constant(folded);
-                    break;
-                }
-                if (!shadowed) {
-                    const String native_cls = vg_native_class_from_inherits(current_module ? current_module->inherits_path : String());
-                    if (vg_try_classdb_integer_constant(native_cls, v->name, folded)) {
-                        emit_constant(folded);
-                        break;
-                    }
                 }
             }
             {

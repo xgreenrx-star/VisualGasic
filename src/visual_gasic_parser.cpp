@@ -8,6 +8,97 @@
 
 static void _check_interface_implementations(ModuleNode* module);
 
+// ArrayLiteralNode and DictLiteralNode reuse ExpressionNode::LITERAL, so they
+// are not LiteralNode instances. Casting them as LiteralNode left Optional
+// defaults such as `= {}` and `= []` as Nil.
+static Variant vg_eval_optional_default(ExpressionNode* expr) {
+    if (!expr) {
+        return Variant();
+    }
+    if (expr->is_array_literal()) {
+        ArrayLiteralNode* arr = static_cast<ArrayLiteralNode*>(expr);
+        Array result;
+        for (int i = 0; i < arr->elements.size(); i++) {
+            result.push_back(vg_eval_optional_default(arr->elements[i]));
+        }
+        return result;
+    }
+    if (expr->is_dict_literal()) {
+        DictLiteralNode* dict = static_cast<DictLiteralNode*>(expr);
+        Dictionary result;
+        for (int i = 0; i < dict->keys.size(); i++) {
+            Variant key = vg_eval_optional_default(dict->keys[i]);
+            Variant val = (i < dict->values.size()) ? vg_eval_optional_default(dict->values[i]) : Variant();
+            result[key] = val;
+        }
+        return result;
+    }
+    if (expr->type == ExpressionNode::LITERAL) {
+        return static_cast<LiteralNode*>(expr)->value;
+    }
+    if (expr->type == ExpressionNode::VARIABLE) {
+        String name = static_cast<VariableNode*>(expr)->name;
+        if (name.nocasecmp_to("Nothing") == 0 || name.nocasecmp_to("Null") == 0) {
+            return Variant();
+        }
+        if (name.nocasecmp_to("True") == 0) {
+            return true;
+        }
+        if (name.nocasecmp_to("False") == 0) {
+            return false;
+        }
+    }
+    if (expr->type == ExpressionNode::UNARY_OP) {
+        UnaryOpNode* u = static_cast<UnaryOpNode*>(expr);
+        Variant v = vg_eval_optional_default(u->operand);
+        if (u->op == "-") {
+            if (v.get_type() == Variant::INT) {
+                return Variant(-(int64_t)v);
+            }
+            return Variant(-((double)v));
+        }
+        if (u->op == "+") {
+            return v;
+        }
+    }
+    auto eval_ctor = [](const String& raw_name, const Vector<ExpressionNode*>& args) -> Variant {
+        String name = raw_name.to_lower();
+        if (name == "color" && args.size() >= 3) {
+            double r = (double)vg_eval_optional_default(args[0]);
+            double g = (double)vg_eval_optional_default(args[1]);
+            double b = (double)vg_eval_optional_default(args[2]);
+            double a = args.size() > 3 ? (double)vg_eval_optional_default(args[3]) : 1.0;
+            return Variant(Color(r, g, b, a));
+        }
+        if (name == "vector2" && args.size() == 2) {
+            return Variant(Vector2((double)vg_eval_optional_default(args[0]), (double)vg_eval_optional_default(args[1])));
+        }
+        if (name == "vector2i" && args.size() == 2) {
+            return Variant(Vector2i((int)vg_eval_optional_default(args[0]), (int)vg_eval_optional_default(args[1])));
+        }
+        if (name == "vector3" && args.size() == 3) {
+            return Variant(Vector3((double)vg_eval_optional_default(args[0]), (double)vg_eval_optional_default(args[1]), (double)vg_eval_optional_default(args[2])));
+        }
+        if (name == "vector4" && args.size() == 4) {
+            return Variant(Vector4((double)vg_eval_optional_default(args[0]), (double)vg_eval_optional_default(args[1]), (double)vg_eval_optional_default(args[2]), (double)vg_eval_optional_default(args[3])));
+        }
+        return Variant();
+    };
+    if (expr->type == ExpressionNode::ARRAY_ACCESS) {
+        ArrayAccessNode* aa = static_cast<ArrayAccessNode*>(expr);
+        if (aa->base && aa->base->type == ExpressionNode::VARIABLE) {
+            return eval_ctor(static_cast<VariableNode*>(aa->base)->name, aa->indices);
+        }
+    }
+    if (expr->type == ExpressionNode::EXPRESSION_CALL) {
+        CallExpression* call = static_cast<CallExpression*>(expr);
+        if (!call->base_object) {
+            return eval_ctor(call->method_name, call->arguments);
+        }
+    }
+    return Variant();
+}
+
 VisualGasicParser::VisualGasicParser() : current_pos(0), error_count(0) {
 }
 
@@ -849,14 +940,11 @@ SubDefinition* VisualGasicParser::parse_sub() {
                          if (param.is_optional && check(VisualGasicTokenizer::TOKEN_OPERATOR) && String(peek().value) == "=") {
                          advance(); // Eat =
                          ExpressionNode* expr = parse_expression();
-                         if (expr && expr->type == ExpressionNode::LITERAL) {
-                             param.default_value = ((LiteralNode*)expr)->value;
-                         } else {
-                             // Complex default values not fully supported in this simplified parser pass, 
-                             // usually requires constant folding.
-                             // We'll leave as NIL if not literal.
+                         if (expr) {
+                             param.default_value = vg_eval_optional_default(expr);
+                             unregister_node(expr);
+                             delete expr;
                          }
-                         if (expr) { unregister_node(expr); delete expr; }
                      }
 
                      parameters.push_back(param);
@@ -2318,13 +2406,37 @@ Statement* VisualGasicParser::parse_statement() {
             advance();
         } else { return nullptr; }
         
-        while(check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == ".") {
-            advance();
-            if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
-                MemberAccessNode* ma = static_cast<MemberAccessNode*>(register_node(new MemberAccessNode())); ma->base_object = target;
-                ma->member_name = peek().value;
-                target = ma;
+        // Call targets can be indexed: Call fields[key].Method(...)
+        // The assignment/expression parsers already accept [index]; Call must too.
+        while (true) {
+            if (check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == ".") {
                 advance();
+                if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+                    MemberAccessNode* ma = static_cast<MemberAccessNode*>(register_node(new MemberAccessNode())); ma->base_object = target;
+                    ma->member_name = peek().value;
+                    target = ma;
+                    advance();
+                } else {
+                    error("Expected member name after '.'");
+                    break;
+                }
+            } else if (check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == "[") {
+                advance(); // Eat [
+                ArrayAccessNode* aa = static_cast<ArrayAccessNode*>(register_node(new ArrayAccessNode()));
+                aa->base = target;
+                if (!check(VisualGasicTokenizer::TOKEN_OPERATOR) || peek().value != "]") {
+                    ExpressionNode* idx = parse_expression();
+                    if (idx) { aa->indices.push_back(idx); unregister_node(idx); }
+                }
+                if (!(check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == "]")) {
+                    error("Expected ] after array subscript");
+                    target = aa;
+                    break;
+                }
+                advance(); // Eat ]
+                target = aa;
+            } else {
+                break;
             }
         }
         

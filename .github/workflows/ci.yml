@@ -236,6 +236,53 @@ jobs:
             ./run_test_suite.sh "$t"
           done
 
+      - name: Engine enum shadowing regression (bytecode, AST, JIT)
+        env:
+          DISPLAY: ""
+          GODOT: ${{ github.workspace }}/Godot_v4.6.1-stable_linux.x86_64
+          VG_GODOT_USER_DATA_DIR: ${{ runner.temp }}/vg-godot-user
+          VG_TEST_SUITE_VG_ONLY: "1"
+        run: |
+          chmod +x ./run_test_suite.sh
+          ./run_test_suite.sh test_engine_enum_shadowing.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_engine_enum_shadowing.vg
+          VG_JIT=1 ./run_test_suite.sh test_engine_enum_shadowing.vg
+          ./run_test_suite.sh test_module_var_shadows_enum_const.vg
+
+      - name: Dictionary method chain regression (bytecode, AST, JIT)
+        env:
+          DISPLAY: ""
+          GODOT: ${{ github.workspace }}/Godot_v4.6.1-stable_linux.x86_64
+          VG_GODOT_USER_DATA_DIR: ${{ runner.temp }}/vg-godot-user
+          VG_TEST_SUITE_VG_ONLY: "1"
+        run: |
+          chmod +x ./run_test_suite.sh
+          ./run_test_suite.sh test_dict_method_chain.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_dict_method_chain.vg
+          VG_JIT=1 ./run_test_suite.sh test_dict_method_chain.vg
+
+      - name: Collection literal identity regression (bytecode, AST, JIT)
+        env:
+          DISPLAY: ""
+          GODOT: ${{ github.workspace }}/Godot_v4.6.1-stable_linux.x86_64
+          VG_GODOT_USER_DATA_DIR: ${{ runner.temp }}/vg-godot-user
+          VG_TEST_SUITE_VG_ONLY: "1"
+        run: |
+          chmod +x ./run_test_suite.sh
+          ./run_test_suite.sh test_collection_literal_identity.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_collection_literal_identity.vg
+          VG_JIT=1 ./run_test_suite.sh test_collection_literal_identity.vg
+          ./run_test_suite.sh test_godot_floori.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_godot_floori.vg
+          VG_JIT=1 ./run_test_suite.sh test_godot_floori.vg
+          ./run_test_suite.sh test_dict_object_method.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_dict_object_method.vg
+          VG_JIT=1 ./run_test_suite.sh test_dict_object_method.vg
+          ./run_test_suite.sh test_optional_collection_defaults.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_optional_collection_defaults.vg
+          VG_JIT=1 ./run_test_suite.sh test_optional_collection_defaults.vg
+
+
       - name: Run VisualGasic test suite (.vg)
         timeout-minutes: 15
         env:

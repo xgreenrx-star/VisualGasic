@@ -222,20 +222,7 @@ bool VGGodotOwnerBuiltins::try_call(VisualGasicInstance *instance, const String 
 	}
 	if ((M("getcurrentscene") || M("get_current_scene")) && tree) {
 		r_handled = true;
-		Node *cs = tree->get_current_scene();
-		if (!cs && node) {
-			Node *n = node;
-			Object *root = tree->get_root();
-			if (root) {
-				while (n->get_parent() && (Object *)n->get_parent() != root) {
-					n = n->get_parent();
-				}
-				if (n->get_parent() && (Object *)n->get_parent() == root) {
-					cs = n;
-				}
-			}
-		}
-		r_ret = cs;
+		r_ret = tree->get_current_scene();
 		return true;
 	}
 	if ((M("reloadcurrentscene") || M("reload_current_scene")) && tree) {

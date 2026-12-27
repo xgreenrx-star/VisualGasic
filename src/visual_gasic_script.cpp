@@ -614,6 +614,7 @@ String vg_opcode_name(uint8_t op) {
 
 void VisualGasicScript::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_dump_bytecode", "entry_point"), &VisualGasicScript::debug_dump_bytecode);
+    ClassDB::bind_method(D_METHOD("has_bytecode_for", "entry_point"), &VisualGasicScript::has_bytecode_for);
     ClassDB::bind_method(D_METHOD("has_reload_errors"), &VisualGasicScript::has_reload_errors);
     ClassDB::bind_method(D_METHOD("new"), &VisualGasicScript::vg_new);
     ClassDB::bind_method(D_METHOD("call_static", "method", "args"), &VisualGasicScript::call_static_method, DEFVAL(Array()));
@@ -1277,7 +1278,7 @@ static Dictionary vg_method_info_from_sub(SubDefinition *p_sub) {
                 : vg_variant_type_from_vb(param.type_hint);
         args.push_back(vg_make_property_info(param.name, arg_type, PROPERTY_USAGE_DEFAULT, arg_type == Variant::NIL));
         if (param.is_optional) {
-            default_args.push_back(param.default_value);
+            default_args.push_back(VisualGasicInstance::copy_optional_default(param.default_value));
         }
         if (param.is_param_array) {
             has_vararg = true;
@@ -1725,6 +1726,19 @@ BytecodeChunk *VisualGasicScript::get_bytecode_for(const String &entry_point, co
     has_bytecode = true;
 
     return &bytecode_cache.back().chunk;
+}
+
+bool VisualGasicScript::has_bytecode_for(const String &entry_point) const {
+    if (entry_point.is_empty()) {
+        return false;
+    }
+    const String key = entry_point.to_lower();
+    for (const CompiledEntry &entry : bytecode_cache) {
+        if (entry.name_lower == key) {
+            return !entry.compile_failed;
+        }
+    }
+    return false;
 }
 
 Dictionary VisualGasicScript::debug_dump_bytecode(const String &entry_point) {

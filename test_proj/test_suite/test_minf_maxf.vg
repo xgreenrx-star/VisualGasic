@@ -1,0 +1,18 @@
+' MAX_FRAMES: 30
+' Godot minf/maxf must be callable from VG.
+Option Explicit
+
+Sub Check(ByVal ok As Boolean, ByVal label As String)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Check(Minf(1.5, 2.25) = 1.5, "minf_picks_smaller")
+	Check(Maxf(1.5, 2.25) = 2.25, "maxf_picks_larger")
+	Check(Minf(-3.0, -1.0) = -3.0, "minf_negative")
+	Check(Maxf(-3.0, -1.0) = -1.0, "maxf_negative")
+End Sub

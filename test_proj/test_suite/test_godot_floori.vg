@@ -1,0 +1,20 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: Godot layout code calls floori()/ceili()/roundi().
+' Ceili was already a builtin; Floori was missing and raised Error 35.
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Check(Floori(1.8) = 1, "floori_truncates_toward_negative_infinity")
+	Check(Floori(-1.2) = -2, "floori_negative")
+	Check(Ceili(1.2) = 2, "ceili_still_works")
+	Check(Roundi(1.5) = 2, "roundi_half")
+	Check(Floori(4.0) = 4, "floori_whole_number")
+End Sub

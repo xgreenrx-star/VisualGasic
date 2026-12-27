@@ -4444,7 +4444,20 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     // Godot integer helpers used by ROD layout and clamping.
     if (METHOD_IS("mini") && args.size() == 2) { r_handled = true; int64_t a = (int64_t)args[0]; int64_t b = (int64_t)args[1]; return a < b ? a : b; }
     if (METHOD_IS("maxi") && args.size() == 2) { r_handled = true; int64_t a = (int64_t)args[0]; int64_t b = (int64_t)args[1]; return a > b ? a : b; }
+    if (METHOD_IS("minf") && args.size() == 2) { r_handled = true; double a = (double)args[0]; double b = (double)args[1]; return a < b ? a : b; }
+    if (METHOD_IS("maxf") && args.size() == 2) { r_handled = true; double a = (double)args[0]; double b = (double)args[1]; return a > b ? a : b; }
+    if (METHOD_IS("randf") && args.size() == 0) { r_handled = true; return UtilityFunctions::randf(); }
+    if ((METHOD_IS("randfrange") || METHOD_IS("randf_range")) && args.size() == 2) {
+        r_handled = true;
+        return UtilityFunctions::randf_range((double)args[0], (double)args[1]);
+    }
+    if ((METHOD_IS("lineartodb") || METHOD_IS("linear_to_db")) && args.size() == 1) {
+        r_handled = true;
+        return UtilityFunctions::linear_to_db((double)args[0]);
+    }
     if ((METHOD_IS("ceili") || METHOD_IS("ceil")) && args.size() == 1) { r_handled = true; return (int64_t)Math::ceil((double)args[0]); }
+    if (METHOD_IS("floori") && args.size() == 1) { r_handled = true; return (int64_t)Math::floor((double)args[0]); }
+    if (METHOD_IS("roundi") && args.size() == 1) { r_handled = true; return (int64_t)Math::round((double)args[0]); }
     if (METHOD_IS("clampi") && args.size() == 3) {
         r_handled = true;
         int64_t val = (int64_t)args[0];

@@ -3362,7 +3362,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                         break;
                 }
             } else if (params_r[i].is_optional) {
-                vgfast::assign(dst, params_r[i].default_value);
+                vgfast::assign(dst, VisualGasicInstance::copy_optional_default(params_r[i].default_value));
             } else {
                 UtilityFunctions::print("Runtime Error: Argument '", params_r[i].name, "' missing for ", func->name);
             }

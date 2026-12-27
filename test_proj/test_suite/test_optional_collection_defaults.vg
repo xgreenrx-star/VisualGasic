@@ -1,0 +1,45 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: Optional defaults `= {}` and `= []` are collection literals, not
+' LiteralNode values. They must bind as empty collections, and each omitted
+' call must get its own copy.
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub TakeDict(Optional ByVal values As Dictionary = {}, Optional ByVal devices As Array = [])
+	Check(TypeOf values Is Dictionary, "omitted_dict_is_dictionary")
+	Check(values.IsEmpty(), "omitted_dict_is_empty")
+	Check(TypeOf devices Is Array, "omitted_array_is_array")
+	Check(devices.IsEmpty(), "omitted_array_is_empty")
+	values["seen"] = True
+	Call devices.Append("x")
+End Sub
+
+Sub TakeAgain(Optional ByVal values As Dictionary = {}, Optional ByVal devices As Array = [])
+	Check(Not values.Has("seen"), "dict_default_not_shared")
+	Check(devices.IsEmpty(), "array_default_not_shared")
+End Sub
+
+Function DictCopy(Optional ByVal values As Dictionary = {}) As Dictionary
+	DictCopy = values.Duplicate(True)
+End Function
+
+Sub TakeColor(Optional ByVal border As Color = Color(0, 0, 0, 0))
+	Check(border = Color(0, 0, 0, 0), "omitted_color_default")
+End Sub
+
+Sub _Ready()
+	Call TakeDict()
+	Call TakeAgain()
+	Dim copied As Dictionary
+	copied = DictCopy()
+	Check(TypeOf copied Is Dictionary AndAlso copied.IsEmpty(), "function_omitted_dict_duplicate")
+	Call TakeColor()
+	GetTree().Quit()
+End Sub

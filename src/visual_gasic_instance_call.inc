@@ -537,7 +537,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                 if (i < p_arg_count) {
                     _fast_args.construct_copy(i, p_args[i]);
                 } else if (params_r[i].is_optional) {
-                    _fast_args.construct_copy(i, params_r[i].default_value);
+                    _fast_args.construct_copy(i, copy_optional_default(params_r[i].default_value));
                 } else {
                     UtilityFunctions::print("Runtime Error: Argument '", params_r[i].name, "' missing for ", func->name);
                     _fast_args.construct_copy(i, Variant());
@@ -592,7 +592,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                 if (!param.is_by_ref) val = copy_if_record(val);
                 _fast_args.construct_move(i, std::move(val));
             } else if (param.is_optional) {
-                _fast_args.construct_copy(i, param.default_value);
+                _fast_args.construct_copy(i, copy_optional_default(param.default_value));
             } else {
                 UtilityFunctions::print("Runtime Error: Argument '", param.name, "' missing for ", func->name);
                 _fast_args.construct_copy(i, Variant());
@@ -662,7 +662,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                 variables[param.name] = val;
             } else {
                 if (param.is_optional) {
-                    variables[param.name] = param.default_value;
+                    variables[param.name] = copy_optional_default(param.default_value);
                 } else {
                      UtilityFunctions::print("Runtime Error: Argument '", param.name, "' missing for ", func->name);
                      variables[param.name] = Variant(); // Default to Nil

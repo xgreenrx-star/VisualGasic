@@ -2239,6 +2239,47 @@ VisualGasicInstance::VisualGasicInstance(Ref<VisualGasicScript> p_script, Object
         // Initialize Data Segments
         scan_data_sections(script->ast_root);
     }
+
+    compile_all_procedures();
+}
+
+void VisualGasicInstance::compile_all_procedures() {
+    if (VisualGasicLanguage::vg_is_force_ast()) {
+        return;
+    }
+    if (Engine::get_singleton()->is_editor_hint()) {
+        return;
+    }
+    if (!script.is_valid() || script->ast_root == nullptr) {
+        return;
+    }
+
+    HashSet<String> overloaded;
+    HashSet<String> seen;
+    for (int i = 0; i < script->ast_root->subs.size(); i++) {
+        SubDefinition *sub = script->ast_root->subs[i];
+        if (sub == nullptr || sub->name.is_empty()) {
+            continue;
+        }
+        const String key = sub->name.to_lower();
+        if (seen.has(key)) {
+            overloaded.insert(key);
+        } else {
+            seen.insert(key);
+        }
+    }
+
+    for (int i = 0; i < script->ast_root->subs.size(); i++) {
+        SubDefinition *sub = script->ast_root->subs[i];
+        if (sub == nullptr || sub->name.is_empty()) {
+            continue;
+        }
+        String bytecode_key = sub->name;
+        if (overloaded.has(sub->name.to_lower())) {
+            bytecode_key = sub->name + "$" + String::num_int64(sub->parameters.size());
+        }
+        get_bytecode_for_sub(bytecode_key);
+    }
 }
 
 void VisualGasicInstance::scan_data_sections(ModuleNode* root) {
@@ -3137,22 +3178,11 @@ bool VisualGasicInstance::try_native_node_property_get(Object *obj, const String
 
     if (SceneTree *tree = Object::cast_to<SceneTree>(obj)) {
         if (m == "currentscene") {
-            Node *cs = tree->get_current_scene();
-            // Play-current-scene / editor run often leaves current_scene unset even
-            // though nodes are under root. Walk up to the direct child of root.
-            if (!cs && owner) {
-                Node *n = Object::cast_to<Node>(owner);
-                Object *root = tree->get_root();
-                if (n && root) {
-                    while (n->get_parent() && (Object *)n->get_parent() != root) {
-                        n = n->get_parent();
-                    }
-                    if (n->get_parent() && (Object *)n->get_parent() == root) {
-                        cs = n;
-                    }
-                }
-            }
-            out = cs;
+            // Match Godot: an unset current_scene stays null. Guessing the
+            // root child made GetTree().CurrentScene = Me true for any node
+            // under the window, including ROD UI fixtures that are not the
+            // running scene.
+            out = tree->get_current_scene();
             return true;
         }
         if (m == "root") {

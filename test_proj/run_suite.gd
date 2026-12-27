@@ -62,6 +62,9 @@ func _init():
 	test_node.name = "TestNode"
 	test_node.set_script(script)
 	root.add_child(test_node)
+	# Match a real game run: the attached fixture is the current scene.
+	# current_scene stays null for --script hosts unless the runner sets it.
+	current_scene = test_node
 
 var _frame: int = 0
 func _process(_delta: float) -> bool:

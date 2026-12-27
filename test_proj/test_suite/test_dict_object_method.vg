@@ -1,0 +1,40 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: Call dict[key].Method(...) must dispatch on the stored object.
+' Expression reads such as dict[key].HasThemeColorOverride already worked;
+' the Call statement parser skipped [index] and never reached the object.
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim fields As Dictionary
+	Dim edit As Object
+	Dim local_edit As Object
+	Dim key As String
+	fields = {}
+	Set edit = LineEdit.new()
+	fields["Subject"] = edit
+	key = "Subject"
+
+	fields[key].Text = "hello"
+	Check(edit.Text = "hello", "dict_index_property_write")
+
+	Set local_edit = fields[key]
+	Call local_edit.AddThemeColorOverride("font_color", Color(0.08, 0.1, 0.14, 1))
+	Check(edit.HasThemeColorOverride("font_color"), "local_alias_method_works")
+
+	Call fields["Subject"].AddThemeColorOverride("font_uneditable_color", Color(0.08, 0.1, 0.14, 1))
+	Check(edit.HasThemeColorOverride("font_uneditable_color"), "call_dict_literal_key_method")
+
+	Call fields[key].AddThemeColorOverride("caret_color", Color(0.08, 0.1, 0.14, 1))
+	Check(edit.HasThemeColorOverride("caret_color"), "call_dict_variable_key_method")
+
+	Check(fields[key].HasThemeColorOverride("font_color"), "dict_index_method_read")
+	GetTree().Quit()
+End Sub
