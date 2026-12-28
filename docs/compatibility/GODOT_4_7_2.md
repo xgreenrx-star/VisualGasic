@@ -582,6 +582,20 @@ graphical crash verified that instrumentation captures the first SIGSEGV and
 returns nonzero rather than silently passing. This adds evidence collection,
 not a memory-corruption repair.
 
+The 5.8.2-beta.2 Linux gate later caught another heap abort during a fresh
+Brotato 3D import. The abort did not leave a symbolized stack, but its import
+pattern and the earlier font-import stack are consistent with
+[godotengine/godot#111039](https://github.com/godotengine/godot/issues/111039).
+Godot could populate the same ClassDB default-property cache from multiple font
+import threads. The [upstream fix](https://github.com/godotengine/godot/pull/123546)
+is in Godot 4.8 stable; the 4.6.1 and 4.7.2 branches tested here lack it.
+
+Both shipped Brotato projects use `editor/import/use_multiple_threads=false`
+as a project-level workaround. It only changes how the editor imports assets
+in these samples. The release gate still cold-imports both fonts, verifies their
+generated font data, checks that the editor recognizes VG scripts, and starts
+each game with its theme. No asset, test, or crash check is skipped.
+
 ### Latest performance checks after dictionary fixes
 
 The compute wrapper and three sequential gameplay/draw runs passed on Godot

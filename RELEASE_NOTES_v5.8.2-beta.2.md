@@ -18,6 +18,10 @@ compiler and runtime bugs. It is not the stable VG6 release.
 - **Regression coverage:** Added tests for these behaviors, including
   `AddressOf` with `SortCustom`, typed array returns, and engine enum names
   that overlap with local declarations.
+- **Sample projects:** The two Brotato samples import assets on one thread
+  to avoid a [Godot editor crash](https://github.com/godotengine/godot/issues/111039)
+  when it imports multiple fonts at once. This only changes editor imports
+  in those samples, not game performance or other projects.
 
 ## Upgrading
 

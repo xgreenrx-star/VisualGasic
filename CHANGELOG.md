@@ -18,6 +18,7 @@ Godot interoperability and runtime fixes. See the
   collection defaults, and name resolution.
 - Prepared bytecode before the first interactive call and added compiler and
   runtime regression tests.
+- Worked around Godot's parallel font-import crash in both Brotato samples.
 
 ## [5.8.2-beta.1] - 2026-12-09
 

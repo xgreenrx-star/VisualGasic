@@ -110,6 +110,18 @@ for sample in brotato_vg brotato3d; do
 		echo "FAIL: $sample editor cache does not recognize VG scripts; see $log" >&2
 		exit 1
 	fi
+	for font in Kenney_Mini_Square.ttf Kenney_Pixel.ttf; do
+		remap="$project/assets/fonts/$font.import"
+		if [[ ! -s "$remap" ]]; then
+			echo "FAIL: $sample did not generate an import remap for $font; see $log" >&2
+			exit 1
+		fi
+		artifact="$(sed -n 's|^path="res://\(\.godot/imported/[^"]*\.fontdata\)"$|\1|p' "$remap")"
+		if [[ -z "$artifact" || ! -s "$project/$artifact" ]]; then
+			echo "FAIL: $sample did not generate imported font data for $font; see $log" >&2
+			exit 1
+		fi
+	done
 	if grep -Eq 'No loader found for resource: res://assets/fonts/Kenney_Pixel\.ttf|Failed loading resource: res://themes/default_theme\.tres|Error loading custom project theme' "$log"; then
 		echo "FAIL: $sample cold import could not defer the custom theme until its font was imported; see $log" >&2
 		exit 1
