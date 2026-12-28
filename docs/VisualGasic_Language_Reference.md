@@ -6712,18 +6712,16 @@ Draws a texture stretched or tiled into a rectangular area. Set tile=True to til
 
 **Example**
 
-    ' Stretch a texture to fill a region
-    Dim tex = LoadPicture("res://icon.png")
-    Sub _Draw()
-        DrawTextureRect tex, Rect2(0, 0, 640, 480), False
-    End Sub
+    Dim iconTexture = LoadPicture("res://icon.png")
+    Dim canvasImage = CreateImage(160, 120)
+    Dim canvasTexture = CreateTexture(canvasImage)
 
-    ' Image-based canvas with scaled display:
-    Dim img = CreateImage(160, 120)   ' Small canvas
-    Dim tex = CreateTexture(img)
     Sub _Draw()
-        UpdateTexture tex, img
-        DrawTextureRect tex, Rect2(0, 0, 640, 480), False  ' 4x scale
+        ' Stretch an icon into a 64 x 64 region.
+        DrawTextureRect iconTexture, Rect2(0, 0, 64, 64), False
+        ' Draw the image canvas at four times its original size.
+        UpdateTexture canvasTexture, canvasImage
+        DrawTextureRect canvasTexture, Rect2(0, 64, 640, 480), False
     End Sub
 
 **See Also** — [DrawString](#drawstring), [DrawTexture](#drawtexture)

@@ -2005,7 +2005,7 @@ static func _build_db() -> void:
 	_add("DrawTextureRect",
 		"DrawTextureRect texture, Rect2(x, y, w, h), tile [, modulate]\nDrawTextureRect texture, x, y, w, h [, tile] [, modulate]",
 		"Draws a texture stretched or tiled into a rectangular area. Set tile=True to tile the texture instead of stretching. Essential for rendering Image-based canvases at a display scale.",
-		"' Stretch a texture to fill a region\nDim tex = LoadPicture(\"res://icon.png\")\nSub _Draw()\n    DrawTextureRect tex, Rect2(0, 0, 640, 480), False\nEnd Sub\n\n' Image-based canvas with scaled display:\nDim img = CreateImage(160, 120)   ' Small canvas\nDim tex = CreateTexture(img)\nSub _Draw()\n    UpdateTexture tex, img\n    DrawTextureRect tex, Rect2(0, 0, 640, 480), False  ' 4x scale\nEnd Sub", 6573)
+		"Dim iconTexture = LoadPicture(\"res://icon.png\")\nDim canvasImage = CreateImage(160, 120)\nDim canvasTexture = CreateTexture(canvasImage)\n\nSub _Draw()\n    ' Stretch an icon into a 64 x 64 region.\n    DrawTextureRect iconTexture, Rect2(0, 0, 64, 64), False\n    ' Draw the image canvas at four times its original size.\n    UpdateTexture canvasTexture, canvasImage\n    DrawTextureRect canvasTexture, Rect2(0, 64, 640, 480), False\nEnd Sub", 6573)
 
 	_add("DrawArc",
 		"DrawArc x, y, radius, startAngle, endAngle [, pointCount] [, color] [, width]",
