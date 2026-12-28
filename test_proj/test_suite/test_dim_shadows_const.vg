@@ -31,5 +31,4 @@ Sub _Ready()
 	arr.Append("ELI 380")
 	Check(probe_param(arr) = "Array:1", "param_shadows_const_missing")
 	Check(MISSING = "No stored PM template for model ", "const_missing_unchanged")
-	GetTree().Quit(0)
 End Sub

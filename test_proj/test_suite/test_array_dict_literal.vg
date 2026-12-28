@@ -55,5 +55,4 @@ Sub _Ready()
 
 	Const VALUES As Dictionary = {KEY_F: "Fail"}
 	Check(CStr(VALUES(KEY_F)) = "Fail", "const_dict_values_shadow")
-	GetTree().Quit(0)
 End Sub

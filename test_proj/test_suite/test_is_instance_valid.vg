@@ -25,5 +25,4 @@ Sub _Ready()
 	Check(Not IsInstanceValid(gone), "freed_lineedit_is_invalid")
 
 	edit.Free()
-	GetTree().Quit(0)
 End Sub

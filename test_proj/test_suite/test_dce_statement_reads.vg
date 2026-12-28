@@ -40,5 +40,4 @@ End Sub
 Sub _Ready()
 	Call OpenWriteFromLocals()
 	Call KillFromLocal()
-	GetTree().Quit(0)
 End Sub

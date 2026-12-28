@@ -16,5 +16,4 @@ Sub _Ready()
 	Await helper.wait_value()
 	Check(helper.done, "await_gdscript_coroutine")
 	Check(FileAccess.WRITE = 2, "fileaccess_write_const")
-	GetTree().Quit(0)
 End Sub

@@ -17,9 +17,11 @@ End Sub
 
 Sub _Ready()
 	Dim scr As Object
+	Dim expect_bytecode As Boolean
 	Set scr = Me.GetScript()
+	expect_bytecode = Not OS.HasEnvironment("VG_FORCE_AST")
 	Check(scr.HasMethod("has_bytecode_for"), "script_exposes_has_bytecode_for")
-	Check(scr.has_bytecode_for("Later"), "later_compiled_before_first_call")
+	Check(scr.has_bytecode_for("Later") = expect_bytecode, "later_bytecode_before_first_call_matches_mode")
 	Check(Later() = 42, "later_still_runs")
-	Check(scr.has_bytecode_for("Later"), "later_bytecode_remains_cached")
+	Check(scr.has_bytecode_for("Later") = expect_bytecode, "later_cached_bytecode_matches_mode")
 End Sub

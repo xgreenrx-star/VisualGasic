@@ -7,13 +7,11 @@ Sub _Ready()
 	Set script = Load("res://test_suite/helper_script_new.vg")
 	If script = Null Then
 		Print "FAIL: load_vg_script"
-		GetTree().Quit(0)
 		Exit Sub
 	End If
-	Set inst = script.new()
+	Set inst = Script.new()
 	If inst = Null Then
 		Print "FAIL: script_new_instance"
-		GetTree().Quit(0)
 		Exit Sub
 	End If
 	If inst.Ping() = "pong" Then
@@ -22,5 +20,4 @@ Sub _Ready()
 		Print "FAIL: script_new_calls_method"
 	End If
 	inst.free()
-	GetTree().Quit(0)
 End Sub

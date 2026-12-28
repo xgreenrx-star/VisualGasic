@@ -24,5 +24,4 @@ Sub _Ready()
 	Await GetTree().process_frame
 	Await GetTree().process_frame
 	Check(resumed = 2, "overlapping_await_same_signal")
-	GetTree().Quit(0)
 End Sub

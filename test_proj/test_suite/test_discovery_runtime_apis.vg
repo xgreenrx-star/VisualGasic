@@ -102,5 +102,4 @@ Sub _Ready()
 		Loop
 	End If
 
-	GetTree().Quit(0)
 End Sub

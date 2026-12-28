@@ -41,5 +41,4 @@ Sub _Ready()
 	copied = DictCopy()
 	Check(TypeOf copied Is Dictionary AndAlso copied.IsEmpty(), "function_omitted_dict_duplicate")
 	Call TakeColor()
-	GetTree().Quit()
 End Sub

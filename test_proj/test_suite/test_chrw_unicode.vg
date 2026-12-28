@@ -21,5 +21,4 @@ Sub _Ready()
 	Check((bom & "TAG-1").BeginsWith(bom), "bom_prefix_detected")
 	Check(Len(euro) = 1 And AscW(euro) = 8364, "chrw_euro")
 	Check(Len(Chr(8364)) = 0, "chr_still_latin1")
-	GetTree().Quit(0)
 End Sub

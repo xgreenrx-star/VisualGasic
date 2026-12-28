@@ -28,7 +28,7 @@ Public game_state As String
 Public selected_character As String
 
 Public player_stats As Object
-Public body_upgrades As Object
+Public body_upgrade_levels As Object
 Public owned_items As Variant
 Public player_weapons As Variant
 Public combat_live_enemies As Variant
@@ -70,7 +70,7 @@ Sub _Ready()
 	wave = 1
 	game_state = "title"
 	selected_character = "balanced"
-	Set body_upgrades = New Dictionary
+	Set body_upgrade_levels = New Dictionary
 	owned_items = Array()
 	player_weapons = Array()
 	combat_live_enemies = Array()
@@ -121,7 +121,7 @@ End Sub
 ' New run after character pick — applies character mods + starting weapon.
 Sub Reset()
 	wave = 1
-	Set body_upgrades = New Dictionary
+	Set body_upgrade_levels = New Dictionary
 	owned_items = Array()
 	player_weapons = Array()
 	Call ResetPlayerStats
@@ -261,10 +261,10 @@ End Function
 
 ' --- Shop: body upgrades & passive items (ApplyStatMods is shared) ---
 Function GetBodyUpgradeLevel(statId As String) As Integer
-	If body_upgrades(statId) Is Nothing Then
+	If body_upgrade_levels(statId) Is Nothing Then
 		GetBodyUpgradeLevel = 0
 	Else
-		GetBodyUpgradeLevel = Int(body_upgrades(statId))
+		GetBodyUpgradeLevel = Int(body_upgrade_levels(statId))
 	End If
 End Function
 
@@ -298,7 +298,7 @@ End Sub
 Sub ApplyBodyUpgrade(upg As Object)
 	Dim sid As String
 	sid = CStr(upg("id"))
-	body_upgrades(sid) = GetBodyUpgradeLevel(sid) + 1
+	body_upgrade_levels(sid) = GetBodyUpgradeLevel(sid) + 1
 	Select Case sid
 		Case "max_hp"
 			player_stats("max_hp") = Int(player_stats("max_hp")) + 20

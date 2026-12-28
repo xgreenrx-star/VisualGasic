@@ -20,5 +20,4 @@ Sub _Ready()
 	Check("A".NocasecmpTo("a") = 0, "nocasecmp_equal")
 	Check("A2".NaturalNocasecmpTo("A10") < 0, "natural_numeric_a2_before_a10")
 	Check("short".NaturalNocasecmpTo("Short") = 0, "natural_nocase_equal")
-	GetTree().Quit(0)
 End Sub

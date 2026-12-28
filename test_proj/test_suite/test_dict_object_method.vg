@@ -36,5 +36,4 @@ Sub _Ready()
 	Check(edit.HasThemeColorOverride("caret_color"), "call_dict_variable_key_method")
 
 	Check(fields[key].HasThemeColorOverride("font_color"), "dict_index_method_read")
-	GetTree().Quit()
 End Sub

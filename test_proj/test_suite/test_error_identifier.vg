@@ -23,5 +23,4 @@ Sub _Ready()
 	End If
 	Err.Clear
 	error.Free()
-	GetTree().Quit(0)
 End Sub

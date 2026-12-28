@@ -14,5 +14,4 @@ Sub _Ready()
 	Check(True, "push_error_callable")
 	Call PushError("vg", "push_error", "joined")
 	Check(True, "push_error_multi_arg")
-	GetTree().Quit(0)
 End Sub

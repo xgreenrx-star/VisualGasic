@@ -28,5 +28,4 @@ Sub _Ready()
 	Check(color.R > 0.05 And color.R < 0.08, "color_ctor_with_local_color")
 	Set image = image.CreateEmpty(3, 3, False, Image.FORMAT_RGBA8)
 	Check(image <> Nothing And image.GetWidth() = 3, "lowercase_image_create_empty")
-	GetTree().Quit(0)
 End Sub

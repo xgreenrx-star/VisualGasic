@@ -36,5 +36,4 @@ Sub _Ready()
 	Check(reasons(1) = "queue", "string_array_second")
 	indexes = MakeIndexes()
 	Check(indexes.Size() = 2 And indexes(0) = 2 And indexes(1) = 5, "integer_array_values")
-	GetTree().Quit(0)
 End Sub

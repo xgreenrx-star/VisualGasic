@@ -58,5 +58,4 @@ Sub _Ready()
 	Else
 		Print "FAIL: statement_call_stays_fire_and_forget"
 	End If
-	GetTree().Quit(0)
 End Sub

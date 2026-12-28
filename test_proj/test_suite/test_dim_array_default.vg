@@ -19,5 +19,4 @@ Sub _Ready()
 	local_items.Append("b")
 	Check(items.Size() = 1 And CStr(items(0)) = "a", "module_array_append")
 	Check(local_items.Size() = 1 And CStr(local_items(0)) = "b", "local_array_append")
-	GetTree().Quit(0)
 End Sub

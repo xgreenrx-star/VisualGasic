@@ -29,5 +29,4 @@ Sub _Ready()
 	Check(Not (TypeOf data Is Array), "typeof_dictionary_not_array")
 	Check(data Is Dictionary, "is_dictionary")
 	Check(flag Is Boolean, "is_boolean")
-	GetTree().Quit(0)
 End Sub

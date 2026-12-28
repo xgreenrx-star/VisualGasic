@@ -20,5 +20,4 @@ Sub _Ready()
 		colors = script.RESULT_COLORS
 		Check(colors("Pass")(1) = Color("#185b35"), "vg_script_const_dictionary")
 	End If
-	GetTree().Quit(0)
 End Sub

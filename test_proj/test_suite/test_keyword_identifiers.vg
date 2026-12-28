@@ -39,5 +39,4 @@ Sub _Ready()
 	field.Free()
 	input.Free()
 	error.Free()
-	GetTree().Quit(0)
 End Sub

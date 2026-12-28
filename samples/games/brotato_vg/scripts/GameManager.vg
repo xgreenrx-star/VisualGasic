@@ -18,7 +18,7 @@ Public game_state As String
 Public selected_character As String
 
 Public player_stats As Object
-Public body_upgrades As Object
+Public body_upgrade_levels As Object
 Public owned_items As Variant
 Public player_weapons As Variant
 
@@ -52,7 +52,7 @@ Sub _Ready()
 	wave = 1
 	game_state = "title"
 	selected_character = "balanced"
-	Set body_upgrades = New Dictionary
+	Set body_upgrade_levels = New Dictionary
 	owned_items = Array()
 	player_weapons = Array()
 	TIER_DAMAGE_MULT = Array(1.0, 1.5, 2.2, 3.2)
@@ -96,7 +96,7 @@ End Sub
 
 Sub Reset()
 	wave = 1
-	Set body_upgrades = New Dictionary
+	Set body_upgrade_levels = New Dictionary
 	owned_items = Array()
 	player_weapons = Array()
 	Call ResetPlayerStats
@@ -230,10 +230,10 @@ Function FindCharacterIndex(charId As String) As Integer
 End Function
 
 Function GetBodyUpgradeLevel(statId As String) As Integer
-	If body_upgrades(statId) Is Nothing Then
+	If body_upgrade_levels(statId) Is Nothing Then
 		GetBodyUpgradeLevel = 0
 	Else
-		GetBodyUpgradeLevel = Int(body_upgrades(statId))
+		GetBodyUpgradeLevel = Int(body_upgrade_levels(statId))
 	End If
 End Function
 
@@ -267,7 +267,7 @@ End Sub
 Sub ApplyBodyUpgrade(upg As Object)
 	Dim sid As String
 	sid = CStr(upg("id"))
-	body_upgrades(sid) = GetBodyUpgradeLevel(sid) + 1
+	body_upgrade_levels(sid) = GetBodyUpgradeLevel(sid) + 1
 	Select Case sid
 		Case "max_hp"
 			player_stats("max_hp") = Int(player_stats("max_hp")) + 20

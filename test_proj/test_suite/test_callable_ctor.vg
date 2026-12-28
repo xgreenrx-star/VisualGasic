@@ -25,5 +25,4 @@ Sub _Ready()
 	Check(bound.IsValid(), "callable_bound_valid")
 	bound.Call()
 	Check(hits = 1, "callable_bound_call")
-	GetTree().Quit(0)
 End Sub

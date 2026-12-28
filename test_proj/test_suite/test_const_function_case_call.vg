@@ -38,5 +38,4 @@ Sub _Ready()
 	local_items = Array("local")
 	Check(pair_at(local_items, 0) = "local", "array_param_still_indexes")
 	Check(shadow_index() = "local", "local_array_shadows_function")
-	GetTree().Quit(0)
 End Sub

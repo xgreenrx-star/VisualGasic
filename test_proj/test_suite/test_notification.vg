@@ -26,7 +26,6 @@ Sub FinishChecks()
 	Check(ready_notes >= 1, "notification_ready_received")
 	Check(NOTIFICATION_WM_CLOSE_REQUEST = Node.NOTIFICATION_WM_CLOSE_REQUEST, "bare_close_constant")
 	Check(NOTIFICATION_READY = Node.NOTIFICATION_READY, "bare_ready_constant")
-	GetTree().Quit(0)
 End Sub
 
 Sub _Ready()

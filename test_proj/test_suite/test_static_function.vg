@@ -48,5 +48,4 @@ Sub _Ready()
 	End If
 
 	Check(marker = "instance", "instance_marker_untouched")
-	GetTree().Quit(0)
 End Sub

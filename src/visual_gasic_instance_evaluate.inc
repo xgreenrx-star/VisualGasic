@@ -1311,7 +1311,9 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                 // ClassName.new() — GDScript-style static constructor
                 // e.g. Label.new(), MeshInstance3D.new(), StandardMaterial3D.new()
                 // Resolve VB aliases first so Timer.new() matches bytecode VGTimer.
-                if (call->method_name.nocasecmp_to("new") == 0) {
+                String declared_base;
+                if (call->method_name.nocasecmp_to("new") == 0 &&
+                        !declared_variable_key(var_name, declared_base)) {
                     const String resolved_new = vg_resolve_classdb_alias(var_name);
                     const String new_class = resolved_new.is_empty() ? var_name : resolved_new;
                     if (ClassDB::class_exists(new_class)) {

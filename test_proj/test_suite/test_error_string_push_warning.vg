@@ -15,5 +15,4 @@ Sub _Ready()
 	Check(text <> "", "error_string")
 	PushWarning("vg push_warning probe")
 	Check(True, "push_warning")
-	GetTree().Quit(0)
 End Sub

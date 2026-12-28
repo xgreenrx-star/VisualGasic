@@ -15,5 +15,4 @@ Sub _Ready()
 	Check("  x  ".StripEdges() = "x", "stripedges_pascal")
 	Check("abc".BeginsWith("a"), "beginswith_pascal")
 	Check("abc".Replace("b", "z") = "azc", "replace_pascal")
-	GetTree().Quit(0)
 End Sub

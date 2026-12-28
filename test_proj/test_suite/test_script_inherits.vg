@@ -21,5 +21,4 @@ Sub _Ready()
 	Check(CInt(child.hits) = 11, "inherit_override_uses_parent_var")
 	Check(CInt(child.extra) = 1, "inherit_child_var")
 	Check(child.label() = "child-ping:11", "inherit_parent_sees_override_state")
-	GetTree().Quit(0)
 End Sub

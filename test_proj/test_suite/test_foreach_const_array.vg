@@ -64,5 +64,4 @@ Sub _Ready()
 
 	Check(CountConst() = 3, "foreach_const_array_in_function")
 	Check(CStr(NAMES(0)) = "a" And NAMES.Size() = 2, "const_array_index")
-	GetTree().Quit(0)
 End Sub

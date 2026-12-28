@@ -20,5 +20,4 @@ Sub _Ready()
 	Check(Mini(3, 9) = 3, "mini")
 	Check(Ceili(1.2) = 2, "ceili")
 	Check(Clampi(5, 0, 3) = 3, "clampi")
-	GetTree().Quit(0)
 End Sub

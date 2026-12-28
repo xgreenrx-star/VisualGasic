@@ -40,5 +40,4 @@ Sub _Ready()
 	Else
 		Print "FAIL: call_keyword_step_param"
 	End If
-	GetTree().Quit(0)
 End Sub

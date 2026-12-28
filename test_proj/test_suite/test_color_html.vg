@@ -19,5 +19,4 @@ Sub _Ready()
 	Check(hex.b > 0.52 And hex.b < 0.53, "color_hex_b")
 	Check(named.r = 1 And named.g = 1 And named.b = 1, "color_named_white")
 	Check(Color(1, 0, 0).r = 1, "color_rgb")
-	GetTree().Quit(0)
 End Sub

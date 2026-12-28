@@ -25,5 +25,4 @@ Sub _Ready()
 	Error 5
 	Check(Err.Number = 5, "resume_next_still_works")
 	Err.Clear
-	GetTree().Quit(0)
 End Sub

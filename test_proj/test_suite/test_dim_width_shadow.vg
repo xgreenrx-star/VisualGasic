@@ -18,5 +18,4 @@ Sub _Ready()
 	width = 159
 	Check(width = 159, "local_width_keeps_assigned_value")
 	Check(Abs(Me.Size.x - before) < 0.01, "local_width_does_not_resize_owner")
-	GetTree().Quit(0)
 End Sub

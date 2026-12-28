@@ -24,5 +24,4 @@ Sub _Ready()
 	helper.emit_local()
 	Check(seen = 159, "raise_event_keeps_local_store")
 	Check(Abs(helper.Size.x - 400) < 0.01, "raise_event_width_local_does_not_resize_owner")
-	GetTree().Quit(0)
 End Sub

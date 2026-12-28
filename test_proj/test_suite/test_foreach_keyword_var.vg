@@ -29,5 +29,4 @@ Sub _Ready()
 		n = n + CInt(line)
 	Next line
 	Check(n = 6, "for_keyword_line")
-	GetTree().Quit(0)
 End Sub

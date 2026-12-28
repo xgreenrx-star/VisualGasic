@@ -1511,6 +1511,20 @@ bool VisualGasicCompiler::local_shadows_const(const String &name) const {
     return lookup_block_local(name, frame, offset);
 }
 
+bool VisualGasicCompiler::is_engine_constructor_name(const String &name) const {
+    if (!ClassDB::class_exists(name) || local_shadows_const(name)) {
+        return false;
+    }
+    if (current_module) {
+        for (const VariableDefinition *variable : current_module->variables) {
+            if (variable->name.nocasecmp_to(name) == 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool VisualGasicCompiler::try_fold_engine_constant(const String &name, Variant &r_value) const {
     Variant value;
     if (!vg_try_engine_builtin_constant(name, value) && !vg_try_global_enum_value(name, value)) {
@@ -9912,7 +9926,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 if (s->base_object->type == ExpressionNode::VARIABLE &&
                     s->method_name.nocasecmp_to("new") == 0) {
                     String var_name = ((VariableNode*)s->base_object)->name;
-                    if (ClassDB::class_exists(var_name)) {
+                    if (is_engine_constructor_name(var_name)) {
                         for (int i = 0; i < s->arguments.size(); i++) {
                             compile_expression(s->arguments[i]);
                         }
@@ -13309,7 +13323,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                 if (ma->base_object && ma->base_object->type == ExpressionNode::VARIABLE &&
                     ma->member_name.nocasecmp_to("new") == 0) {
                     String var_name = ((VariableNode*)ma->base_object)->name;
-                    if (ClassDB::class_exists(var_name)) {
+                    if (is_engine_constructor_name(var_name)) {
                         for (int i = 0; i < aa->indices.size(); i++) {
                             compile_expression(aa->indices[i]);
                         }
@@ -13750,7 +13764,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                  if (call->base_object->type == ExpressionNode::VARIABLE &&
                      call->method_name.nocasecmp_to("new") == 0) {
                      String var_name = ((VariableNode*)call->base_object)->name;
-                     if (ClassDB::class_exists(var_name)) {
+                     if (is_engine_constructor_name(var_name)) {
                          for (int i = 0; i < call->arguments.size(); i++) {
                              compile_expression(call->arguments[i]);
                          }

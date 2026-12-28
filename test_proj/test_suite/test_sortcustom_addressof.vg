@@ -61,5 +61,4 @@ Sub _Ready()
 	Check(CInt(nums(0)) = 1 And CInt(nums(1)) = 2 And CInt(nums(2)) = 3, "array_sort_mutates_variable")
 	nums.Clear()
 	Check(nums.Size() = 0, "array_clear_mutates_variable")
-	GetTree().Quit(0)
 End Sub

@@ -21,5 +21,4 @@ Sub _Ready()
 	Print "extra=", only_extra
 	Print "semi="; "joined"
 	Check(n = 7 And only_extra = "kept", "print_multi_side_effects")
-	GetTree().Quit(0)
 End Sub
