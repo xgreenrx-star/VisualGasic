@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.8.2-beta.2] - 2026-12-27
+
+Godot interoperability and runtime fixes. See the
+[release notes](RELEASE_NOTES_v5.8.2-beta.2.md) for upgrade instructions.
+
+- Improved script construction and inheritance, static methods, typed Godot
+  calls, and callable binding.
+- Fixed qualified module and indexed calls, asynchronous return values,
+  collection defaults, and name resolution.
+- Prepared bytecode before the first interactive call and added compiler and
+  runtime regression tests.
+
 ## [5.8.2-beta.1] - 2026-12-09
 
 Correctness bug-fix beta. [Release notes](RELEASE_NOTES_v5.8.2-beta.1.md).
