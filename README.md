@@ -1,7 +1,7 @@
 # VisualGasic — Game systems and tools on Godot, with a power layer GDScript doesn't ship.
 
 [![CI](https://github.com/xgreenrx-star/VisualGasic/actions/workflows/ci.yml/badge.svg)](https://github.com/xgreenrx-star/VisualGasic/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-5.8.2--beta.2-blue.svg)](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.2)
+[![Version](https://img.shields.io/badge/version-5.8.2--beta.3-blue.svg)](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green.svg)](LICENSE)
 [![Godot](https://img.shields.io/badge/Godot-4.6.1_baseline-purple.svg)](docs/compatibility/GODOT_4_7_2.md)
 
@@ -62,7 +62,7 @@ If the next decade really is auditor-bound, then the language that wins is the o
 
 ## 🗺️ Where we're headed
 
-VG is a public beta. Current release: **v5.8.2-beta.2** ([notes](RELEASE_NOTES_v5.8.2-beta.2.md)) — improved Godot integration and fixes for calls, collections, and name resolution.
+VG is a public beta. Current release: **v5.8.2-beta.3** ([notes](RELEASE_NOTES_v5.8.2-beta.3.md)) — fixes for list lookups by node name and for `Label.new()` beside a variable named `label`.
 
 The language, JIT compiler, and debugger work. The Form Designer is experimental Alpha, not the default editor. Here is the explicit priority list:
 
@@ -110,7 +110,7 @@ The language, JIT compiler, and debugger work. The Form Designer is experimental
 **Deferred (post-MVP):**
 Form Designer extraction to a standalone plugin, full IDE plugin architecture refactor, VG3D, Working Nodes expansion. The Form Designer stays in place behind an Experimental Plugins toggle until UI Forms reaches parity.
 
-> 🚀 **v5.8.2-beta.2 — Public beta** (on the road to **VG6** stable). [Downloads and installers](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.2) · [Release notes](RELEASE_NOTES_v5.8.2-beta.2.md) · [Ash Meridian Part 1](samples/games/ash_meridian_part1/README.md) · [Crystal Caverns](samples/showcases/crystal_caverns/README.md) · [Changelog](CHANGELOG.md) · 📚 [Documentation Hub](docs/DOCS.md). Back up projects before upgrading; known limitations remain documented.
+> 🚀 **v5.8.2-beta.3 — Public beta** (on the road to **VG6** stable). [Downloads and installers](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3) · [Release notes](RELEASE_NOTES_v5.8.2-beta.3.md) · [Ash Meridian Part 1](samples/games/ash_meridian_part1/README.md) · [Crystal Caverns](samples/showcases/crystal_caverns/README.md) · [Changelog](CHANGELOG.md) · 📚 [Documentation Hub](docs/DOCS.md). Back up projects before upgrading; known limitations remain documented.
 >
 > 📚 **Docs from the main page:** every guide, reference, and tutorial is one click away from [`docs/DOCS.md`](docs/DOCS.md). Quick jumps: [Getting Started](docs/guides/GET_STARTED.md) · [Installation](docs/guides/INSTALLATION.md) · [Language Reference](docs/VisualGasic_Language_Reference.md) · [Built-in Functions](docs/reference/BUILTIN_FUNCTIONS_REFERENCE.md) · [Custom Controls](docs/guides/CUSTOM_CONTROLS.md) · [Plugin SDK](addons/visual_gasic/PLUGIN_SDK.md).
 
@@ -125,15 +125,15 @@ If the project matters to you, support helps move v6.0 forward faster. Current f
 
 ## 📥 Download & install
 
-**Latest engine build:** [v5.8.2-beta.2](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.2) — installers, offline bundles, and the Asset Library zip (Godot 4.6.1+). Correctness bug-fix beta. Replace the whole addon when upgrading.
+**Latest engine build:** [v5.8.2-beta.3](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3) — installers, offline bundles, and the Asset Library zip (Godot 4.6.1+). Correctness bug-fix beta. Replace the whole addon when upgrading.
 
 | Platform | Installer | Notes |
 | --- | --- | --- |
-| 🐧 **Linux (x86_64)** | [VisualGasic-Installer-v5.8.2-beta.2-x86_64.AppImage](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic-Installer-v5.8.2-beta.2-x86_64.AppImage) | `chmod +x` and run. Or use the [Linux bootstrap script](scripts/bootstrap_install.sh) below. |
-| 🪟 **Windows (x64)** | [VisualGasic-Installer-v5.8.2-beta.2-x86_64.exe](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic-Installer-v5.8.2-beta.2-x86_64.exe) | Double-click to install. Win11 SmartScreen → *More info* → *Run anyway* (unsigned). |
-| 🍏 **macOS (Intel & Apple Silicon)** | [VisualGasic-Installer-v5.8.2-beta.2-macos-universal.zip](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic-Installer-v5.8.2-beta.2-macos-universal.zip) | Unsigned launcher, not a notarized `.dmg`. Control-click and choose Open. Python 3 is required. |
-| 🔧 **Manual (BYO Godot)** | [**Asset Library zip v5.8.2-beta.2**](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic_AssetLibrary_v5.8.2-beta.2.zip) | Install Godot 4.6.1+, unzip into `addons/visual_gasic/`. |
-| 🌐 **Offline bundle** (Godot included) | [linux](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic-Installer-Offline-v5.8.2-beta.2-linux-x86_64.zip) · [windows](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic-Installer-Offline-v5.8.2-beta.2-windows-x86_64.zip) · [macOS](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic-Installer-Offline-v5.8.2-beta.2-macos-universal.zip) | No internet needed during install. |
+| 🐧 **Linux (x86_64)** | [VisualGasic-Installer-v5.8.2-beta.3-x86_64.AppImage](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic-Installer-v5.8.2-beta.3-x86_64.AppImage) | `chmod +x` and run. Or use the [Linux bootstrap script](scripts/bootstrap_install.sh) below. |
+| 🪟 **Windows (x64)** | [VisualGasic-Installer-v5.8.2-beta.3-x86_64.exe](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic-Installer-v5.8.2-beta.3-x86_64.exe) | Double-click to install. Win11 SmartScreen → *More info* → *Run anyway* (unsigned). |
+| 🍏 **macOS (Intel & Apple Silicon)** | [VisualGasic-Installer-v5.8.2-beta.3-macos-universal.zip](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic-Installer-v5.8.2-beta.3-macos-universal.zip) | Unsigned launcher, not a notarized `.dmg`. Control-click and choose Open. Python 3 is required. |
+| 🔧 **Manual (BYO Godot)** | [**Asset Library zip v5.8.2-beta.3**](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic_AssetLibrary_v5.8.2-beta.3.zip) | Install Godot 4.6.1+, unzip into `addons/visual_gasic/`. |
+| 🌐 **Offline bundle** (Godot included) | [linux](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic-Installer-Offline-v5.8.2-beta.3-linux-x86_64.zip) · [windows](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic-Installer-Offline-v5.8.2-beta.3-windows-x86_64.zip) · [macOS](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic-Installer-Offline-v5.8.2-beta.3-macos-universal.zip) | No internet needed during install. |
 
 **Linux one-shot bootstrap (alternative to AppImage):**
 
@@ -412,7 +412,7 @@ VisualGasic/
 
 ### **Installation**
 
-> 🚧 **Installer status (v5.8.2-beta.2):** Linux AppImage, Windows `.exe`, and an unsigned macOS setup ZIP are on the [release](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.2). A notarized macOS `.dmg` is still not shipped.
+> 🚧 **Installer status (v5.8.2-beta.3):** Linux AppImage, Windows `.exe`, and an unsigned macOS setup ZIP are on the [release](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3). A notarized macOS `.dmg` is still not shipped.
 
 **🐧 Linux — one-shot bootstrap (recommended):**
 
@@ -426,7 +426,7 @@ Downloads Godot 4.6.1, installs the addon globally, drops a `~/.local/bin/visual
 
 **📦 From the GitHub release (all platforms):**
 
-Download the installer for your platform from [v5.8.2-beta.2](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.2), or — if you already have Godot 4.6.1+ — install from the **Asset Library** or download the [Asset Library zip](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.2/VisualGasic_AssetLibrary_v5.8.2-beta.2.zip) and copy `addons/visual_gasic/` into your project. Release notes: [v5.8.2-beta.2](RELEASE_NOTES_v5.8.2-beta.2.md).
+Download the installer for your platform from [v5.8.2-beta.3](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3), or — if you already have Godot 4.6.1+ — install from the **Asset Library** or download the [Asset Library zip](https://github.com/xgreenrx-star/VisualGasic/releases/download/v5.8.2-beta.3/VisualGasic_AssetLibrary_v5.8.2-beta.3.zip) and copy `addons/visual_gasic/` into your project. Release notes: [v5.8.2-beta.3](RELEASE_NOTES_v5.8.2-beta.3.md).
 
 **From Godot Asset Library:**
 1. Open your Godot project
@@ -636,9 +636,9 @@ VisualGasic welcomes contributions! Please see our [Contributing Guide](CONTRIBU
 
 ## 📊 **Project Status**
 
-**Current Version**: `v5.8.2-beta.2` (Current Public Beta)
+**Current Version**: `v5.8.2-beta.3` (Current Public Beta)
 
-> See [CHANGELOG.md](CHANGELOG.md) and the [v5.8.2-beta.2 release notes](RELEASE_NOTES_v5.8.2-beta.2.md) for the latest changes.
+> See [CHANGELOG.md](CHANGELOG.md) and the [v5.8.2-beta.3 release notes](RELEASE_NOTES_v5.8.2-beta.3.md) for the latest changes.
 
 **Completion Status**:
 - ✅ **Core Language** - 95% (VB6 compatibility — see [Known Issues](docs/KNOWN_ISSUES.md) for edge cases)
@@ -671,7 +671,7 @@ VisualGasic welcomes contributions! Please see our [Contributing Guide](CONTRIBU
 ### 🚧 Coming Soon
 
 See [ROADMAP.md](ROADMAP.md) for the full development roadmap:
-- **Stable Release (v6.0)** — still the goal for early 2027. The current public beta is `v5.8.2-beta.2`.
+- **Stable Release (v6.0)** — still the goal for early 2027. The current public beta is `v5.8.2-beta.3`.
 - **macOS `.dmg` graphical installer** — an unsigned universal setup ZIP ships with beta.4; a notarized `.dmg` does not
 - **Asset Library** — the listing exists; each beta still needs its own moderator update
 - **WebAssembly Validation** - Verify HTML5 export compatibility

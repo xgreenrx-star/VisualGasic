@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.8.2-beta.3] - 2026-12-29
+
 ### Fixed
 
 - `Label.new()` creates a Godot `Label` again when a variable is spelled `label`. In 5.8.2-beta.2 it called `.new()` on the variable and failed. A variable that holds a script still runs that script's `new()`. Fixture: `test_constructor_case.vg`.
