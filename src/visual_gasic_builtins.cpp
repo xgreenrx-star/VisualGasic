@@ -637,6 +637,17 @@ static bool vg_array_like_to_array(const Variant &v, Array &out) {
 	}
 }
 
+// Array lookups treat String and StringName as the same value, as Godot does.
+// godot-cpp's Variant == does not, so ["Shell"].Has(node.Name) would be False.
+static bool vg_values_match(const Variant &p_a, const Variant &p_b) {
+	const Variant::Type a = p_a.get_type();
+	const Variant::Type b = p_b.get_type();
+	if ((a == Variant::STRING && b == Variant::STRING_NAME) || (a == Variant::STRING_NAME && b == Variant::STRING)) {
+		return String(p_a) == String(p_b);
+	}
+	return p_a == p_b;
+}
+
 static bool vg_is_array_like(const Variant &v) {
 	Array unused;
 	return vg_array_like_to_array(v, unused);
@@ -4779,7 +4790,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         Array arr;
         if (vg_array_like_to_array(input, arr)) {
             for (int i = 0; i < arr.size(); i++) {
-                if (arr[i] == search_val) {
+                if (vg_values_match(arr[i], search_val)) {
                     return i;
                 }
             }
@@ -4803,7 +4814,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         Array arr;
         if (vg_array_like_to_array(input, arr)) {
             for (int i = 0; i < arr.size(); i++) {
-                if (arr[i] == search_val) {
+                if (vg_values_match(arr[i], search_val)) {
                     return true;
                 }
             }
@@ -4820,7 +4831,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             for (int i = 0; i < arr.size(); i++) {
                 bool found = false;
                 for (int j = 0; j < unique_arr.size(); j++) {
-                    if (unique_arr[j] == arr[i]) {
+                    if (vg_values_match(unique_arr[j], arr[i])) {
                         found = true;
                         break;
                     }
@@ -8163,7 +8174,7 @@ static bool call_array_instance_method(Array &arr, const String &p_method, const
         bool found = false;
         const Variant &needle = p_args[0];
         for (int i = 0; i < arr.size(); i++) {
-            if (arr[i] == needle) {
+            if (vg_values_match(arr[i], needle)) {
                 found = true;
                 break;
             }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Array.Has`, `IndexOf`, `Contains` and `Unique` treat a `String` and a `StringName` as the same value, as Godot does. Before, `["Shell"].Has(node.Name)` was `False`. Fixture: `test_stringname_lookup.vg`.
+
 ## [5.8.2-beta.2] - 2026-12-27
 
 Godot interoperability and runtime fixes. See the

@@ -1,0 +1,39 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: Godot returns StringName for values such as item.Name and group
+' names. Array lookups must treat it as equal to the same String, as GDScript
+' does, or ["Shell"].Has(item.Name) is silently False.
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim item As Object
+	Set item = Node.new()
+	item.Name = "Alpha"
+	item.add_to_group("enemies")
+
+	Dim names As Array
+	names = ["Beta", "Alpha"]
+	Check(names.Has(item.Name), "has_stringname_in_strings")
+	Check(["Alpha"].Has(item.Name), "literal_has_stringname")
+	Check(Not ["Beta"].Has(item.Name), "has_rejects_other_text")
+	Check(IndexOf(names, item.Name) = 1, "indexof_stringname_in_strings")
+	Check(Contains(names, item.Name), "contains_stringname_in_strings")
+
+	Dim groups As Array
+	groups = item.get_groups()
+	Check(groups.Has("enemies"), "has_string_in_stringnames")
+	Check(IndexOf(groups, "enemies") = 0, "indexof_string_in_stringnames")
+	Check(Contains(groups, "enemies"), "contains_string_in_stringnames")
+	Check(Unique(["Alpha", item.Name]).Size() = 1, "unique_merges_string_and_stringname")
+
+	Check([1, 2].Has(2), "number_lookup_unchanged")
+	Check(Not ["1"].Has(1), "text_is_not_a_number")
+	item.free()
+End Sub

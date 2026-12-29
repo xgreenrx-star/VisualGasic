@@ -12040,8 +12040,8 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 // Godot Arrays qualify too: the only VG-level Array overrides
                 // (call_array_instance_method) are append/push_back, which are
                 // identical to the Godot methods, and `has`, whose VG version
-                // uses Variant== rather than Godot's hash-compare — so `has`
-                // stays on the cascade.  Dictionaries have many VB6 overrides
+                // uses vg_values_match rather than Godot's hash-compare — so
+                // `has` stays on the cascade.  Dictionaries have many VB6 overrides
                 // (Add/Remove/Exists/Item/Count/…) and are excluded.
                 {
                     Variant &base_ref = vm.stack[vm.stack.size() - 1 - arg_count];
