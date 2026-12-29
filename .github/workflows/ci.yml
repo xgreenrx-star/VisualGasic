@@ -284,6 +284,12 @@ jobs:
           ./run_test_suite.sh test_stringname_lookup.vg
           VG_FORCE_AST=1 ./run_test_suite.sh test_stringname_lookup.vg
           VG_JIT=1 ./run_test_suite.sh test_stringname_lookup.vg
+          ./run_test_suite.sh test_constructor_case.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_constructor_case.vg
+          VG_JIT=1 ./run_test_suite.sh test_constructor_case.vg
+          ./run_test_suite.sh test_script_new.vg
+          VG_FORCE_AST=1 ./run_test_suite.sh test_script_new.vg
+          VG_JIT=1 ./run_test_suite.sh test_script_new.vg
 
 
       - name: Run VisualGasic test suite (.vg)

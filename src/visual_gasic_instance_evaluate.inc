@@ -1313,7 +1313,9 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                 // Resolve VB aliases first so Timer.new() matches bytecode VGTimer.
                 String declared_base;
                 if (call->method_name.nocasecmp_to("new") == 0 &&
-                        !declared_variable_key(var_name, declared_base)) {
+                        (!declared_variable_key(var_name, declared_base) ||
+                                (ClassDB::class_exists(var_name) &&
+                                        !VisualGasicBuiltins::can_construct(variables[declared_base])))) {
                     const String resolved_new = vg_resolve_classdb_alias(var_name);
                     const String new_class = resolved_new.is_empty() ? var_name : resolved_new;
                     if (ClassDB::class_exists(new_class)) {

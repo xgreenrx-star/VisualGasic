@@ -1,0 +1,53 @@
+' MAX_FRAMES: 30
+Option Explicit
+' Regression: VG ignores letter case, so a variable named tree or label also
+' matches the class name. Tree.new() and Label.new() must still build the Godot
+' class unless the variable holds a script that can construct itself.
+
+Dim tree As Object
+
+Sub Check(ByVal condition As Boolean, ByVal label As String)
+	If condition Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub CheckParameter(ByVal button As Variant)
+	Dim made As Object
+	Set made = Button.new()
+	Check(made.get_class() = "Button", "parameter_name_matches_class")
+	made.free()
+End Sub
+
+Sub _Ready()
+	Dim label As Object
+	Set label = Label.new()
+	Check(label.get_class() = "Label", "local_name_matches_class")
+	Dim first As Object
+	Set first = label
+	Set label = Label.new()
+	Check(label.get_class() = "Label" And label <> first, "variable_already_holds_instance")
+	first.free()
+	label.free()
+
+	Set tree = Tree.new()
+	Check(tree.get_class() = "Tree", "module_name_matches_class")
+	tree.free()
+
+	Dim window As Object
+	Dim windows As Array
+	windows = [Window.new()]
+	Check(windows(0).get_class() = "Window", "constructor_inside_literal")
+	windows(0).free()
+
+	Call CheckParameter("text")
+
+	Dim node As Object
+	Set node = Load("res://test_suite/helper_script_new.vg")
+	Dim made As Object
+	Set made = Node.new()
+	Check(made.Ping() = "pong", "script_variable_still_wins")
+	made.free()
+End Sub

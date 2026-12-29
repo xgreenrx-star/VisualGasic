@@ -648,6 +648,15 @@ static bool vg_values_match(const Variant &p_a, const Variant &p_b) {
 	return p_a == p_b;
 }
 
+// True for a value whose own .new() should run, such as a loaded script.
+bool can_construct(const Variant &p_value) {
+	if (p_value.get_type() != Variant::OBJECT) {
+		return false;
+	}
+	Object *object = p_value;
+	return object && (Object::cast_to<Script>(object) || object->has_method("new"));
+}
+
 static bool vg_is_array_like(const Variant &v) {
 	Array unused;
 	return vg_array_like_to_array(v, unused);
@@ -4820,6 +4829,11 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             }
         }
         return false;
+    }
+
+    if (METHOD_IS("__vg_can_construct") && args.size() == 1) {
+        r_handled = true;
+        return can_construct(args[0]);
     }
 
     if (METHOD_IS("unique") && args.size() == 1) {

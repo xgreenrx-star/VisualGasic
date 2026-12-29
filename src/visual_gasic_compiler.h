@@ -251,6 +251,7 @@ private:
     Variant eval_constant_expr(ExpressionNode* expr) const;
     bool local_shadows_const(const String &name) const;
     bool is_engine_constructor_name(const String &name) const;
+    bool emit_constructor_call(ExpressionNode *p_base, const Vector<ExpressionNode *> &p_args);
     bool try_fold_engine_constant(const String &name, Variant &r_value) const;
     // Module Const/Dim arrays must not steal `friendly(msg)` when Function friendly exists.
     bool unshadowed_procedure_call(const String &name, int arg_count) const;

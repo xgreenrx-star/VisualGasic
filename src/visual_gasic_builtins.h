@@ -17,6 +17,7 @@ namespace VisualGasicBuiltins {
     Variant call_builtin_expr(VisualGasicInstance *instance, CallExpression *call, const Array &p_args, bool &r_handled);
     // Variant of call_builtin_expr that accepts pre-evaluated argument list.
     Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String &p_method, const Array &p_args, bool &r_handled);
+    bool can_construct(const Variant &p_value);
     // VB6 VarType() code for a value. Shared by the builtin cascade and the
     // OP_CALL fast path so both tiers return the same codes.
     int64_t vb6_var_type(const Variant &p_value);

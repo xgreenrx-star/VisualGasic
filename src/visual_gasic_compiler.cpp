@@ -1525,6 +1525,49 @@ bool VisualGasicCompiler::is_engine_constructor_name(const String &name) const {
     return true;
 }
 
+// Compiles ClassName.new(). A variable may differ from the class only by case
+// (Dim label ... Label.new()), so when both exist the value decides at run time:
+// a script constructs itself, anything else means the engine class.
+bool VisualGasicCompiler::emit_constructor_call(ExpressionNode *p_base, const Vector<ExpressionNode *> &p_args) {
+    const String name = ((VariableNode *)p_base)->name;
+    if (!ClassDB::class_exists(name)) {
+        return false;
+    }
+    const auto compile_args = [&]() {
+        for (int i = 0; i < p_args.size(); i++) {
+            compile_expression(p_args[i]);
+        }
+    };
+    const auto emit_engine_class = [&]() {
+        compile_args();
+        const int name_idx = current_chunk->add_constant(name);
+        emit_byte(OP_NEW_OBJECT);
+        emit_const_index(name_idx);
+        emit_byte((uint8_t)p_args.size());
+    };
+    if (is_engine_constructor_name(name)) {
+        emit_engine_class();
+        return true;
+    }
+    compile_expression(p_base);
+    const int check_idx = current_chunk->add_constant(String("__vg_can_construct"));
+    emit_byte(OP_CALL);
+    emit_const_index(check_idx);
+    emit_byte((uint8_t)1);
+    const int to_engine_class = emit_jump(OP_JUMP_IF_FALSE);
+    compile_expression(p_base);
+    compile_args();
+    const int new_idx = current_chunk->add_constant(String("new"));
+    emit_byte(OP_METHOD_CALL);
+    emit_const_index(new_idx);
+    emit_byte((uint8_t)p_args.size());
+    const int done = emit_jump(OP_JUMP);
+    patch_jump(to_engine_class);
+    emit_engine_class();
+    patch_jump(done);
+    return true;
+}
+
 bool VisualGasicCompiler::try_fold_engine_constant(const String &name, Variant &r_value) const {
     Variant value;
     if (!vg_try_engine_builtin_constant(name, value) && !vg_try_global_enum_value(name, value)) {
@@ -9925,15 +9968,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 // ClassName.new() — emit OP_NEW_OBJECT instead of method call
                 if (s->base_object->type == ExpressionNode::VARIABLE &&
                     s->method_name.nocasecmp_to("new") == 0) {
-                    String var_name = ((VariableNode*)s->base_object)->name;
-                    if (is_engine_constructor_name(var_name)) {
-                        for (int i = 0; i < s->arguments.size(); i++) {
-                            compile_expression(s->arguments[i]);
-                        }
-                        int name_idx = current_chunk->add_constant(var_name);
-                        emit_byte(OP_NEW_OBJECT);
-                        emit_const_index(name_idx);
-                        emit_byte((uint8_t)s->arguments.size());
+                    if (emit_constructor_call(s->base_object, s->arguments)) {
                         emit_byte(OP_POP); // discard return value (statement context)
                         break;
                     }
@@ -13322,15 +13357,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                 // ClassName.new(args) — emit OP_NEW_OBJECT
                 if (ma->base_object && ma->base_object->type == ExpressionNode::VARIABLE &&
                     ma->member_name.nocasecmp_to("new") == 0) {
-                    String var_name = ((VariableNode*)ma->base_object)->name;
-                    if (is_engine_constructor_name(var_name)) {
-                        for (int i = 0; i < aa->indices.size(); i++) {
-                            compile_expression(aa->indices[i]);
-                        }
-                        int name_idx = current_chunk->add_constant(var_name);
-                        emit_byte(OP_NEW_OBJECT);
-                        emit_const_index(name_idx);
-                        emit_byte((uint8_t)aa->indices.size());
+                    if (emit_constructor_call(ma->base_object, aa->indices)) {
                         break;
                     }
                 }
@@ -13763,16 +13790,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                  // ClassName.new() — emit OP_NEW_OBJECT instead of method call
                  if (call->base_object->type == ExpressionNode::VARIABLE &&
                      call->method_name.nocasecmp_to("new") == 0) {
-                     String var_name = ((VariableNode*)call->base_object)->name;
-                     if (is_engine_constructor_name(var_name)) {
-                         for (int i = 0; i < call->arguments.size(); i++) {
-                             compile_expression(call->arguments[i]);
-                         }
-                         int name_idx = current_chunk->add_constant(var_name);
-                         emit_byte(OP_NEW_OBJECT);
-                         emit_const_index(name_idx);
-                         emit_byte((uint8_t)call->arguments.size());
-                         // Return value stays on stack (expression context)
+                     if (emit_constructor_call(call->base_object, call->arguments)) {
                          break;
                      }
                  }

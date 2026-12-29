@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Label.new()` creates a Godot `Label` again when a variable is spelled `label`. In 5.8.2-beta.2 it called `.new()` on the variable and failed. A variable that holds a script still runs that script's `new()`. Fixture: `test_constructor_case.vg`.
 - `Array.Has`, `IndexOf`, `Contains` and `Unique` treat a `String` and a `StringName` as the same value, as Godot does. Before, `["Shell"].Has(node.Name)` was `False`. Fixture: `test_stringname_lookup.vg`.
 
 ## [5.8.2-beta.2] - 2026-12-27
