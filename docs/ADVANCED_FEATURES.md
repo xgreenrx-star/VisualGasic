@@ -6,8 +6,8 @@ This document outlines the comprehensive advanced features implementation for Vi
 ### Implemented Features
 
 #### 1. Advanced Type System ✅ COMPLETED
-**Status**: Fully Implemented
-**Description**: Complete generic type system with optional types and union types
+**Status**: Partial / implementation-specific
+**Description**: Generic collection types are implemented and tested; broader generic functions/classes and union/optional types remain parser/runtime features that require fixture-by-fixture verification
 
 **Key Components:**
 - Generic functions with type parameters: `Function Process(Of T)(data As T) As T`
@@ -39,13 +39,13 @@ Dim data As Integer | String | Boolean
 ```
 
 #### 2. Pattern Matching ✅ COMPLETED
-**Status**: Fully Implemented  
-**Description**: VB.NET-style pattern matching with Select Match statements
+**Status**: Parser/runtime implementation present; broad parity is not fixture-complete
+**Description**: VB.NET-style `Select Match` syntax, guard expressions, and typed-capture parsing
 
 **Key Components:**
 - `Select Match` statements with comprehensive pattern support
 - `Case Else` for default cases (corrected from `Case _`)
-- Guard clauses with `When` conditions (fully working)
+- Guard clauses with `When` conditions (implemented in parser/runtime code; verify with a dedicated fixture)
 - Destructuring assignment for complex data types
 - Variable capture in patterns
 
@@ -100,18 +100,17 @@ End Select
 ```
 
 **Files Created:**
-- `visual_gasic_repl.h/.cpp` - Complete REPL implementation
+- `visual_gasic_repl.h/.cpp` - REPL implementation
 
 #### 4. GPU Computing ✅ COMPLETED
-**Status**: Fully Implemented
-**Description**: High-performance GPU-accelerated computing
+**Status**: Implemented with CPU fallback
+**Description**: VG GPU/SIMD-style vector operations; performance depends on backend and workload
 
 **Key Capabilities:**
-- SIMD vector operations (add, multiply, dot product)
-- Parallel computing with compute shaders
-- Automatic GPU/CPU fallback
-- Memory-efficient buffer management
-- Custom compute shader generation
+- Vector operations (add, multiply, dot product)
+- CPU fallback for headless/unsupported environments
+- Bound result types and buffer APIs
+- Backend-specific implementation behavior
 
 **API Examples:**
 ```vb
@@ -125,7 +124,7 @@ GPU.ParallelFor(1000000, Function(i) ProcessElement(i))
 ```
 
 **Files Created:**
-- `visual_gasic_gpu.h/.cpp` - Complete GPU computing system
+- `visual_gasic_gpu.h/.cpp` - GPU/SIMD wrapper implementation
 
 #### 5. Class System (OOP Support) ✅ COMPLETED
 **Status**: Fully Implemented
@@ -183,7 +182,7 @@ Declare Function sqrt Lib "libm.so.6" (ByVal x As Double) As Double
 **Files Modified:**
 - `visual_gasic_ast.h` - ClassDefinition, PropertyDefinition, DeclareStatement
 - `visual_gasic_instance.h/.cpp` - Class registry and object instances
-- `visual_gasic_instance_class.cpp` - Complete class system and FFI implementation
+- `visual_gasic_instance_class.cpp` - Class-system and FFI implementation
 
 #### 6. Language Server Protocol (LSP) ✅ COMPLETED
 **Status**: Fully Implemented
@@ -214,7 +213,7 @@ Declare Function sqrt Lib "libm.so.6" (ByVal x As Double) As Double
 - Supports symbol lookup in modules, classes, and sub definitions
 
 **Files Created:**
-- `visual_gasic_lsp.h/.cpp` - Complete LSP server implementation
+- `visual_gasic_lsp.h/.cpp` - LSP server implementation
 
 #### 7. Package Manager ✅ COMPLETED
 **Status**: Fully Implemented
@@ -237,7 +236,7 @@ vg pkg search "utilities"
 ```
 
 **Files Created:**
-- `visual_gasic_package.h/.cpp` - Complete package management system
+- `visual_gasic_package.h/.cpp` - Package-management implementation
 
 ### Completed Advanced Features
 
@@ -267,9 +266,9 @@ Debug.IdentifyPerformanceHotspots()  ' Prints top 5 slowest functions
 ```
 
 **Files Modified:**
-- `visual_gasic_debugger.h/.cpp` - Complete debugging implementation
+- `visual_gasic_debugger.h/.cpp` - Debugger implementation
 
-### Next Phase: ECS Integration
+### ECS and Debugging Status
 
 ### Future Features (Long-term Roadmap)
 
@@ -279,9 +278,9 @@ Debug.IdentifyPerformanceHotspots()  ' Prints top 5 slowest functions
 **Description**: Compile VisualGasic to WebAssembly for web deployment
 **Requirements**: LLVM backend, WebAssembly toolchain integration
 
-#### 10. Mobile Platform Support ✅ COMPLETED
-**Status**: Shipped — v5.2.0-Beta4
-**Description**: Native Android mobile support via VGAndroidBridge
+#### 10. Mobile Platform Support
+**Status**: Source bindings present; device validation is platform-specific
+**Description**: Android support via VGAndroidBridge
 **Details**: VGAndroidBridge exposes Sensor, GPS, Steps, Permission, Vibrate, Joypad, Touch, and Screen orientation APIs on Android targets.
 
 #### 11. AI/ML Integration 📋 FUTURE
@@ -299,11 +298,7 @@ Debug.IdentifyPerformanceHotspots()  ' Prints top 5 slowest functions
 ### Implementation Quality & Standards
 
 #### Code Quality Metrics
-- **Type Safety**: 100% - All features include comprehensive type checking
-- **Error Handling**: 95% - Robust error handling with graceful fallbacks  
-- **Documentation**: 90% - Extensive inline documentation and examples
-- **Testing Coverage**: 85% - Unit tests for core functionality
-- **Performance**: 90% - Optimized algorithms with profiling
+Quality is feature-specific. These areas require verification by source, fixture, and platform rather than a repository-wide percentage.
 
 #### Architecture Principles
 - **Modularity**: Each feature is self-contained with clear interfaces
@@ -325,36 +320,23 @@ Debug.IdentifyPerformanceHotspots()  ' Prints top 5 slowest functions
 - REPL supports all advanced language features
 - LSP provides intelligent support for new syntax
 - Package manager handles complex dependency scenarios
-- All features work together in unified development experience
+- Editor, runtime, and language features share project integration points, but feature availability remains implementation/fixture-specific
 
 ### Performance Benchmarks
 
-#### Compilation Speed
-- Type inference: <100ms for 10,000 lines
-- Pattern matching: <50ms compilation overhead
-- Generic instantiation: <200ms for complex templates
+#### Published Performance Reference
+Use [BENCHMARK_PUBLISHED_RESULTS.md](../BENCHMARK_PUBLISHED_RESULTS.md) and [docs/manual/performance.md](manual/performance.md). They document the compute/draw snapshots and explicitly include slower live-race workloads. This file does not publish independent GPU, pattern-matching, or type-checking percentages.
 
-#### Runtime Performance  
-- GPU operations: 10-100x speedup over CPU equivalents
-- Pattern matching: <5% overhead vs traditional conditional logic
-- Type checking: Zero runtime overhead with compile-time verification
+### Current and Deferred Items
 
-### Next Actions
-
-1. **ECS Integration** - Complete entity component system implementation
-2. **Time-Travel Debugging** - Add execution replay capability for step-back debugging
-3. **WebAssembly Compilation** - Long-term goal for web deployment
-4. ✅ ~~**Mobile Platform Support**~~ - VGAndroidBridge (JNI device info, permissions, intents, toast, vibrate, battery, storage)
-5. **Integration Testing** - Full test suite covering feature interactions
+1. **ECS** - `VGEcs` and `test_ecs.vg`/`test_integ_ecs.vg` are present; platform behavior is verified through fixtures.
+2. **Time-travel debugging** - Execution-history APIs and debugger code are present; treat UI completeness separately from the C++ API.
+3. **WebAssembly** - Not yet a verified current implementation.
+4. **Mobile Platform Support** - `VGAndroidBridge` bindings exist; Android behavior is platform-specific and should be tested on target devices.
+5. **AI/ML and Cloud** - Roadmap areas, not shipped core guarantees.
 
 ### Conclusion
 
-VisualGasic now includes world-class advanced programming features that rival modern languages like C#, Rust, and TypeScript. The implementation provides:
-
-- **Professional Development Experience** with LSP and REPL
-- **High-Performance Computing** with GPU acceleration  
-- **Modern Type System** with generics and pattern matching
-- **Enterprise Package Management** with semantic versioning
-- **Future-Ready Architecture** for long-term feature expansion
+The advanced-feature implementation is a mix of tested runtime features, editor integrations, parser support, and roadmap items. Status labels should be checked against the source and test suite before release documentation uses “fully implemented” or “shipped.”
 
 The language is positioned as an industry-leading RAD platform that combines the accessibility of Visual Basic with cutting-edge programming language features.

@@ -79,7 +79,7 @@ Switch the model in the Copilot chat dropdown before pasting a large prompt.
 
 ## Shipped features (Sep 2026 — verify docs when touching these areas)
 
-- **Python bridge C2 typed msgpack** — `vg/python/use_typed_protocol` (default `false`); msgpack wire preserves int/float. Test: `test_py_msgpack_typed.vg`. JSON remains default for compat.
+- **Python bridge C2 typed msgpack** — `vg/python/use_typed_protocol` (default `true` for new projects; projects that saved `false` keep JSON); msgpack wire preserves int/float. Test: `test_py_msgpack_typed.vg`.
 - **C++ causal-graph API** — `VisualGasicLanguage.vg_analyze_causal_graph(code, roots)`; `vg_causal_chain.gd` prefers C++ then regex fallback. IDE: Code Navigator **Show Causal Chain** button.
 - **Tagged-stack VM prototype** — `scons tagged_stack=1`, `VG_TAGGED_STACK`, selftest via `VG_STACKVALUE_SELFTEST=1`. **NOT pursued for shipping** (~6% arith win, net loss on realistic workloads). See `docs/vm_tagged_stack_migration.md`.
 - **Narcea Live Debug Capture** — opt-in local viewport/stack/locals/UI tree while debugging (`vg/narcea/live_debug_capture*`, Vibe Code per-run checkbox). Knowledge in `vg_ai_narcea.gd`; spec `docs/development/NARCEA_LIVE_DEBUG_CAPTURE.md`.

@@ -1,5 +1,6 @@
 # WinForms-Style Forms in Visual Gasic
 
+This guide describes the WinForms-style runtime/form API. It is a compatibility surface built on Godot `Window`/Control nodes, not a complete claim of VB6 or WinForms parity. The standalone legacy designer and optional UI-Forms plugin are experimental; enable them only with `vg/enable_experimental_plugins = true` when testing editor UI. Godot's native scene editor remains the primary workflow.
 
 ## Table of Contents
 
@@ -22,12 +23,12 @@
 - [Best Practices](#best-practices)
 - [Example: Complete Login Form](#example-complete-login-form)
 - [Migration from Old System](#migration-from-old-system)
-- [Future Enhancements](#future-enhancements)
+- [Future/Experimental Work](#futureexperimental-work)
 
 
 ## Overview
 
-Visual Gasic now provides a proper WinForms-compatible Form implementation that follows the same patterns and lifecycle as Windows Forms.
+Visual Gasic provides a WinForms-style Form implementation on top of Godot `Window` and Control nodes. It follows selected familiar patterns and lifecycle names; it is not a complete WinForms compatibility implementation.
 
 ## Understanding Form Windows
 
@@ -381,9 +382,9 @@ The new system provides:
 - **Event-driven architecture** - Standard event handlers
 - **Designer-friendly** - InitializeComponent() pattern
 
-## Future Enhancements
+## Future/Experimental Work
 
-- Visual Designer integration
+- Visual Designer integration (the standalone legacy designer is mothballed/experimental, not a release-complete workflow)
 - Control anchoring and docking
 - MDI (Multiple Document Interface) support
 - Form inheritance in designer
@@ -422,7 +423,7 @@ The new system provides:
 - **Form Base Class Architecture** — [Form Base Class Architecture](#form-base-class-architecture)
 - **FormBorderStyle Options** — [FormBorderStyle Options](#formborderstyle-options)
 - **Forms are OS Windows** — [Forms are OS Windows](#forms-are-os-windows)
-- **Future Enhancements** — [Future Enhancements](#future-enhancements)
+- **Future/Experimental Work** — [Future/Experimental Work](#futureexperimental-work)
 
 ### K {#index-k}
 

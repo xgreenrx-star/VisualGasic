@@ -12,25 +12,24 @@
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| PanelTitle | String | `"Settings"` | Header text |
+| PanelTitle | String | `"SETTINGS"` | Header text |
 | ShowAudio | bool | `true` | Show Master/Music/SFX volume sliders |
 | ShowVideo | bool | `true` | Show fullscreen, VSync, resolution options |
 | ShowControls | bool | `true` | Show sensitivity slider, invert-Y checkbox |
-| BackgroundAlpha | float | `0.9` | Panel transparency |
+| ShowAnimation | enum | `FadeIn` | `FadeIn`, `ScaleUp`, `SlideDown`, `None` |
+| TransitionSpeed | float | `0.3` | Animation duration in seconds |
 
 ## Signals
 
 | Signal | Description |
 |--------|-------------|
-| `settings_applied(data: Dictionary)` | Emitted when Apply is pressed |
-| `settings_cancelled` | Emitted when Cancel is pressed |
+| `setting_changed(key: String, value: Variant)` | Declared for setting edits; no prototype value-change emission is wired yet |
+| `settings_applied(data: Dictionary)` | Declared for Apply; no prototype button emission is wired yet |
+| `settings_cancelled` | Declared for Cancel; no prototype button emission is wired yet |
 
 ## Methods
 
-| Method | Description |
-|--------|-------------|
-| `apply_settings()` | Trigger apply with current values |
-| `reset_defaults()` | Reset all sliders/checks to defaults |
+The prototype currently has no public apply or reset methods.
 
 ## VB6-Style Example
 
@@ -49,6 +48,6 @@ End Sub
 
 ## Design-Time Appearance
 
-- Color: dark slate `(0.12, 0.12, 0.18, 0.9)`
+- Color: dark slate `(0.10, 0.10, 0.14, 0.95)`
 - Label: **Set**
-- Default size: 320 × 280
+- Default size: 350 × 300

@@ -9,7 +9,15 @@ all written in VisualGasic for Godot 4.6.1+.
 > addon installed. See [Your First 2D Game](your_first_2d_game.md) if you're
 > completely new.
 
-> **Demo location:** `demos/2D_Games/Platformer/`
+> **Demo location:** `demos/2D_Games/Platformer/`. This describes one retro,
+> code-drawn design, not a VG requirement. For an editor-based alternative, see
+> `demos/2D_Games/Platformer_Godot/`: its VG scripts use an editor-painted
+> TileMap, imported sprites, AnimationPlayer, CharacterBody2D, and signals.
+> Godot's native 2D editor is the default; VG adds Toolbox, Properties, and
+> Wire Event tools.
+>
+> These snippets illustrate parts of the demo and refer to its other variables
+> and routines; they are not a complete replacement for its script.
 
 ---
 
@@ -30,7 +38,7 @@ all written in VisualGasic for Godot 4.6.1+.
 
 ## 1. Project Structure
 
-The platformer follows the same single-file pattern as the other VisualGasic demos:
+This particular platformer uses a single script and a minimal scene:
 
 ```
 demos/2D_Games/Platformer/
@@ -51,8 +59,8 @@ script = ExtResource("1_platformer")
 ```
 
 This mirrors classic VB6 development: one Form with all drawing and logic in a
-single module. Godot provides the window and frame timing; VisualGasic handles
-everything else.
+single module. Other VG projects can distribute scripts across scene nodes and
+use Godot's editor, resources, animation, and physics normally.
 
 ---
 
@@ -76,11 +84,12 @@ End Sub
 
 ### `_Process(delta)` — Frame Update
 
-Called every frame with the time elapsed since the last frame. All game logic
-(physics, input, AI) goes here:
+Called every frame with the time elapsed since the last frame. This demo updates
+its game logic (physics, input, AI) here:
 
 ```basic
 Sub _Process(delta As Single)
+    QueueRedraw()
     Select Case gameState
         Case "PLAYING"
             UpdatePlayer delta
@@ -97,13 +106,14 @@ End Sub
 
 ### `_Draw()` — Rendering
 
-Called every frame after `_Process`. All visual output uses Godot's CanvasItem
-draw API through VisualGasic wrappers:
+Called when Godot redraws the canvas item, not automatically after every
+`_Process`. Use `QueueRedraw()` when the drawing needs updating. This demo
+draws its visuals with Godot's CanvasItem API through VisualGasic wrappers:
 
 ```basic
 Sub _Draw()
     DrawRect 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Color("#4488CC")
-    DrawString "SCORE: " & Str(score), 10, 10, Color.White, 20
+    DrawString "SCORE: " & Str(playerScore), 10, 10, Color.White, 20
 End Sub
 ```
 
@@ -133,7 +143,9 @@ End If
 ## 3. Physics: Gravity and Jumping
 
 The platformer implements manual physics — no `CharacterBody2D` required. This is
-the same approach used in classic VB6 game development.
+an approach also used in classic VB6 games. VG can instead use Godot's
+`CharacterBody2D`, `MoveAndSlide`, collision shapes, and `_PhysicsProcess`,
+as shown by `demos/2D_Games/Platformer_Godot/`.
 
 ### Constants
 
@@ -155,9 +167,14 @@ Each frame:
 ```basic
 Sub UpdatePlayer(delta As Single)
     ' 1. Input
+    playerVX = 0
     If Input.IsActionPressed("move_right") Then
         playerVX = WALK_SPEED
         playerFacing = 1
+    End If
+    If Input.IsActionPressed("move_left") Then
+        playerVX = -WALK_SPEED
+        playerFacing = -1
     End If
 
     ' 2. Gravity
@@ -201,6 +218,8 @@ End If
 
 If Input.IsActionJustPressed("jump") Then
     jumpBufferTimer = JUMP_BUFFER
+Else
+    jumpBufferTimer = Max(0, jumpBufferTimer - delta)
 End If
 
 ' Execute jump when both conditions align
@@ -215,12 +234,15 @@ End If
 
 ## 4. Tile-Based Levels with DATA Statements
 
-Levels are defined as ASCII art using VisualGasic's `DATA` / `Read` / `Restore`
-statements — a classic BASIC pattern for embedding static data.
+This demo defines levels as ASCII art with VisualGasic's `DATA` / `Read` /
+`Restore` statements, a classic BASIC pattern for embedded data. Alternatively,
+paint a TileMapLayer in Godot's editor, load a `.vgd` grid (including Tiled
+imports), read CSV, or create level nodes in code.
 
 ### Level Format
 
-Each level starts with width and height, followed by one string per row:
+Each level starts with width and height, followed by one string per row. This
+excerpt omits rows; a working level must provide exactly the stated row count:
 
 ```basic
 Level1Data:
@@ -243,6 +265,8 @@ Data "###############SSS#########SSS######SSS######SS#########SS##"
 | `C`  | Coin |
 | `E`  | Enemy |
 | `F`  | Finish flag |
+| `M`  | Moving platform start |
+| `^`  | Platform tile |
 
 ### Loading a Level
 
@@ -294,7 +318,7 @@ levels as readable text right in your source code.
 
 ### Tile Collision
 
-The `IsSolidTile()` function checks if a grid cell is walkable:
+The `IsSolidTile()` function checks if a grid cell is solid:
 
 ```basic
 Function IsSolidTile(col As Integer, row As Integer) As Boolean
@@ -348,24 +372,32 @@ End Function
 
 ## 6. Enemies and AI
 
-Enemies patrol horizontally. They reverse direction when hitting a wall or reaching
-a platform edge (so they don't walk off cliffs):
+Enemies patrol horizontally. This excerpt turns them around at walls and
+platform edges; the full demo also handles player collisions and animation:
 
 ```basic
 Sub UpdateEnemies(delta As Single)
     For i = 0 To MAX_ENEMIES - 1
         If enemyActive(i) Then
             enemyX(i) = enemyX(i) + enemyVX(i) * delta
-
-            ' Check for wall ahead
-            Dim checkCol As Integer = Int((enemyX(i) + enemyWidth) / TILE_SIZE)
-            If IsSolidTile(checkCol, enemyRow) Then
-                enemyVX(i) = -enemyVX(i)  ' Reverse direction
-            End If
-
-            ' Check for floor edge (don't walk off platforms)
-            If Not IsSolidTile(checkCol, footRow) Then
-                enemyVX(i) = -enemyVX(i)  ' Turn around
+            Dim checkCol As Integer
+            Dim footRow As Integer = Int((enemyY(i) + enemyHeight) / TILE_SIZE)
+            If enemyVX(i) > 0 Then
+                checkCol = Int((enemyX(i) + enemyWidth) / TILE_SIZE)
+                If IsSolidTile(checkCol, Int(enemyY(i) / TILE_SIZE + 0.5)) Then
+                    enemyVX(i) = -Abs(enemyVX(i))
+                    enemyX(i) = checkCol * TILE_SIZE - enemyWidth
+                ElseIf Not IsSolidTile(checkCol, footRow) Then
+                    enemyVX(i) = -Abs(enemyVX(i))
+                End If
+            Else
+                checkCol = Int(enemyX(i) / TILE_SIZE)
+                If IsSolidTile(checkCol, Int(enemyY(i) / TILE_SIZE + 0.5)) Then
+                    enemyVX(i) = Abs(enemyVX(i))
+                    enemyX(i) = (checkCol + 1) * TILE_SIZE
+                ElseIf Not IsSolidTile(checkCol, footRow) Then
+                    enemyVX(i) = Abs(enemyVX(i))
+                End If
             End If
         End If
     Next
@@ -421,7 +453,7 @@ DrawRect screenX, screenY, width, height, color
 
 ## 8. Rendering with _Draw()
 
-The entire game is rendered with three VisualGasic draw functions:
+This demo renders its game with VisualGasic draw functions, including:
 
 | Function | Godot Equivalent | Usage |
 |----------|-----------------|-------|
@@ -446,7 +478,7 @@ Next
 
 ### Player Character
 
-The player is drawn entirely from primitives — no sprite images needed:
+This demo draws the player from primitives. Sprite images are also supported:
 
 ```basic
 Sub DrawPlayerSprite(x, y, facing, anim)
@@ -470,6 +502,7 @@ The game uses a string-based state machine in `_Process` and `_Draw`:
 Dim gameState As String  ' "TITLE", "PLAYING", "DEAD", "GAMEOVER", "VICTORY"
 
 Sub _Process(delta As Single)
+    QueueRedraw()
     Select Case gameState
         Case "TITLE"
             ' Wait for start input
@@ -515,6 +548,8 @@ Particles use the same object-pool pattern as the Space Shooter demo:
 
 ```basic
 Sub SpawnParticleBurst(x, y, col, count)
+    If count <= 0 Then Exit Sub
+    Dim spawned As Integer = 0
     For i = 0 To MAX_PARTICLES - 1
         If partLife(i) <= 0 Then  ' Find dead slot
             partX(i) = x
@@ -523,6 +558,8 @@ Sub SpawnParticleBurst(x, y, col, count)
             partVY(i) = (Rnd() - 0.5) * 250 - 100
             partLife(i) = 0.3 + Rnd() * 0.5
             partColor(i) = col
+            spawned = spawned + 1
+            If spawned >= count Then Exit Sub
         End If
     Next
 End Sub
@@ -530,7 +567,7 @@ End Sub
 
 ### Creating Your Own Levels
 
-To add a new level:
+To add a new DATA-based level to this demo:
 
 1. Add a new `DATA` label with the level grid:
 ```basic
@@ -568,6 +605,7 @@ func _physics_process(delta: float) -> void:
 **VisualGasic (this demo):**
 ```basic
 Sub _Process(delta As Single)
+    QueueRedraw()
     playerVY = playerVY + GRAVITY * delta
     If playerVY > TERMINAL_VELOCITY Then playerVY = TERMINAL_VELOCITY
     If Input.IsActionPressed("move_right") Then playerVX = WALK_SPEED
@@ -578,9 +616,9 @@ Sub _Process(delta As Single)
 End Sub
 ```
 
-Both achieve the same result — VisualGasic uses the familiar VB6 approach of
-explicit variables and manual collision, while GDScript uses Godot's built-in
-`CharacterBody2D.move_and_slide()`.
+These are different implementation choices, not a language limitation. VG can
+also use Godot's `CharacterBody2D.MoveAndSlide()`; see the VG scripts in
+`demos/2D_Games/Platformer_Godot/` for the node-based approach.
 
 ---
 
@@ -588,6 +626,7 @@ explicit variables and manual collision, while GDScript uses Godot's built-in
 
 - **Add sound effects**: Use `AudioStreamPlayer` nodes and trigger them from VG.
 - **Add sprite images**: Replace primitive drawing with `Sprite2D` nodes.
-- **Add more levels**: Use the `DATA` statement pattern — it's infinitely extensible.
+- **Add more levels**: Extend the demo's `DATA` pattern within its array limits,
+  or paint levels in Godot's editor.
 - **Try the other demos**: See `Space_Shooter` (Parallel For), `Snake` (grid-based),
   `Pong` (two-player), and `Calculator` (UI/input handling).

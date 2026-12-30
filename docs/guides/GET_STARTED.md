@@ -99,7 +99,7 @@ Your existing syntax knowledge transfers directly. Key differences:
 - Signal handlers are auto-wired by naming: `Sub btnOK_Click()`, `Sub tmrSpawn_Timer()`
 - Use VB6 property aliases on controls: `Caption`, `Left`/`Top`/`Width`/`Height`, `Visible`, `Enabled` (not raw Godot `position.x` writes)
 
-See [Migration Guide](MIGRATION_GUIDE.md) and [VB6 legacy import policy](IMPORTING_VB6.md) (bulk import not v6.0 core).
+See [Migration Guide](MIGRATION_GUIDE.md) and [VB6 legacy import policy](IMPORTING_VB6.md) (bulk import is not part of the current release).
 
 ### 🎮 Want to make games?
 
@@ -170,4 +170,4 @@ vg pkg update [name]       # Update all or one package
 - **[Why VisualGasic over GDScript?](VG_ADVANTAGES_OVER_GDSCRIPT.md)** — capabilities VG has that GDScript does not
 - **[Plugin System](PLUGIN_SYSTEM.md)** — Build your own IDE panels and tools
 - **[Advanced Features](../ADVANCED_FEATURES.md)** — Generics, lambdas, GPU computing, pattern matching
-- **[ROADMAP.md](../../ROADMAP.md)** — What's planned toward v6.0 stable
+- **[ROADMAP.md](../../ROADMAP.md)** — Project roadmap and planned work

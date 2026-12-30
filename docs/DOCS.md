@@ -1,8 +1,8 @@
 # VisualGasic Documentation Hub
 
-**The complete documentation map for Visual Gasic — a second language for Godot (game systems, UI, tools).**
+**A topic-based documentation map for Visual Gasic — a second scripting language for Godot.**
 
-Public positioning: [`POSITIONING.md`](POSITIONING.md). This hub links every doc by topic — new users, VB6 migrators, and contributors start here.
+Public positioning: [`POSITIONING.md`](POSITIONING.md). Use this hub to find the guides and references relevant to your task. It is not an exhaustive listing of every repository document.
 
 ---
 
@@ -13,9 +13,9 @@ Public positioning: [`POSITIONING.md`](POSITIONING.md). This hub links every doc
 | See working code examples | [Corpus: 80 hand-audited examples](../corpus/README.md) — Hello World, Generics, Optional types, Exception handling, Classes, State Machines, and more |
 | Install VisualGasic | [Installation Guide](guides/INSTALLATION.md) (Asset Library, one-click installer, manual) |
 | Get running in 15 minutes | [Quick Start](getting_started/QUICK_START.md) |
-| See how we describe VG publicly | [Positioning (v6.0 storefront)](POSITIONING.md) |
+| See how we describe VG publicly | [Positioning (current public beta)](POSITIONING.md) |
 | Learn the basics | [Getting Started](#-getting-started) |
-| Port from VB6 / VBA (syntax & manual port) | [Migration Guide](guides/MIGRATION_GUIDE.md) · [VB6 legacy import policy](guides/IMPORTING_VB6.md) (importer not v6.0 core) |
+| Port selected VB6 / VBA logic | [Migration Guide](guides/MIGRATION_GUIDE.md) · [VB6 legacy import policy](guides/IMPORTING_VB6.md) (bulk importer not in the current release) |
 | Look up a function | [Built-in Functions Reference](reference/BUILTIN_FUNCTIONS_REFERENCE.md) |
 | Look up a property | [Runtime Properties Reference](reference/RUNTIME_PROPERTIES_REFERENCE.md) |
 | Look up a control | [Controls Reference](reference/CONTROLS_REFERENCE.md) |
@@ -51,13 +51,13 @@ New to VisualGasic? Start here and work down the list.
 
 ## 📖 Language Reference
 
-The complete language specification and syntax reference.
+Language syntax and API reference.
 
 | Document | Description |
 |----------|-------------|
-| [Language Reference](VisualGasic_Language_Reference.md) | **Comprehensive reference** (6400+ lines) — every keyword, statement, operator, and data type |
+| [Language Reference](VisualGasic_Language_Reference.md) | Language syntax and API reference |
 | [Keywords Reference](manual/keywords.md) | Core BASIC keywords and syntax quick-reference |
-| [Built-in Functions](reference/BUILTIN_FUNCTIONS_REFERENCE.md) | All 122+ built-in functions with signatures and examples (Print, Input, MsgBox, Len, Mid, Val, Format, etc.) |
+| [Built-in Functions](reference/BUILTIN_FUNCTIONS_REFERENCE.md) | Built-in functions and statements with signatures and examples (Print, Input, MsgBox, Len, Mid, Val, Format, etc.) |
 | [Godot Functions](reference/GODOT_FUNCTIONS_REFERENCE.md) | Godot-specific functions (CreateNode, AddChild, LoadScene, GetTree, etc.) |
 | [Godot Quick Reference](reference/GODOT_QUICK_REF.md) | Essential Godot functions at a glance for game development |
 | [API Commands](reference/commands.md) | All built-in commands and their Godot equivalents |
@@ -84,13 +84,13 @@ Project settings: `vg/classic/enabled` (Narcea prefers SCREEN lane), `vg/classic
 
 ## 🎨 Visual Gasic IDE
 
-Godot-integrated VG panels (supported v6.0 path) and **legacy** VB6-style Form Designer / standalone shell (**experimental Alpha** — [VG IDE Alpha](manual/VG_IDE_ALPHA.md)).
+Godot-integrated VG panels and **legacy** VB6-style Form Designer / standalone shell (**experimental Alpha** — [VG IDE Alpha](manual/VG_IDE_ALPHA.md)).
 
 | Document | Description |
 |----------|-------------|
 | [IDE Tools Guide](manual/ide_tools.md) | **Complete IDE tools reference** — Watch Window, IntelliSense (62+ property completions), Alignment, Linting, Snippets, Themes, **Causal Chain**, and more |
 | [IDE Keyboard Shortcuts](manual/IDE_SHORTCUTS.md) | Every keyboard shortcut — canvas, menus, properties, code editor, debugging |
-| [Controls Reference](reference/CONTROLS_REFERENCE.md) | **All 40+ Toolbox controls** with properties, events, and design-time configuration |
+| [Controls Reference](reference/CONTROLS_REFERENCE.md) | Toolbox controls with properties, events, and design-time configuration |
 | [WinForms Form Guide](WINFORMS_FORM_GUIDE.md) | Creating and managing WinForms-style form windows |
 | [Menu Form + Node2D Game](guides/MENU_FORM_AND_2D_GAME.md) | Hybrid menu (Start/Exit) + canvas game scene — common Narcea pattern |
 | [Custom Controls Guide](guides/CUSTOM_CONTROLS.md) | Building your own `.tscn` controls with a wizard and dragging them onto forms |
@@ -99,7 +99,7 @@ Godot-integrated VG panels (supported v6.0 path) and **legacy** VB6-style Form D
 
 ## 🔌 Plugins & Game Construction Tools
 
-Built-in IDE plugins for game and audio authoring — no coding required.
+Optional editor tools and plugins for game and audio authoring. They do not replace Godot's normal scene and asset workflow.
 
 | Tool | Document | Description |
 |------|----------|-------------|
@@ -112,7 +112,7 @@ Built-in IDE plugins for game and audio authoring — no coding required.
 
 ## 🎮 3D Game Development
 
-Tools for building complete 3D games without leaving the VisualGasic IDE.
+Optional tools for authoring parts of a 3D workflow. Godot's editor and project tools remain available.
 
 | Feature | Menu / Location | Description |
 |---------|----------------|-------------|
@@ -131,7 +131,7 @@ How VB6 properties and events work at runtime on Godot nodes.
 
 | Document | Description |
 |----------|-------------|
-| [Runtime Properties Reference](reference/RUNTIME_PROPERTIES_REFERENCE.md) | **All 62 VB6 runtime property aliases** (Text, Caption, Visible, Enabled, Left, Top, BackColor, FontSize, BackStyle, Parent, TabIndex, etc.) with Godot mappings, types, and code examples. O(1) StringName HashMap dispatch. |
+| [Runtime Properties Reference](reference/RUNTIME_PROPERTIES_REFERENCE.md) | Documented VB-style property aliases with Godot mappings, types, and examples. Availability depends on the target node and property. |
 | [Auto-Wiring Guide](AUTO_WIRING_GUIDE.md) | **Automatic event binding** — how `btnOK_Click()`, `txtName_Change()`, and `Timer1_Timer()` are wired automatically by naming convention. Includes programmatic `_Change` events (SET triggers `_Change`). |
 | [Godot API Mapping](reference/godot_mapping.md) | PascalCase → snake_case property mapping table |
 
@@ -144,7 +144,7 @@ Interactive debugging, REPL, Watch Window, and data breakpoints.
 | Document | Description |
 |----------|-------------|
 | [Debugging Guide](manual/debugging.md) | **Full debugging reference** — Debug toolbar, breakpoints, conditional breakpoints, Step Into/Over/Out, Set Next Statement, Exception Assistant, Variables panel, Watch expressions (with VB6 property eval), Call Stack, **static causal chain vs runtime stack**, data breakpoints |
-| [Immediate Window](IMMEDIATE_WINDOW.md) | **Interactive REPL console** (900+ lines) — multi-line input, variable inspector, Watch tab (with VB6 property evaluation), Whenever tab, remote debugging, data breakpoints, VB6-style output formatting (True/False, no `.0`) |
+| [Immediate Window](IMMEDIATE_WINDOW.md) | Interactive console and debugging tools; see the guide for supported commands and context. |
 
 ---
 
@@ -156,10 +156,10 @@ Features that go beyond classic VB6 — generics, lambdas, GPU, async, pattern m
 |----------|-------------|
 | [Advanced Features](ADVANCED_FEATURES.md) | Overview of the advanced type system, modern paradigms, and development tools |
 | [Advanced Features Manual](ADVANCED_FEATURES_MANUAL.md) | **Deep-dive manual** (1300+ lines) — generics, pattern matching, GPU computing, REPL, debugging, with performance charts |
-| [Modern Features](guides/MODERN_FEATURES.md) | All modern extensions beyond VB6 — concise, readable, backward-compatible |
-| [Modern Features Overview](guides/MODERN_FEATURES_README.md) | Quick-start overview of 13 modern syntax features with examples |
+| [Modern Features](guides/MODERN_FEATURES.md) | Selected modern syntax and feature status; support varies by feature and context |
+| [Modern Features Overview](guides/MODERN_FEATURES_README.md) | Quick-start overview of selected modern syntax, with support notes |
 | [Modern Syntax Quick Ref](reference/MODERN_SYNTAX_QUICK_REF.md) | Side-by-side comparison of traditional vs. modern syntax (arrays, dicts, lambdas) |
-| [System Integration](SYSTEM_INTEGRATION.md) | **v3.0/v3.1 system-level APIs** — FFI, ODBC, Crypto, XML, ZIP, Async Tasks, Packages, IPC, Android Bridge, Memory Buffers, **Python Bridge (PyBridgeFacade + typed msgpack C2)** |
+| [System Integration](SYSTEM_INTEGRATION.md) | Optional system APIs and integrations. The Python bridge uses typed msgpack by default for new projects; projects that saved `vg/python/use_typed_protocol` as `false` continue using JSON. |
 
 ---
 
@@ -185,7 +185,7 @@ Step-by-step guides from beginner to advanced.
 | Tutorial | Description |
 |----------|-------------|
 | [Custom Wobbly Form](tutorials/custom_wobbly_form.md) | Creating animated form effects with custom controls and shaders |
-| [Game UI Controls](tutorials/game_ui_controls.md) | Using the 16 Game UI drag-and-drop controls (InventoryGrid, StatBar, HUDCounter, etc.) |
+| [Game UI Controls](tutorials/game_ui_controls.md) | Guide to the documented game UI controls and their use. |
 | [Tutorials Index](../tutorials/README.md) | Master tutorial listing — 20 tutorials from Hello World to Advanced Game Dev |
 
 ---
@@ -199,7 +199,7 @@ Coming from VB6, VBA, or another language? These guides help you transition.
 | [Migration Guide](guides/MIGRATION_GUIDE.md) | Gradual migration from classic VB6 syntax to modern VisualGasic |
 | [VB6 legacy import policy](guides/IMPORTING_VB6.md) | Language compatibility vs **retired** bulk `.vbp`/`.frm` importer; optional community plugin |
 | [VB6 Features Implementation](reference/VB6_FEATURES_IMPLEMENTATION.md) | VB6 advanced feature compatibility — Class modules, Property Get/Let, Collections, Error handling |
-| [VG Advantages over GDScript](guides/VG_ADVANTAGES_OVER_GDSCRIPT.md) | **19 capabilities** VG has that GDScript does not (Form Designer, JIT, GPU, REPL, threading, null safety, FFI) |
+| [VG Advantages over GDScript](guides/VG_ADVANTAGES_OVER_GDSCRIPT.md) | Selected language and tooling differences; check status and limitations for each item |
 
 ---
 
@@ -291,7 +291,7 @@ Internal docs for contributors and maintainers.
 | **v5.3.0-Beta7** | [RELEASE_NOTES_5.3.0-Beta7.md](../RELEASE_NOTES_5.3.0-Beta7.md) | Bracket array indexing fix, CI `.vg` regression gate, ByRef array slots, Narcea scaffold hardening. |
 | **v5.3.0-Beta5** | [RELEASE_NOTES_5.3.0-Beta5.md](../RELEASE_NOTES_5.3.0-Beta5.md) | Native Script editor crash fix, VB6 Enter/block closing, keyword auto-correct. |
 | **v5.2.0-Beta4** | [RELEASE_NOTES_v5.2.0-Beta4.md](release/RELEASE_NOTES_v5.2.0-Beta4.md) | Call-overhead campaign, native 6502 core, silent miscompilation fixes. |
-| **v5.2.0-Beta1** | [RELEASE_NOTES_v5.2.0-Beta1.md](release/RELEASE_NOTES_v5.2.0-Beta1.md) | **Android plugin** (GPS, step counter, permissions auto-wire), **Pass-6 namespace gap-fillers** (Camera/Crypto/Physics/Ray/Joypad/Sensor/Theme/Shader/Speaker), **358-entry Command Help DB** with see-also navigation, **AI correctness 100%** on Claude 4.5 + qwen2.5-coder:7b, Linux + Windows installers (macOS deferred). |
+| **v5.2.0-Beta1** | [RELEASE_NOTES_v5.2.0-Beta1.md](release/RELEASE_NOTES_v5.2.0-Beta1.md) | **Android plugin** (GPS, step counter, permissions auto-wire), **Pass-6 namespace gap-fillers** (Camera/Crypto/Physics/Ray/Joypad/Sensor/Theme/Shader/Speaker), **358-entry Command Help DB** with see-also navigation, 25/25 checker-accepted VG outputs in the recorded Claude 4.5 and qwen2.5-coder:7b test sets, Linux + Windows installers (macOS deferred). |
 | v5.1.0-rc.2 | [RELEASE_NOTES_v5.1.0-rc.2.md](release/RELEASE_NOTES_v5.1.0-rc.2.md) | **Welcome shell loading overhaul** (always-on-top fullscreen cover + circular spinner), **15 new Form Designer toolbox controls** (10 Standard + 5 Game UI: pixel/segmented/retro progress bars, badge, toggle switch, breadcrumbs, splits, …) |
 | v5.1.0-rc.1 | [RELEASE_NOTES_v5.1.0-rc.1.md](release/RELEASE_NOTES_v5.1.0-rc.1.md) | VGAssetBus/Broker/Registry, Default Editors UI, Command Palette MRU, External Watcher, Cross-asset rename rewriter, AGCK 8 templates, plugin capability lint |
 | v5.1.0-Beta1 | [RELEASE_NOTES_v5.1.0-Beta1.md](release/RELEASE_NOTES_v5.1.0-Beta1.md) | One-click installers (AppImage/EXE), unified ▶ Play menu, Form Designer as toggleable plugin |

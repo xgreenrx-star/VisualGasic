@@ -1,10 +1,10 @@
 # Signals and Events
 
-In Godot, nodes emit **signals** when something happens — a button is pressed, a timer finishes, a body enters an area. VisualGasic handles signals using **VB6-style auto-wiring**, making event handling as easy as naming a subroutine.
+Godot nodes emit **signals** when something happens — a button is pressed, a timer finishes, a body enters an area. VisualGasic supports VB-style handler-name auto-wiring for supported controls and signals, alongside Godot's normal editor and code-based connections.
 
 ## VB6-Style Auto-Wiring (Recommended)
 
-The simplest way to handle events in VisualGasic is **auto-wiring**: name your subroutine `ControlName_EventName()` and it's automatically connected.
+For supported controls, one option is **auto-wiring**: name a subroutine `ControlName_EventName()` and the plugin can connect the matching signal.
 
 ```vb
 ' Button click — just name it btnPlay_Click and it works
@@ -23,7 +23,7 @@ Sub txtName_Change()
 End Sub
 ```
 
-No signal wiring, no connection dialogs — just name the Sub and it's connected. This is how classic VB6 handles events, and VisualGasic brings the same approach to Godot.
+When the control and event match the supported naming convention, the connection can be inferred from the handler name. You can also create signal connections in Godot's Node dock or with `Connect` in code.
 
 ### Common Event Patterns
 
@@ -86,5 +86,5 @@ End Sub
 ## Next Steps
 
 - **[VisualGasic Language Reference](../VisualGasic_Language_Reference.md)** — Complete language manual
-- **[Controls Reference](../reference/CONTROLS_REFERENCE.md)** — All 40+ controls and their events
-- **[Builtin Functions Reference](../reference/BUILTIN_FUNCTIONS_REFERENCE.md)** — 122+ built-in functions
+- **[Controls Reference](../reference/CONTROLS_REFERENCE.md)** — Documented controls and their events
+- **[Builtin Functions Reference](../reference/BUILTIN_FUNCTIONS_REFERENCE.md)** — Built-in functions and statements

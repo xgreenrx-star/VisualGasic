@@ -2,11 +2,11 @@
 
 ## ⭐ Why VisualGasic?
 
-- [VG_ADVANTAGES_OVER_GDSCRIPT.md](guides/VG_ADVANTAGES_OVER_GDSCRIPT.md) - **19 capabilities VG has that GDScript does not** (Form Designer, JIT, GPU, REPL, threading, null safety, FFI, and more)
+- [VG_ADVANTAGES_OVER_GDSCRIPT.md](guides/VG_ADVANTAGES_OVER_GDSCRIPT.md) - Selected language and tooling differences; verify each feature's status before relying on it
 
 ## Getting Started
 
-- [QUICK_START.md](getting_started/QUICK_START.md) - **Fast path** — forms, 2D games, Narcea
+- [QUICK_START.md](getting_started/QUICK_START.md) - Godot editor workflows for UI, 2D games, and optional Narcea assistance
 - [GET_STARTED.md](guides/GET_STARTED.md) - Installers (v5.8.2-beta.3), first script, learning paths
 - [Introduction](getting_started/introduction.md) - What is VisualGasic? Why use it?
 - [Installation](getting_started/installation.md) - Install scripts, manual setup, `vg` CLI
@@ -29,7 +29,7 @@
 
 ### Core Features
 - [BUILTIN_FUNCTIONS_REFERENCE.md](reference/BUILTIN_FUNCTIONS_REFERENCE.md) - Built-in functions (Print, Input, MsgBox, etc.)
-- [CONTROLS_REFERENCE.md](reference/CONTROLS_REFERENCE.md) - **Complete toolbox controls reference** (40+ controls, Visual Gasic IDE properties)
+- [CONTROLS_REFERENCE.md](reference/CONTROLS_REFERENCE.md) - Toolbox controls and VisualGasic-specific properties
 - [GODOT_FUNCTIONS_REFERENCE.md](reference/GODOT_FUNCTIONS_REFERENCE.md) - Godot integration functions (incl. **v4.x–v5.1 namespace wrappers**: Camera, Sound, Speaker, Animation, Physics, Ray, Cell, Nav, Screen, Joypad, Sensor, Permission, GPS, Steps, Crypto, Theme, Shader, Material, Skeleton, Bone, Video, JS)
 - [commands.md](reference/commands.md) - Concise command reference (control flow + Godot namespace wrappers table)
 - [GODOT_QUICK_REF.md](reference/GODOT_QUICK_REF.md) - Quick reference for Godot features
@@ -37,15 +37,15 @@
 - [VB6_FEATURES_IMPLEMENTATION.md](reference/VB6_FEATURES_IMPLEMENTATION.md) - VB6 feature compatibility
 
 ### Editor Features
-- [VG_IDE_ALPHA.md](manual/VG_IDE_ALPHA.md) - **VG IDE shell & Form Designer — experimental Alpha** (scope vs v6.0, enable flags, floating code editor)
+- [VG_IDE_ALPHA.md](manual/VG_IDE_ALPHA.md) - **VG IDE shell & Form Designer — experimental Alpha** (scope, enable setting, floating code editor)
 - [CODE_EDITOR.md](manual/CODE_EDITOR.md) - **Code Editor Manual** (right-click context menu, Go To Definition, Find References, File path submenu, Surround With — canonical match for `vg_code_edit.gd`)
-- [ide_tools.md](manual/ide_tools.md) - **Complete IDE tools guide** (Watch Window, Alignment, IntelliSense, Debugging, Linting, Snippets, Themes, **VG Panels** bottom strip: Immediate, Output, Errors, Vibe Code)
+- [ide_tools.md](manual/ide_tools.md) - IDE tools guide (Watch Window, Alignment, IntelliSense, debugging, linting, snippets, themes, and VG panels)
 - [ide_tools.md#causal-chain-static-analysis-v54](manual/ide_tools.md#causal-chain-static-analysis-v54) - **Causal Chain** — static event→Sub→Call report (Code Navigator button, Context Rail preview, C++ AST API)
 - [ide_tools.md#errors-panel](manual/ide_tools.md#errors-panel) - **Errors panel** — debounced `vg_validate_code` while editing `.vg` in Godot Script or VG Code Editor
 - [ide_tools.md#profiler-panel-experimental](manual/ide_tools.md#profiler-panel-experimental) - **Profiler Panel (experimental)** — hot-path timing, counters (`vg/enable_experimental_plugins`)
 - [ide_tools.md#controls-panel-controls-inspector--experimental--mothballed](manual/ide_tools.md#controls-panel-controls-inspector--experimental--mothballed) - **Controls Panel (mothballed)** — form control inspector at breakpoints, legacy IDE only
 - [ide_tools.md#packages-panel-vg-packages--experimental--mothballed](manual/ide_tools.md#packages-panel-vg-packages--experimental--mothballed) - **VG Packages Panel (mothballed)** — CLI/`vg_packages/` still supported; GUI legacy IDE only
-- [ide_tools.md#ai-help-panel](manual/ide_tools.md#ai-help-panel) - **Vibe Code panel** — in-editor AI assistant (Ollama / OpenAI / Claude / Gemini) with VG-aware prompt, Explain Error / Explain Code / Translate presets
+- [ide_tools.md#ai-help-panel](manual/ide_tools.md#vibe-code-panel) - **Vibe Code panel** — in-editor AI assistant (Ollama / OpenAI / Claude / Gemini) with VG-aware prompt, Explain Error / Explain Code / Translate presets
 - [NARCEA_LIVE_DEBUG_CAPTURE.md](development/NARCEA_LIVE_DEBUG_CAPTURE.md) - **Narcea Live Debug Capture** — opt-in viewport snapshots + debug JSON for Vibe Code (implemented; privacy, MCP, phases A–D)
 - [IDE_SHORTCUTS.md](manual/IDE_SHORTCUTS.md) - **Keyboard shortcuts & features quick-reference** (canvas, menus, properties, code editor)
 - [SPRITE_EDITOR_MANUAL.md](manual/SPRITE_EDITOR_MANUAL.md) - **Sprite Editor Manual** (19 drawing tools, 9 retro palettes, layers with blend modes, animation frames with tags, system clipboard, selection transforms, gradient, outline, reference layers, tiled preview, [inline `*Sprite` Data create/save](manual/SPRITE_EDITOR_MANUAL.md#inline-sprite-data))
@@ -70,7 +70,7 @@
 - [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md) - **System Integration Reference** (FFI, ODBC, Crypto, XML, ZIP, Async, Packages, System Info, Signals, Permissions, Memory, IPC, Android, **Python Bridge + typed msgpack C2**)
 - [python_bridge_v6_minimal_spec.md](python_bridge_v6_minimal_spec.md) - Python bridge wire protocol, project settings, acceptance checklist
 - [vm_tagged_stack_migration.md](vm_tagged_stack_migration.md) - Tagged operand-stack prototype (opt-in build; not pursued for shipping)
-- [VisualGasic_Language_Reference.md](VisualGasic_Language_Reference.md) - **Complete language reference** (7000+ lines, incl. v4.x–v5.1 Godot namespace wrappers)
+- [VisualGasic_Language_Reference.md](VisualGasic_Language_Reference.md) - Language syntax and API reference
 - [WINFORMS_FORM_GUIDE.md](WINFORMS_FORM_GUIDE.md) - WinForms-style form development
 - [BUILTINS.md](BUILTINS.md) - Built-in functions overview
 
@@ -236,20 +236,12 @@
 - [TODO_VG_DEBUGGING.md](development/TODO_VG_DEBUGGING.md) - Debugging system implementation
 
 ### Release Notes
-- [CHANGELOG.md](../CHANGELOG.md) - Full change log
-- [RELEASE_NOTES_v5.5.0-beta2.md](../RELEASE_NOTES_v5.5.0-beta2.md) - **v5.5.0-beta2 (latest)** — Narcea Live Debug Capture, `samples/` layout, Brotato3D, Connect/lambda/autoload
-- [RELEASE_NOTES_v5.5.0-beta1.md](../RELEASE_NOTES_v5.5.0-beta1.md) - v5.5.0-beta1 — GRAVEN v6 slice preview, Restore/Include/Shader fixes
-- [RELEASE_NOTES_v5.4.0-beta2.md](../RELEASE_NOTES_v5.4.0-beta2.md) - v5.4.0-beta2 — Buffer type, `Let` block scope, Narcea Tier A/B, Python typed msgpack
-- [RELEASE_NOTES_v5.4.0-beta1.md](../RELEASE_NOTES_v5.4.0-beta1.md) - v5.4.0-beta1 — 12/12 compute + 9/9 draw, FunctionCall inlining, Beta Showcase, 891/891 tests
-- [RELEASE_NOTES_5.3.0-Beta7.md](../RELEASE_NOTES_5.3.0-Beta7.md) - v5.3.0-Beta7 — bracket indexing fix, CI `.vg` regression gate, ByRef array slots, Narcea scaffold hardening
-- [RELEASE_NOTES_v5.2.0-Beta4.md](../RELEASE_NOTES_v5.2.0-Beta4.md) - v5.2.0-Beta4 — call-overhead campaign, 6502 core, miscompilation fixes
-- [RELEASE_NOTES_v5.2.0-Beta1.md](../RELEASE_NOTES_v5.2.0-Beta1.md) - v5.2.0-Beta1 — Android plugin, Pass-6 verbs, 358-entry Command Help, 100% AI correctness
-- [RELEASE_NOTES_v5.1.0-rc.2.md](../RELEASE_NOTES_v5.1.0-rc.2.md) - v5.1.0-rc.2
-- [RELEASE_NOTES_v5.1.0-rc.1.md](../RELEASE_NOTES_v5.1.0-rc.1.md) - v5.1.0-rc.1 — Fix-with-AI diff repair, AI voice mode
-- [RELEASE_NOTES_v5.1.0-Beta1.md](../RELEASE_NOTES_v5.1.0-Beta1.md) - v5.1.0-Beta1
-- [RELEASE_NOTES_v5.0.1-beta5.md](../RELEASE_NOTES_v5.0.1-beta5.md) - v5.0.1-beta5
-- [RELEASE_NOTES_v5.0.1-beta1.md](../RELEASE_NOTES_v5.0.1-beta1.md) - v5.0.1-beta1
-- [RELEASE_NOTES_v4.4.0-rc5.md](../RELEASE_NOTES_v4.4.0-rc5.md) - v4.4.0-rc5
+- [CHANGELOG.md](../CHANGELOG.md) - Release history
+- [RELEASE_NOTES_v5.8.2-beta.3.md](../RELEASE_NOTES_v5.8.2-beta.3.md) - Current public beta; list-lookup and Godot object-construction fixes
+- [RELEASE_NOTES_v5.8.2-beta.2.md](../RELEASE_NOTES_v5.8.2-beta.2.md) - `GoTo`/`Finally`, array parameters, and integer-array behavior
+- [RELEASE_NOTES_v5.8.2-beta.1.md](../RELEASE_NOTES_v5.8.2-beta.1.md) - Semantic-fuzzer fixes
+- [RELEASE_NOTES_v5.8.1-beta.1.md](../RELEASE_NOTES_v5.8.1-beta.1.md) - Runtime correctness fixes
+- [RELEASE_NOTES_v5.8.0-beta.1.md](../RELEASE_NOTES_v5.8.0-beta.1.md) - VM, JIT, and correctness fixes
 - Older release notes: see git tags / [GitHub Releases](https://github.com/xgreenrx-star/VisualGasic/releases)
 
 ### Development
@@ -335,16 +327,13 @@
 
 ## Examples
 
-Located in [examples/](../examples/) directory:
-- Basic examples - Simple programs to learn the language
-- Intermediate examples - More complex applications
-- Advanced examples - Advanced techniques and integrations
+Godot projects and focused feature examples live in [`samples/`](../samples/) and [`corpus/`](../corpus/). Follow each project's README for setup and run instructions.
 
 ## Tests
 
 Located in [tests/](../tests/) directory:
 - Unit tests - Individual component tests
-- Integration tests - Full system tests (26/26 passing)
+- Integration tests - Full-system checks (see the repository test instructions for current results)
 - Benchmarks - Performance benchmarks
 
 ## Quick Links
@@ -353,7 +342,7 @@ Located in [tests/](../tests/) directory:
 1. Read [README.md](../README.md)
 2. Follow [GET_STARTED.md](guides/GET_STARTED.md)
 3. Review [BUILTIN_FUNCTIONS_REFERENCE.md](reference/BUILTIN_FUNCTIONS_REFERENCE.md)
-4. Try examples in [examples/](../examples/)
+4. Explore projects in [samples/](../samples/) and [corpus/](../corpus/)
 
 ### For VB6/VBA Users
 1. Read [MIGRATION_GUIDE.md](guides/MIGRATION_GUIDE.md)

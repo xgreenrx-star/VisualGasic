@@ -311,12 +311,9 @@ This document describes all controls available in the VisualGasic Toolbox.
 - [Custom Controls](#custom-controls)
 
 
-Every standard control now includes a **VB6 wrapper script** that adds VB6-compatible
-property names, method names, and event signals on top of the native Godot node.
-You can use either the VB6 names or the native Godot names — both work.
+Several standard controls include **VB6 wrapper scripts** that add compatible property names, methods, and signals on top of native Godot nodes. Other toolbox entries use their own prototypes or native APIs. Use the names supported by the particular control.
 
-> **Note:** The wrapper scripts only *add* the VB6 API layer.  All underlying Godot
-> functionality is fully preserved and accessible.
+> **Note:** Wrapped controls remain Godot nodes and can use their native APIs as well as the wrapper's documented aliases.
 
 ---
 
@@ -1031,8 +1028,8 @@ Shape3.FillColor = Color(0.2, 0.8, 0.2)
 - `TileSet` — Tile definitions
 
 **Methods:**
-- `SetCell(x, y, tile)` — Set tile at position
-- `GetCell(x, y)` — Get tile at position
+- `SetCell(Vector2i(x, y), sourceId, atlasCoords [, alternativeTile])` — Set a cell
+- `GetCellSourceId(Vector2i(x, y))` — Get its source ID (`-1` for an empty cell)
 
 ---
 
@@ -1161,7 +1158,7 @@ These controls are available via **Project > Visual Gasic Components...**
 **Description:** Month/date picker calendar control.
 
 **Properties:**
-- `Value` — Currently selected date (as string "YYYY-MM-DD")
+- `Value` — Currently selected date (as string "MM/DD/YYYY", or empty if none)
 - `Year` — Current year
 - `Month` — Current month (1-12)
 - `FirstDayOfWeek` — Week start day (0=Sunday, 1=Monday)
@@ -1258,12 +1255,11 @@ All 10 wrapper scripts are located in `addons/visual_gasic/`:
 | `vg_shape.gd` | ColorRect | Shape |
 | `vg_progress_bar.gd` | ProgressBar | ProgressBar |
 
-Each prototype `.tscn` in `addons/visual_gasic/prototypes/` references its wrapper script.
-When you drag a control from the Toolbox onto the form, the wrapper is automatically attached.
+The relevant wrapped prototypes in `addons/visual_gasic/prototypes/` reference their wrapper scripts. Other prototypes need not use one of these wrappers.
 
 ### Common Properties (all wrapped controls)
 
-Every wrapped control has `Tag` (general-purpose string storage, VB6 convention).
+Wrapped controls commonly expose `Tag` for general-purpose data; check the specific wrapper or runtime alias for the control in use.
 
 The C++ runtime provides **62 aliased VB6 properties** on form controls at runtime.
 The full reference with code examples is in **[Runtime Properties Reference](RUNTIME_PROPERTIES_REFERENCE.md)**.
@@ -1337,7 +1333,7 @@ Colors can be entered as:
 
 ### Common Properties (All Controls)
 
-These properties appear for every control type.
+These properties are applicable to controls that support the corresponding Godot property or behavior.
 
 #### (Name) — *always first*
 

@@ -30,12 +30,13 @@ AGCK appears as a single **🕹️ AGCK** button in the VG IDE toolbar.  Click i
 ## Quick Start
 
 1. **Open VisualGasic** in Godot 4.6.1+.
-2. Click the **🕹️ AGCK** button in the toolbar.
-3. You'll see five tabs.  Start with **Game Settings** to name your game and set up physics.
-4. Switch to **Actors** to define your player character and enemies.
-5. Use **Sounds** to create 8-bit sound effects.
-6. Design screens in the **Levels** tab — paint blocks and place actors.
-7. When ready, go to **Build** and click **🔨 BUILD GAME**.
+2. Enable the plugin under **Project → Project Settings → Vg → Plugins → Agck** (`vg/plugins/agck = true`).
+3. Click the **🕹️ AGCK** button in the toolbar.
+4. You'll see five tabs. Start with **Game Settings** to name your game and set up physics.
+5. Switch to **Actors** to define your player character and enemies.
+6. Use **Sounds** to create 8-bit sound effects.
+7. Design screens in the **Levels** tab — paint blocks and place actors.
+8. When ready, go to **Build** and click **🔨 BUILD GAME**.
 
 To return to the normal VG IDE, click any other toolbar button (Form, Code, 3D, 2D, Sprite) or press **F7** to toggle back to the code/form view.
 
@@ -636,10 +637,10 @@ The VisualGasic AGCK plugin is inspired by the 1988 Commodore 64 *Arcade Game Co
 
 | File | Lines | Description |
 |------|-------|-------------|
-| `plugins/agck/plugin.cfg` | — | Plugin discovery configuration |
-| `plugins/agck/agck_plugin.gd` | ~200 | Main plugin: TabContainer with 5 sub-editors, save/load, data flow |
-| `plugins/agck/agck_game_settings.gd` | ~384 | Game Settings: physics, screen, lives, controls, FX channels |
-| `plugins/agck/agck_actor_editor.gd` | ~581 | Actor Editor: 16 actors, 5 types, collision, AI, sound, FX |
-| `plugins/agck/agck_sound_editor.gd` | ~340 | Sound Editor: 8 slots, 2 voices + filter, bar-graph, 4 waveforms |
-| `plugins/agck/agck_level_editor.gd` | ~400 | Level Editor: 50 levels, 20×12 grid, 7 block types, actor placement |
-| `plugins/agck/agck_game_builder.gd` | ~280 | Game Builder: build targets, splash screen, build log |
+| `addons/visual_gasic/plugins/agck/plugin.cfg` | — | Plugin discovery configuration |
+| `addons/visual_gasic/plugins/agck/agck_plugin.gd` | — | Main plugin: TabContainer with sub-editors, save/load, and data flow |
+| `addons/visual_gasic/plugins/agck/agck_game_settings.gd` | — | Game Settings: physics, screen, lives, controls, and FX channels |
+| `addons/visual_gasic/plugins/agck/agck_actor_editor.gd` | — | Actor Editor: actors, collision, AI, animation, and sound |
+| `addons/visual_gasic/plugins/agck/agck_sound_editor.gd` | — | Sound Editor: waveform synthesis and bar-graph sequencing |
+| `addons/visual_gasic/plugins/agck/agck_level_editor.gd` | — | Level Editor: tile grid, actor placement, and level data |
+| `addons/visual_gasic/plugins/agck/agck_game_builder.gd` | — | Game Builder: build targets, preview, and build log |

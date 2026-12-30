@@ -1,10 +1,10 @@
 # VisualGasic Modern Features Guide
 
-This document describes all the modern features added to VisualGasic to improve upon classic VB6 syntax.
+This document describes selected modern syntax features and their current support status.
 
 ## Overview
 
-VisualGasic now includes modern language features that make code more concise, readable, and expressive while maintaining full backward compatibility with VB6 code.
+VisualGasic now includes modern language features that make code more concise, readable, and expressive alongside supported VB-inspired syntax; compatibility is not complete.
 
 ## 1. String Interpolation
 
@@ -34,7 +34,8 @@ Print "Hello, " & name & "! You are " & age & " years old."
 
 ## 2. Null-Coalescing Operator (??)
 
-**Status**: ✅ Fully implemented  
+**Status**: ⚠️ Runs through the AST fallback; not supported by the default bytecode path
+
 **Syntax**: `value ?? default_value`
 
 Returns the left operand if it's not null, otherwise returns the right operand.
@@ -62,7 +63,7 @@ End If
 **Implementation Details**:
 - Tokenizer recognizes `??` as two-character operator
 - Parser adds it as a precedence level between logical OR and AND
-- Runtime checks if left operand is `Variant::NIL`, returns right if true
+- The runtime example passes, but the default bytecode compiler reports `Unsupported binary op ??` and falls back to AST execution
 
 ## 3. Elvis Operator (?.)
 
@@ -297,31 +298,21 @@ End Function)
 - Reduce supports optional initial value (2 or 3 arguments)
 - Works with all lambda forms: `Fn`, `Lambda`, `Function`, `Sub`, block lambdas
 
-## 5. Range Operator (..)
+## 5. Range Operator: Not Currently Supported
 
-**Status**: ✅ Fully implemented  
-**Syntax**: `start..end`
+**Status**: ❌ The current tested build does not parse range expressions
 
-Creates a range of integers from start to end (inclusive).
+**Intended syntax**: `start..end`
+
+Both `1..10` and `1 .. 10` currently produce parser errors (the dot is read as member access). Use a `For...Next` loop to populate an array instead:
 
 ```vb
-' Create array of numbers 1 to 10
-Dim numbers = 1..10
-
-' Reverse range
-Dim countdown = 10..1
-
-' Can be used in loops (future enhancement)
-For Each n In 0..9
-    Print n
+Dim numbers(9) As Integer
+Dim i As Integer
+For i = 0 To 9
+    numbers(i) = i + 1
 Next
 ```
-
-**Implementation Details**:
-- Tokenizer recognizes `..` as two-character operator
-- Parser creates `RangeNode` with start and end expressions
-- Runtime evaluates to an `Array` containing integers from start to end
-- Supports both ascending and descending ranges
 
 ## 6. Modern Type Aliases
 
@@ -361,39 +352,18 @@ Dim flag As Bool          ' Boolean
 
 ## 7. Using Statement
 
-**Status**: ✅ Fully implemented  
-**Syntax**: 
-```vb
-Using variable = resource_expression
-    ' ... use resource ...
-End Using  ' Automatically disposed
-```
-
-Automatic resource management with guaranteed cleanup.
+**Status**: Not supported. `Using … End Using` is not parsed by the current VisualGasic compiler. Close resources explicitly with the API's supported cleanup method.
 
 ```vb
-' Modern: Automatic file closing
-Using file = FileAccess.Open("data.txt", FileAccess.READ)
+Dim file = FileAccess.Open("data.txt", FileAccess.READ)
+If Not IsNull(file) Then
     Dim content = file.GetAsText()
     Print content
-End Using  ' file.close() called automatically
-
-' Traditional:
-Dim file
-file = FileAccess.Open("data.txt", FileAccess.READ)
-Dim content = file.GetAsText()
-Print content
-file.Close()  ' Must remember to close
+    file.Close()
+End If
 ```
 
-**Implementation Details**:
-- `Using` keyword added to tokenizer
-- Parser creates `UsingStatement` with variable name, resource expression, and body
-- Runtime executes body, then automatically calls:
-  1. `close()` / `Close()` if method exists
-  2. `dispose()` / `Dispose()` if method exists
-  3. `queue_free()` for Godot nodes
-- Variable is removed from scope after cleanup
+Check the return value and follow the relevant API's lifetime requirements. Do not rely on automatic disposal or scope-based cleanup.
 
 ## 8. Array Literals
 
@@ -646,14 +616,14 @@ End Class
 | Feature | Status | Parser | Runtime | Notes |
 |---------|--------|--------|---------|-------|
 | String Interpolation ($"...") | ✅ Ready | ✅ | ✅ | Fully functional |
-| Null-Coalescing (??) | ✅ Complete | ✅ | ✅ | Production ready |
+| Null-Coalescing (??) | ⚠️ AST fallback | ✅ | ✅ | Runtime works; default bytecode compiler falls back to AST |
 | Elvis Operator (?.) | ✅ Complete | ✅ | ✅ | Null-safe navigation |
 | Lambda Expressions | ✅ Complete | ✅ | ✅ | All 4 syntax forms |
 | Block Lambdas | ✅ Complete | ✅ | ✅ | Multi-statement bodies |
 | Functional Builtins | ✅ Complete | ✅ | ✅ | Map/Filter/Reduce/Any/All/Find |
-| Range Operator (..) | ✅ Complete | ✅ | ✅ | Creates arrays |
+| Range Operator (..) | ❌ Not supported | ❌ | ❌ | `1..10` currently fails to parse; use `For...Next` |
 | Modern Type Aliases | ⚠️ Keywords only | ⚠️ | ⚠️ | Needs mapping |
-| Using Statement | ✅ Complete | ✅ | ✅ | Auto-dispose |
+| Using Statement | ❌ Not supported | ❌ | ❌ | Close resources explicitly |
 | Array Literals [...] | ✅ Complete | ✅ | ✅ | Production ready |
 | Dict Literals {...} | ✅ Complete | ✅ | ✅ | Production ready |
 | Short-Circuit IIf | ✅ Complete | ✅ | ✅ | Safe branch eval |
@@ -677,7 +647,7 @@ Legend:
 
 ## Testing
 
-See [examples/test_modern_features.vg](../examples/test_modern_features.vg) for comprehensive examples and testing.
+See [examples/test_modern_features.vg](../../tests/test_modern_features.vg) for comprehensive examples and testing.
 
 ## Backward Compatibility
 
@@ -694,8 +664,7 @@ All modern features are **additive** - existing VB6 code continues to work witho
 
 ---
 
-**Last Updated**: February 2026  
-**VisualGasic Version**: 2.10.0
+Feature support can change between releases; check the current release notes and test code in the target Godot version.
 
 ---
 

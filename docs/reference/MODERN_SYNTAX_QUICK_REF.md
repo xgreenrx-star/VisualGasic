@@ -128,8 +128,8 @@ Dim arr = [1, 2, 3]
 ' Traditional
 Dim dict As Object
 Set dict = CreateObject("Scripting.Dictionary")
-dict("name") = "John"
-dict("age") = 30
+dict.Add "name", "John"
+dict.Add "age", 30
 
 ' Modern ✅
 Dim dict = {"name": "John", "age": 30}
@@ -161,6 +161,10 @@ End If
 value = obj?.Property?.SubProperty
 ```
 
+When converting a chained optional access with `CStr`, assign the result to a
+variable first; directly calling `CStr(obj?.Property?.SubProperty)` can crash the
+current runtime.
+
 ### String Building
 ```vb
 ' Traditional
@@ -174,26 +178,30 @@ Print $"Hello, {name}! You are {age} years old."
 ```vb
 ' Traditional
 Dim file
-file = FileAccess.Open("data.txt")
+file = FileAccess.Open("user://data.txt", FileAccess.READ)
 ' ... use file ...
 file.Close()  ' Must remember!
 
-' Modern ✅
-Using file = FileAccess.Open("data.txt")
-    ' ... use file ...
-End Using  ' Auto-closed
+' Using ... End Using is not parsed. Close resources explicitly.
+Dim inputFile = FileAccess.Open("user://data.txt", FileAccess.READ)
+If Not IsNull(inputFile) Then
+    ' ... use inputFile ...
+    inputFile.Close()
+End If
 ```
 
 ### Range Generation
 ```vb
 ' Traditional
+Dim arr(9) As Integer
 Dim i As Integer
 For i = 1 To 10
     arr(i-1) = i
 Next
 
-' Modern ✅
-Dim arr = 1..10
+' Inclusive Range builtin
+Dim sequence = Range(1, 10)
+Dim countdown = Range(10, 1, -1)
 ```
 
 ---
@@ -204,10 +212,13 @@ Dim arr = 1..10
 |----------|------|---------|-------------|
 | `??` | Null-coalescing | `x ?? y` | Returns x if not null, else y |
 | `?.` | Elvis | `obj?.prop` | Safe navigation, returns null if obj is null |
-| `..` | Range | `1..10` | Creates array [1,2,3,4,5,6,7,8,9,10] |
-| `=>` | Lambda arrow | `(a,b) => a+b` | Lambda expression (optional) |
+| `=>` | Lambda arrow | `Lambda(a,b) => a+b` | Introduces a lambda expression body |
 | `[...]` | Array literal | `[1, 2, 3]` | Creates array inline |
 | `{...}` | Dict literal | `{"key": val}` | Creates dictionary inline |
+
+The `..` range operator is not parsed. Use `Range(start, end[, step])` or a
+`For...Next` loop instead. `Range` includes the end when reached; its default
+step is `1`, so specify a negative step for descending sequences.
 
 ---
 
@@ -215,33 +226,36 @@ Dim arr = 1..10
 
 | Keyword | Purpose | Example |
 |---------|---------|---------|
-| `Lambda` | Anonymous function | `Lambda(x) => x * 2` || `Fn` | Lambda shorthand | `Fn(x) x * x` |
+| `Lambda` | Anonymous function | `Lambda(x) => x * 2` |
+| `Fn` | Lambda shorthand | `Fn(x) x * x` |
 | `Function` | Lambda (VB.NET style) | `Function(x) x * 3` |
-| `Erase` | Clear/reset array | `Erase myArray` || `Using` | Resource management | `Using f = Open(...) ... End Using` |
+| `Erase` | Clear/reset array | `Erase myArray` |
 | `Class` | Define a class | `Class Person ... End Class` |
 | `New` | Create instance | `Dim p = New Person` |
 | `Property` | Property accessor | `Property Get/Let/Set` |
 | `Map` | Transform array | `Map(arr, Fn(x) x*2)` |
 | `Filter` | Filter array | `Filter(arr, Fn(x) x>0)` |
 | `Reduce` | Fold array | `Reduce(arr, Fn(a,b) a+b, 0)` |
-| `Int32` | 32-bit integer type | `Dim x As Int32` |
-| `Int64` | 64-bit integer type | `Dim big As Int64` |
-| `Float32` | Single-precision float | `Dim f As Float32` |
-| `Float64` | Double-precision float | `Dim d As Float64` |
+| `Int32` | Integer type annotation | `Dim x As Int32` |
+| `Int64` | Integer type annotation | `Dim big As Int64` |
+| `Float32` | Floating-point type annotation | `Dim f As Float32` |
+| `Float64` | Floating-point type annotation | `Dim d As Float64` |
 | `Bool` | Boolean type | `Dim flag As Bool` |
 
 ---
 
 ## Type Aliases (Clear vs Confusing)
 
-| Modern (Clear) | VB6 (Confusing) | Size |
+| Modern spelling | VB6 spelling | Intended meaning |
 |----------------|-----------------|------|
-| `Int16` | `Integer` | 16-bit signed |
-| `Int32` | `Long` | 32-bit signed |
-| `Int64` | `LongLong` | 64-bit signed |
-| `Float32` | `Single` | 32-bit float |
-| `Float64` | `Double` | 64-bit float |
+| `Int16` | `Integer` | Integer type name; check runtime behavior before relying on fixed-width overflow |
+| `Int32` | `Long` | Integer type name |
+| `Int64` | `LongLong` | Integer type name |
+| `Float32` | `Single` | Floating-point type name |
+| `Float64` | `Double` | Floating-point type name |
 | `Bool` | `Boolean` | True/False |
+
+These annotations do not by themselves guarantee VB6-style fixed-width overflow or single-precision storage. For example, current runtime values annotated `Int32` and `Float32` can retain a value above 32-bit signed range and double-precision digits, respectively.
 
 ---
 
@@ -265,16 +279,18 @@ Dim safe = maybeNull ?? "default"
 Dim value = obj?.Property?.Value
 
 ' Ranges ✅
-Dim range = 1..10
-Dim countdown = 10..1
+Dim sequence = Range(1, 10)
+Dim countdown = Range(10, 1, -1)
 
 ' String Interpolation ✅
 Dim msg = $"Hello {name}, you are {age} years old"
 
-' Resource Management ✅
-Using file = FileAccess.Open("data.txt")
-    Print file.GetAsText()
-End Using
+' Resource Management: close explicitly
+Dim inputFile = FileAccess.Open("user://data.txt", FileAccess.READ)
+If Not IsNull(inputFile) Then
+    Print inputFile.GetAsText()
+    inputFile.Close()
+End If
 
 ' Lambda Expressions ✅
 Dim add = Lambda(a, b) => a + b
@@ -310,8 +326,8 @@ p.Name = "Alice"
 p.Greet()
 
 ' Erase ✅
-Dim data = [1, 2, 3]
-Erase data
+Dim myArray = [1, 2, 3]
+Erase myArray
 
 ' Modern Types (keywords only) ⚠️
 Dim count As Int32
@@ -344,14 +360,14 @@ Dim price As Float32
 - Avoiding deep null checks
 
 ### Use Using When:
-- Opening files
-- Database connections
-- Any disposable resource
+
+`Using ... End Using` is not currently parsed. Close resources explicitly; use `Try`/`Finally` when cleanup must also run after an error.
 
 ### Use Ranges When:
-- Generating sequences
-- Loop iteration ranges
-- Array slicing operations
+- Generating inclusive sequences with `Range(start, end[, step])`
+- Iterating over a generated sequence with `For Each`
+
+For array slicing, use `Slice(array, start, end)` instead.
 
 ### Use Classes When:
 - Encapsulating related data and behavior
@@ -392,7 +408,7 @@ End If
 
 **Quick Start**: Try array literals and null-coalescing first - they're the easiest wins!
 
-**Reference**: See [MODERN_FEATURES.md](MODERN_FEATURES.md) for full documentation.
+**Reference**: See [Language Reference](../VisualGasic_Language_Reference.md) for full documentation.
 
 ---
 

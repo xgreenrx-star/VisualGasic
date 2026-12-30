@@ -2,83 +2,38 @@
 
 ## What is VisualGasic?
 
-**VisualGasic** is a modern programming language and **Godot 4.6.1+ extension** with VB6-style `.vg` scripting, a JIT-compiled bytecode engine, and rich **editor integration** (Code Navigator, Narcea Vibe Code, debugging). A **legacy Form Designer / standalone VG IDE layout** remains available as **experimental Alpha** — see [VG IDE Alpha](../manual/VG_IDE_ALPHA.md). For v6.0, the supported path is **Godot’s editor** plus optional **UI Forms** on the 2D viewport.
+**VisualGasic** is a scripting language for Godot 4.6.1+ with VB-inspired syntax. Its `.vg` scripts attach to Godot nodes and work with the usual Godot scene, resource, import, editor, and export workflows. The language includes selected VB-style conveniences and integrates with Godot's editor; the legacy Form Designer and standalone shell are experimental Alpha. See [VG IDE Alpha](../manual/VG_IDE_ALPHA.md) for its scope and enable setting.
 
-> **VisualGasic is not a VB6 clone.** It is a modern, forward-looking language that draws inspiration from VB6's approachable syntax and ease of learning, while introducing advanced features that go well beyond what VB6 ever offered. If you know VB6, you'll feel at home in minutes. If you're new to programming, you'll find VG one of the easiest languages to learn.
-
-> **Forms status (v5.6 → v6.0):** Prefer **Godot’s editor** with floating VG panels (Toolbox, Code Navigator, Properties, Vibe Code). The classic **Form Designer** / standalone shell is **experimental Alpha** ([VG IDE Alpha](../manual/VG_IDE_ALPHA.md)). **UI Forms** (WYSIWYG on the 2D viewport) is also experimental via **Project Settings → `vg/enable_experimental_plugins`**. Hybrid pattern: menu/UI scene + separate Node2D game scene — [Menu Form + Node2D Game](../guides/MENU_FORM_AND_2D_GAME.md).
-
----
+> **VisualGasic is not a VB6 clone.** Existing VB6 projects are not drop-in compatible. Port code selectively and check the [migration guide](../guides/MIGRATION_GUIDE.md) and [known issues](../KNOWN_ISSUES.md).
 
 ## Why VisualGasic?
 
-### Godot editor integration (supported path)
+### Godot-first workflow
 
-VisualGasic extends **Godot 4.6.1+** instead of replacing it:
+Use Godot's native scene and resource workflow, including imported assets, editor-authored levels, nodes, signals, physics, and animation. The [Godot-authored platformer sample](../../samples/demos/2D_Games/Platformer_Godot/) demonstrates these tools with `.vg` scripts. DATA statements, BASIC-style drawing, and code-built scenes are optional approaches, not requirements.
 
-- **VGasic workspace** — Floating **Code Navigator**, **Properties**, **Toolbox**, and **Vibe Code (Narcea)** over the Script / 2D / 3D editors
-- **`.vg` code editor** — Syntax highlighting, IntelliSense (80+ function completions, 62+ VB6 property completions), snippets, Go To Definition — see [CODE_EDITOR.md](../manual/CODE_EDITOR.md)
-- **Immediate Window & debugger** — Breakpoints, Watch, Call Stack, Step Over/Into/Out, REPL while paused
-- **Narcea Vibe Code** — VG-aware assistant; optional **Live Debug Capture** while a game is running (local-only snapshots)
-- **Forms** — **UI Forms** on the 2D viewport (experimental) or the legacy **Form Designer** ([VG IDE Alpha](../manual/VG_IDE_ALPHA.md)); 40+ toolbox controls and VB6-style event handlers (`Sub btnPlay_Click()`)
+VisualGasic adds `.vg` script support and optional editor conveniences. Signal connections can be authored in Godot or handled with supported VG event-handler naming conventions; neither approach is mandatory.
 
-### ⚡ Performance
+### Language and editor features
 
-VisualGasic compiles to a **JIT-optimized bytecode engine** that outperforms GDScript in many benchmarks:
+VisualGasic uses VB-inspired syntax such as `Dim`, `Sub`, `If`, and `For`, with selected modern additions. Feature support varies by construct and context; use the [modern feature guide](../guides/MODERN_FEATURES.md) and [known issues](../KNOWN_ISSUES.md) rather than assuming full VB6 or VB.NET compatibility.
 
-- O(1) **StringName HashMap** dispatch for all 62 VB6 property aliases
-- **Computed-goto threaded interpreter** for the bytecode VM
-- **GPU computing** with 19 SIMD methods (vector math, reduction, element-wise ops)
-- **Real multithreading** with `Task.RunAsync`, `Parallel For`, and worker pools
+The plugin integrates with Godot's editor for VG scripting and related panels. Experimental or mothballed tools are identified in the [IDE status guide](../manual/VG_IDE_ALPHA.md).
 
-### 🚀 Rapid Application Development
+### Performance
 
-VisualGasic is built for **speed of development**:
+Performance depends on the workload and execution path. Consult the [published benchmark results](../../BENCHMARK_PUBLISHED_RESULTS.md) for measured workloads; microbenchmark results do not predict whole-game performance.
 
-- **Event-driven programming** — Write `Sub btnSave_Click()` and you're done. No signal wiring, no boilerplate.
-- **One-line controls** — `CreateButton "Play", 100, 50, "OnPlay"` creates a button at (100, 50) and wires `pressed` to `Sub OnPlay()` in one call.
-- **VB6 property aliases** — Use familiar names like `.Caption`, `.Text`, `.BackColor`, `.Visible` instead of memorizing Godot's API.
-- **122+ built-in functions** — String, math, file I/O, date/time, collections, JSON, regex, and more — all available without imports.
+### Example
 
-### 📖 Easy to Learn
-
-VisualGasic uses **English-like syntax** that reads almost like pseudocode:
+Attach a `.vg` script to a Godot node and use normal lifecycle methods:
 
 ```vb
-If score > 100 Then
-    MsgBox "You win!"
-End If
-
-For Each enemy In enemies
-    enemy.Health = enemy.Health - 10
-Next
+' Hello.vg
+Sub _Ready()
+    Print "Hello from VisualGasic"
+End Sub
 ```
-
-No curly braces, no semicolons, no indentation rules. Keywords like `Sub`, `End Sub`, `If`, `Then`, `For`, `Next` make the structure self-documenting.
-
-### 🔄 VB6 Compatibility
-
-Already know VB6, VBA, or VB.NET? Your existing knowledge transfers directly:
-
-- **Port VB6-style logic** by rewriting as `.vg` (familiar syntax); bulk `.vbp`/`.frm` import is **not v6.0 core** — see [VB6 legacy import policy](../guides/IMPORTING_VB6.md) and optional [community importer manual](../community_plugins/VB6_IMPORTER_PLUGIN_MANUAL.md)
-- **VB6 syntax** works out of the box: `Dim`, `Sub`/`Function`, `If`/`Select Case`/`For`/`Do`, `Class`, `Enum`, `With`, `GoSub`/`Return`
-- **VB6 global objects**: `App`, `Screen`, `Err`, `Printer`, `Clipboard`, `Debug`
-- **VB6 constants**: `vbCrLf`, `vbRed`, `vbOKCancel`, `vbYes`, `True`/`False`
-
-### 🔮 Modern Features Beyond VB6
-
-VisualGasic goes far beyond VB6 with features modern developers expect:
-
-- **Lambda expressions**: `Dim doubled = Map(arr, Function(x) x * 2)`
-- **Pattern matching**: `Match value: Case Is > 100: ...`
-- **Null-safe operators**: `result = obj?.Property ?? "default"`
-- **Async/Await**: `Dim data = Await FetchDataAsync()`
-- **Generics**: `Dim scores As New Collection(Of Integer)`
-- **GPU computing**: `GPUVectorAdd result(), a(), b()`
-- **Entity Component System**: Built-in ECS for game development
-- **String interpolation**: `Print $"Hello {name}, your score is {score}"`
-
----
 
 ## Project Structure
 

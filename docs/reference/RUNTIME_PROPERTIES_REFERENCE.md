@@ -1,16 +1,12 @@
 # VisualGasic Runtime Properties Reference
 
-This document lists every VB6 property that the VisualGasic bytecode VM handles
+This document describes the VB6 property aliases that VisualGasic handles
 at **runtime** — i.e. properties you can read and write in your `.vg` code at
 run time, not just at design time in the Properties panel.
 
-All 62 property aliases are resolved inside the C++ `OP_GET_MEMBER` and
-`OP_SET_MEMBER` handlers, so they work on any Godot `Control`, `Window`, or
-`Node` that the corresponding Godot property applies to.
+The runtime has 62 property alias IDs, including shared IDs for some names. Availability and read/write support depend on the target control or node; not every listed property applies to every control.
 
-> **Performance:** Property names are resolved via a static `HashMap<StringName, int>`
-> (`_vb6_prop_id()`) for O(1) lookup. Unknown property names are fast-rejected
-> before any if/else chain, so non-VB6 Godot property access has near-zero overhead.
+> The shared alias helpers use a static `HashMap<StringName, int>` (`_vb6_prop_id()`) to reject unknown alias names.
 
 > **Design-time properties** (the Properties panel in the Form Designer) are
 > documented in [CONTROLS_REFERENCE.md](CONTROLS_REFERENCE.md).
@@ -39,11 +35,11 @@ All 62 property aliases are resolved inside the C++ `OP_GET_MEMBER` and
 
 ## Common Properties (All Controls)
 
-These work on every control type placed on a form.
+These aliases apply to controls that expose the corresponding property or behavior; for example, not every control displays text or has an editable value.
 
 | VB6 Property | Godot Mapping | Type | Read | Write | Notes |
 |---|---|---|:---:|:---:|---|
-| `Text` / `Caption` | `.text` | String | ✅ | ✅ | Display text on any control |
+| `Text` / `Caption` | `.text` | String | ✅ | ✅ | Display text on controls with a text property |
 | `Visible` | `.visible` | Bool | ✅ | ✅ | Show / hide the control |
 | `Enabled` | `.disabled` (inverted) | Bool | ✅ | ✅ | `True` = accepts input; uses `editable` fallback for TextBox |
 | `Left` | `position.x` | Number | ✅ | ✅ | Horizontal position in pixels |
@@ -515,7 +511,7 @@ End Sub
 
 ## Quick Reference Table
 
-All 62 runtime properties in one table.
+The 62 runtime alias IDs are summarized below; shared names can map to one ID.
 
 | # | VB6 Property | Category | Read | Write | Applies To |
 |---|---|---|:---:|:---:|---|

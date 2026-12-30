@@ -1,6 +1,6 @@
 # Platform support (v6.0 target)
 
-Visual Gasic ships **GDExtension binaries** per platform. Export/runtime behavior follows **Godot 4.6+** for each target.
+Visual Gasic ships GDExtension binaries for supported desktop and Web release targets. Export/runtime behavior follows **Godot 4.6.1+** for each target.
 
 ## Godot 4.7.2 validation
 

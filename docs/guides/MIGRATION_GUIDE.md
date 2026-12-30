@@ -121,18 +121,17 @@ If Not IsNull(file) Then
 End If
 ```
 
-**After:**
+**After (explicit cleanup):**
 ```vb
-Using file = FileAccess.Open("data.txt", FileAccess.READ)
+Dim file = FileAccess.Open("data.txt", FileAccess.READ)
+If Not IsNull(file) Then
     Dim data = file.GetAsText()
     Print data
-End Using  ' Automatically closed
+    file.Close()
+End If
 ```
 
-**Benefits:**
-- Guaranteed cleanup
-- Exception-safe
-- Clear scope of resource usage
+VisualGasic does not parse `Using … End Using`; cleanup must follow the resource API's supported lifetime rules.
 
 ---
 
@@ -158,9 +157,9 @@ Dim msg = $"User {username} logged in at {loginTime} from {ipAddress}"
 
 ## Phase 3: Modern Patterns
 
-### Step 7: Replace Loop-Based Range Generation
+### Step 7: Keep Explicit Loops for Range Generation
 
-**Before:**
+**Supported form:**
 ```vb
 Dim numbers(9) As Integer
 Dim i As Integer
@@ -169,15 +168,7 @@ For i = 0 To 9
 Next
 ```
 
-**After:**
-```vb
-Dim numbers = 1..10
-```
-
-**Benefits:**
-- 4 lines → 1 line
-- Intent clear
-- No off-by-one errors
+The `..` range-expression form does not currently parse; keep using `For...Next` until support is added.
 
 ---
 
@@ -388,29 +379,9 @@ Print data["name"]  ' Works!
 
 ---
 
-## Performance Considerations
+## Syntax considerations
 
-### Array Literals
-- ✅ Same performance as manual allocation
-- ✅ Slightly faster (no repeated array grows)
-
-### Dictionary Literals
-- ✅ Same as Scripting.Dictionary
-- ✅ No COM overhead
-
-### Null Coalescing
-- ✅ Faster than If/Then/Else
-- ✅ Single null check
-
-### Elvis Operator
-- ✅ Short-circuits on first null
-- ✅ Fewer comparisons than nested Ifs
-
-### Using Statement
-- ⚠️ Slight overhead for dispose call
-- ✅ Prevents resource leaks (net positive)
-
----
+Modern syntax can make selected code shorter, but it does not guarantee better performance or remove the need to check types and runtime behavior. Test changes in the target Godot version. `Using … End Using` is not supported; close files and other resources explicitly with their documented APIs.
 
 ## Testing Strategy
 
@@ -449,9 +420,9 @@ When modernizing a file:
 - [ ] Replace dictionary creation with literals
 - [ ] Add null coalescing for default values
 - [ ] Add elvis operators for safe navigation
-- [ ] Wrap file/resource access in Using
+- [ ] Close files and resources explicitly using their supported API
 - [ ] Replace string concatenation with interpolation
-- [ ] Use ranges instead of manual loops (where applicable)
+- [ ] Use `For...Next` loops; `..` range expressions are not currently supported
 - [ ] Test thoroughly
 - [ ] Update comments/documentation
 
@@ -459,9 +430,9 @@ When modernizing a file:
 
 ## Recommended Reading Order
 
-1. **Start here**: [MODERN_SYNTAX_QUICK_REF.md](MODERN_SYNTAX_QUICK_REF.md)
+1. **Start here**: [MODERN_SYNTAX_QUICK_REF.md](../reference/MODERN_SYNTAX_QUICK_REF.md)
 2. **Full details**: [MODERN_FEATURES.md](MODERN_FEATURES.md)
-3. **Examples**: [examples/test_modern_working.vg](examples/test_modern_working.vg)
+3. **Examples**: [examples/test_modern_working.vg](../../tests/test_modern_features.vg)
 4. **This guide**: You are here!
 
 ---
@@ -470,8 +441,8 @@ When modernizing a file:
 
 If you encounter issues:
 1. Check [MODERN_FEATURES.md](MODERN_FEATURES.md) for status
-2. Verify syntax in [MODERN_SYNTAX_QUICK_REF.md](MODERN_SYNTAX_QUICK_REF.md)
-3. Look at [examples/test_modern_working.vg](examples/test_modern_working.vg)
+2. Verify syntax in [MODERN_SYNTAX_QUICK_REF.md](../reference/MODERN_SYNTAX_QUICK_REF.md)
+3. Look at [examples/test_modern_working.vg](../../tests/test_modern_features.vg)
 
 ---
 

@@ -8,17 +8,28 @@ Visual Gasic uses **File Numbers** (1, 2, 3...) to identify open files.
 
 ### Writing to a File
 
-To save data, use `Output` mode.
+The following snippets belong in the same `.vg` script. These variables represent
+saved game state; copy values to and from your player node as needed.
+
+```basic
+Dim playerScore As Integer
+Dim playerName As String
+Dim playerX As Single
+Dim playerY As Single
+```
+
+To save data, use `Output` mode. Each value is written on its own line, so the
+name in this simple format must not contain a line break.
 
 ```basic
 Sub SaveGame()
-    Dim f = 1
+    Dim f = FreeFile()
     Open "user://savegame.dat" For Output As f
     
-    Print #f, Player.Score
-    Print #f, Player.Name
-    Print #f, Player.Position.x
-    Print #f, Player.Position.y
+    Print #f, playerScore
+    Print #f, playerName
+    Print #f, playerX
+    Print #f, playerY
     
     Close f
 End Sub
@@ -32,30 +43,29 @@ To load data, use `Input` mode.
 
 ```basic
 Sub LoadGame()
-    ' Check if file exists before loading
-    If Not FileExists("user://savegame.dat") Then Exit Sub
-    
-    Dim f = 1
+    If Not FileAccess.file_exists("user://savegame.dat") Then Exit Sub
+
+    Dim f = FreeFile()
     Open "user://savegame.dat" For Input As f
-    
-    Line Input #f, Player.Score
-    Line Input #f, Player.Name
-    
-    Dim tempX = 0
-    Dim tempY = 0
-    Line Input #f, tempX
-    Line Input #f, tempY
-    
-    Player.Position.x = tempX
-    Player.Position.y = tempY
-    
+
+    Dim line As String
+    Line Input #f, line
+    playerScore = Val(line)
+    Line Input #f, playerName
+    Line Input #f, line
+    playerX = Val(line)
+    Line Input #f, line
+    playerY = Val(line)
+
     Close f
 End Sub
 ```
 
 ## Advanced: CSV and Structured Data
 
-You can use loops to save complex data like high score lists.
+You can use loops to save a list of high scores. This is a line-oriented text
+file, not CSV; values containing commas would need escaping in a CSV format.
+Declare and populate `HighScores` before calling this routine.
 
 ```basic
 Sub SaveHighScores()
@@ -76,7 +86,7 @@ Hardcoding file numbers (like `1`) can lead to conflicts if you open multiple fi
 
 ```basic
 Dim fileNum = FreeFile()
-Open "data.txt" For Output As fileNum
+Open "user://data.txt" For Output As fileNum
 ' ...
 Close fileNum
 ```

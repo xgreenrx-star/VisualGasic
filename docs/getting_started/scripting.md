@@ -45,7 +45,7 @@ End Sub
 
 ## Virtual Methods
 
-VisualGasic supports all standard Godot virtual methods:
+Common Godot lifecycle and input callbacks include:
 
 | Method | When Called |
 |--------|------------|

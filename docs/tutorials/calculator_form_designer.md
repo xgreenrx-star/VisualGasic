@@ -8,12 +8,17 @@
 
 A simple four-function calculator with a display and digit/operator buttons — designed entirely with the Visual Gasic IDE, exactly like you'd build one in VB6.
 
+> **Experimental workflow:** This tutorial uses the legacy Form Designer and
+> full-screen IDE shell, which are Alpha and disabled by default. To try it,
+> enable **Project → Project Settings → Vg → Enable Experimental Plugins**
+> (`vg/enable_experimental_plugins`) and restart/reload the project. For the
+> supported editor workflow use Godot's 2D editor and VG Toolbox instead. See
+> [IDE status](../manual/VG_IDE_ALPHA.md).
+
 **Time:** ~20 minutes
 
 **Prerequisites:** Godot 4.6.1+ installed, VisualGasic release ZIP downloaded.
 
-![The finished calculator running](image-6.png)
-<!-- TODO: Capture screenshot of the running calculator showing "42" — reuse for hero and Step 8 -->
 
 ---
 
@@ -59,33 +64,24 @@ Godot opens the editor with an empty project.
 4. Check the **Enable** checkbox.
 5. Close the Project Settings window.
 
-You should now see a **Visual Gasic IDE** button in the top toolbar, next to **2D**, **3D**, **Script**, and **AssetLib**.
+With experimental plugins enabled, the **VGasic** tab opens the legacy IDE shell. Without that setting, VGasic opens the supported floating workspace instead.
 
-![The top toolbar showing the Visual Gasic IDE button](image-2.png)
 
 ---
 
 ## Step 4 — Create a New Form
 
-1. Click the **Visual Gasic IDE** button in the toolbar. The editor switches to the VB6-style IDE layout:
-   - **Toolbox** on the left (list of controls)
-   - **Canvas** in the center (where you design your form)
-   - **Project Explorer** on the upper-right
-   - **Properties** panel on the lower-right
+1. Click the **VGasic** tab. If the startup dialog appears, choose **Form Application**. On a new project it creates `Form1` automatically.
+2. If no form was created, use the IDE menu **File → New Form**, select **Blank Form** under **VB6 Classic**, and click **Create**. The generated name may differ if a form already exists.
+3. Click **Form** on the IDE toolbar to show the form canvas. The toolbox is on the left and the properties panel is on the right.
 
-2. Go to **File → New Form** in the VB6 menu bar (at the top of the Visual Gasic IDE, *not* Godot's menu).
-
-3. A **New Form** dialog appears with templates. Select **Blank Form** under the "VB6 Classic" tab and click **OK**.
-
-A blank form named **Form1** appears on the canvas. Two files are created automatically:
+For a new project with `Form1`, the form uses these files:
 - `Form1.tscn` — the visual layout (Godot scene)
 - `Form1.vg` — the code behind it (VisualGasic script)
 
 **Tip:** You can resize the form by dragging the small black **resize handles** on its edges and corners — just like resizing a window. The status bar at the bottom shows the current dimensions (e.g., `600 x 400`).
 
-![The Visual Gasic IDE with a blank Form1 on the canvas](image-3.png)
 
-![Detail: Form1 canvas with resize handles](image-4.png)
 
 ---
 
@@ -95,7 +91,7 @@ Now we'll place controls on the form. The workflow is: **click a tool in the Too
 
 ### 5a — Add the Display
 
-1. In the **Toolbox** on the left, click **LineEdit** (this is a single-line text box — perfect for a calculator display).
+1. In the **Toolbox** on the left, click **TextBox** (this creates a Godot LineEdit, a single-line text box).
 2. Click on the canvas near the **top** of the form to place it.
 3. The control appears selected. In the **Properties** panel on the right, set:
    - **(Name)**: `txtDisplay`
@@ -107,13 +103,12 @@ Now we'll place controls on the form. The workflow is: **click a tool in the Too
 
 **Tip:** For numeric properties like **FontSize**, **Width**, and **Height**, use the **Up/Down arrow keys** to adjust by 1, or **Shift+Up/Down** to jump by 10.
 
-![Form with txtDisplay placed across the top](image-5.png)
 
 ### 5b — Add the Digit Buttons
 
 Now we'll add buttons for the digits **0–9** and the decimal point. For each button:
 
-1. Click **Button** in the Toolbox.
+1. Click **CommandButton** in the Toolbox.
 2. Click on the canvas to place it.
 3. In the Properties panel, set the **(Name)** and **Caption** (the visible text).
 
@@ -126,7 +121,7 @@ Place them in a grid layout like a real calculator:
 | Row 3 | `btn1` → `1` · `btn2` → `2` · `btn3` → `3` · `btnSubtract` → `-` |
 | Row 4 | `btn0` → `0` · `btnDecimal` → `.` · `btnEquals` → `=` · `btnAdd` → `+` |
 
-**Tip:** After placing the first button, you can place the next one by clicking **Button** in the Toolbox again and clicking the canvas. The Toolbox resets to the pointer after each placement.
+**Tip:** After placing the first button, you can place the next one by clicking **CommandButton** in the Toolbox again and clicking the canvas. The Toolbox resets to the pointer after each placement.
 
 **Tip:** Use the snap grid to keep buttons aligned. You can drag buttons to reposition them, and drag their edges to resize.
 
@@ -134,19 +129,15 @@ Place them in a grid layout like a real calculator:
 
 **Tip:** The Properties panel has a **🔍 Filter** box at the top — type a property name to instantly find it. Hover over any property label to see a **tooltip** describing what it does.
 
-![All digit and operator buttons arranged in a 4×4 grid below the display](image-7.png)
-<!-- TODO: Capture screenshot of the 4×4 button grid below the display -->
 
 ### 5c — Add the Clear Button
 
-1. Click **Button** in the Toolbox.
+1. Click **CommandButton** in the Toolbox.
 2. Place it somewhere convenient (e.g., to the right of the display, or in a row above the grid).
 3. Set:
    - **(Name)**: `btnClear`
    - **Caption**: `C`
 
-![Completed calculator layout with display, grid, and Clear button](image-8.png)
-<!-- TODO: Capture screenshot of the completed calculator layout -->
 
 ### 5d — Rename the Form
 
@@ -165,7 +156,9 @@ Now for the fun part: double-click a button to jump to its code.
 
 ### 6a — Set Up the Variables
 
-1. **Double-click** any button (say `btn1`). The editor switches to the **Script** view and opens `Form1.vg`. A stub like this is created:
+1. Right-click any button (say `btn1`) and choose **View Code (btn1_Click)**.
+   The VG Code Editor opens `Form1.vg` and creates a stub like this. A
+   double-click on the control is another way to request its handler:
 
    ```vb
    Sub btn1_Click()
@@ -173,7 +166,8 @@ Now for the fun part: double-click a button to jump to its code.
    End Sub
    ```
 
-2. Scroll to the **top** of the file. You'll see the template code that was generated. Add these variables near the top, after `Option Explicit`:
+2. Scroll to the **top** of the file. Add `Option Explicit` if it is not
+   already present, and add these variables near the top:
 
    ```vb
    Option Explicit
@@ -184,6 +178,11 @@ Now for the fun part: double-click a button to jump to its code.
    Dim startNewNumber As Boolean
    ```
 
+   If the starter generated a `Form_Unload(Cancel As Integer)` stub, remove
+   that stub for this tutorial: the current runtime invokes `Form_Unload`
+   without arguments, so it raises a missing-argument error on exit. Do not rely
+   on that stub to cancel closing. The complete listing below omits it.
+
    These track the calculator state:
    - `currentDisplay` — what's shown in the display
    - `storedValue` — the value saved when an operator is pressed
@@ -192,7 +191,8 @@ Now for the fun part: double-click a button to jump to its code.
 
 ### 6b — Initialize in Form_Load
 
-Find the `Form_Load` sub (it was auto-generated) and set it up:
+Find the generated `Form_Load` sub and replace its body (do not add a second
+`Form_Load`) with:
 
 ```vb
 Sub Form_Load()
@@ -212,7 +212,11 @@ Instead of writing separate code for every digit, we'll write one helper Sub and
 ```vb
 Sub AppendDigit(digit As String)
     If startNewNumber Then
-        currentDisplay = digit
+        If digit = "." Then
+            currentDisplay = "0."
+        Else
+            currentDisplay = digit
+        End If
         startNewNumber = False
     Else
         If currentDisplay = "0" And digit <> "." Then
@@ -227,7 +231,9 @@ End Sub
 
 ### 6d — Wire Up the Digit Buttons
 
-Now go back to the Visual Gasic IDE (click the **Visual Gasic IDE** button in the toolbar) and **double-click each digit button** to create its handler. Fill in each one:
+Return to the form with the **Form** toolbar button. Right-click each digit
+button and choose **View Code** (or double-click it) to create its handler.
+Fill in each one:
 
 ```vb
 Sub btn0_Click()
@@ -271,7 +277,7 @@ Sub btn9_Click()
 End Sub
 
 Sub btnDecimal_Click()
-    If InStr(currentDisplay, ".") = 0 Then
+    If startNewNumber Or InStr(currentDisplay, ".") = 0 Then
         AppendDigit "."
     End If
 End Sub
@@ -314,26 +320,30 @@ End Sub
 
 ### 6f — Wire Up the Operator Buttons
 
-Double-click each operator button from the Visual Gasic IDE and add:
+Use **View Code** on each operator button and add:
 
 ```vb
 Sub btnAdd_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "+"
 End Sub
 
 Sub btnSubtract_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "-"
 End Sub
 
 Sub btnMultiply_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "*"
 End Sub
 
 Sub btnDivide_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "/"
 End Sub
 
@@ -361,7 +371,7 @@ End Sub
 
 Before you can run the project, Godot needs to know which scene to launch:
 
-1. Go back to the Godot editor (click the **↩ Godot Editor** button in the Visual Gasic IDE toolbar, or press the **2D** / **3D** / **Script** tabs).
+1. In the legacy IDE, choose **File → Exit to Godot Editor**.
 2. Go to **Project → Project Settings → General** tab.
 3. Under **Application → Run**, set **Main Scene** to `Form1.tscn`.
 4. Close Project Settings.
@@ -378,8 +388,6 @@ Your calculator window opens. Click the buttons — it works!
 
 Try: `7` → `*` → `6` → `=` → the display shows `42`.
 
-![The running calculator showing 42 in the display](image-6.png)
-<!-- TODO: Same screenshot as the hero image at the top -->
 
 ---
 
@@ -406,15 +414,15 @@ Sub Form_Load()
     Me.Caption = "Calculator"
 End Sub
 
-Sub Form_Unload(Cancel As Integer)
-    ' Clean up before the form closes
-End Sub
-
 ' ========== Helper Subs ==========
 
 Sub AppendDigit(digit As String)
     If startNewNumber Then
-        currentDisplay = digit
+        If digit = "." Then
+            currentDisplay = "0."
+        Else
+            currentDisplay = digit
+        End If
         startNewNumber = False
     Else
         If currentDisplay = "0" And digit <> "." Then
@@ -498,7 +506,7 @@ Sub btn9_Click()
 End Sub
 
 Sub btnDecimal_Click()
-    If InStr(currentDisplay, ".") = 0 Then
+    If startNewNumber Or InStr(currentDisplay, ".") = 0 Then
         AppendDigit "."
     End If
 End Sub
@@ -507,21 +515,25 @@ End Sub
 
 Sub btnAdd_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "+"
 End Sub
 
 Sub btnSubtract_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "-"
 End Sub
 
 Sub btnMultiply_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "*"
 End Sub
 
 Sub btnDivide_Click()
     Calculate
+    If txtDisplay.Text = "Error" Then Exit Sub
     pendingOp = "/"
 End Sub
 
@@ -548,7 +560,7 @@ End Sub
 - ✅ How to **install VisualGasic** into a Godot project
 - ✅ How to **enable the plugin** and access the Visual Gasic IDE
 - ✅ How to **create a new form** from a blank template
-- ✅ How to **place and name controls** (LineEdit, Button)
+- ✅ How to **place and name controls** (TextBox/LineEdit, Button)
 - ✅ How to **set properties** in the Properties panel
 - ✅ How to **double-click a control** to jump to its event handler
 - ✅ How to write **event-driven code** with the `ControlName_Click()` naming convention
@@ -562,9 +574,9 @@ End Sub
 
 ## Next Steps
 
-- **Add keyboard support** — handle `Form_KeyPress` to let users type numbers
+- **Add keyboard support** — connect a suitable Godot input event to handle typed numbers
 - **Add a backspace button** — use `Left(currentDisplay, Len(currentDisplay) - 1)` to trim the last digit
 - **Add memory buttons** (M+, M-, MR, MC) — store values in extra variables
 - **Try the other templates** — File → New Form has game HUDs, dialog boxes, menus, and more
-- **Explore the 66 demos** included with VisualGasic for more examples
+- **Explore the demos** included with VisualGasic for more examples
 - **Learn all shortcuts** — see the [IDE Keyboard Shortcuts](../manual/IDE_SHORTCUTS.md) reference for every shortcut and feature

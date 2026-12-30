@@ -1,6 +1,6 @@
 # Installation
 
-VisualGasic is distributed as a **GDExtension** — native C++ code that extends Godot without requiring an engine recompile. Installation takes under 2 minutes.
+VisualGasic is distributed as a **GDExtension** — native C++ code that extends Godot without requiring an engine recompile. Installation steps depend on the selected method and whether Godot is already installed.
 
 ## Prerequisites
 

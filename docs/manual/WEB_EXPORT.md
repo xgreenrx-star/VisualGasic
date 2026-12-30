@@ -2,7 +2,7 @@
 
 Release builds and the Asset Library zip **include** Web WASM when produced via `scripts/build_release.sh` (see [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md)).
 
-Visual Gasic can run in the browser when the project includes a **Web (WASM) GDExtension** build and you export with Godot **4.6+** HTML5 templates.
+Visual Gasic can run in the browser when the project includes a **Web (WASM) GDExtension** build and you export with Godot **4.6.1+** HTML5 templates.
 
 Use the **standard (non-Mono) Godot editor** for Web export. The Mono/C# build cannot export to HTML5 in Godot 4.
 
@@ -12,7 +12,7 @@ Use the **standard (non-Mono) Godot editor** for Web export. The Mono/C# build c
 |------|--------|
 | **Bytecode VM, UI, HTTP (`VGHttpRequest`)** | Supported in web builds (browser XHR in WASM; desktop uses `HTTPClient`) |
 | **Editor addon in export** | Use `scripts/strip_tweak_overlay.py` before export (dev overlays removed) |
-| **Asset Library zip (desktop `.so`/`.dll`)** | Does not include WASM; build web binaries from source or a release that ships them |
+| **Asset Library zip** | Includes packaged desktop binaries and Web WASM when built with `scripts/build_asset_library_zip.sh`; the script requires a release Web WASM |
 | **Not in web builds** | `Shell()`, `CreateObject()`, SQLite/ODBC, raw `VGSocket`, JIT tiers 2/3, Python bridge, `VGTask`, FFI, systray, IPC, process fork |
 
 CORS applies to browser `fetch`/HTTP: APIs must allow your site origin (or use a proxy you control).

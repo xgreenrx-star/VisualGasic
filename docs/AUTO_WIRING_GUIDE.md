@@ -19,7 +19,9 @@
 
 ## Overview
 
-The new WinForms-style forms in Visual Gasic now include **automatic event wiring** - you no longer need to manually call `.connect()` on your controls!
+The WinForms-style form runtime can **automatically wire matching control events** by naming convention. It can avoid explicit `.connect()` calls for supported controls, but direct `Connect`/`Disconnect` calls remain available and are required outside the matching form/runtime path.
+
+The legacy form designer/UI-Forms shell that presents these controls is experimental Alpha and is mothballed unless `vg/enable_experimental_plugins = true`; Godot's native scene editor remains the primary workflow.
 
 ## How It Works
 
@@ -219,11 +221,10 @@ The auto-wiring happens automatically in this sequence:
 
 ## Benefits
 
-✅ **Less code to write** - No manual `.connect()` calls
-✅ **VB6-style** - Familiar pattern for Visual Basic developers
-✅ **Cleaner code** - Handlers are clearly separated
-✅ **WinForms compatible** - Follows Microsoft's proven patterns
-✅ **Automatic** - Just name controls and define handlers
+- **Less connection code** for supported controls
+- **VB6-style names** for handlers
+- **Godot-compatible** because the handlers use Godot signals underneath
+- **Automatic** when control names and handler suffixes match
 
 ## Migration from Manual Wiring
 

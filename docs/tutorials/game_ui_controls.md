@@ -1,26 +1,31 @@
 # Game UI Controls Tutorial
 
-> A step-by-step guide to using the 23 Game UI controls in VisualGasic.
+A guide to the Game UI prototype scenes included with VisualGasic.
 
 ## Overview
 
-The **Game UI** tab in the toolbox provides drag-and-drop controls purpose-built
-for games. Each control has:
-
-- A **live preview** in the form designer (WYSIWYG)
-- **VB6-style properties** in the Properties panel
-- **Signals** you wire up with `Sub ControlName_signal_name()`
-- **Animation methods** like `show_popup()` / `hide_dialog()`
-
----
+The scenes in `addons/visual_gasic/prototypes/game_ui/` provide game-themed
+controls. Some are previews or incomplete prototypes, not finished game systems;
+check each script's exported properties, signals, and methods before relying on
+it. The separate Game UI toolbox also contains other controls.
 
 ## Quick Start
 
-1. Open a form in the designer
-2. Click the **Game UI** tab on the left toolbox
-3. Click a control (e.g., **Tooltip**) then click-drag on the form
-4. Set properties in the Properties panel on the right
-5. Double-click the control to open the code editor and write event handlers
+1. In Godot's **2D** editor, create or open a scene with a `Control` or
+   `CanvasLayer` root. Attach a VisualGasic script to the root
+   (**Attach Script** → Language **VisualGasic**). In 5.8.2-beta.3 and earlier
+   the dialog rejects `.vg`; create the file in a text editor and attach it
+   with **Inspector → Script → Load...** instead.
+2. In the **FileSystem** dock, locate the desired `.tscn` under
+   `addons/visual_gasic/prototypes/game_ui/` and drag it into the scene tree
+   as a child. Rename it to match the code, for example `Tooltip1`.
+3. Set exported properties in the Inspector. Use Godot's **Node → Signals**
+   dock to connect each signal to a method on the script's node; merely naming a
+   method does not establish a connection in every scene.
+4. The examples below are fragments, not a single complete script. Call the
+   statements from your own Subs and provide any game-specific variables and
+   handlers. Controls must already be in the scene tree before methods that
+   access their internal UI are called.
 
 ---
 
@@ -28,7 +33,7 @@ for games. Each control has:
 | Control | Purpose |
 |---------|---------|
 | DialogPanel | RPG dialog box with speaker name and typewriter effect |
-| InventoryGrid | Grid of item slots with drag-and-drop |
+| InventoryGrid | Grid of selectable item slots with icon setters |
 | StatBar | HP/MP/Stamina bar with animated fill |
 | HUDCounter | Score / coin counter with icon + label |
 | CooldownButton | Ability button with radial cooldown sweep |
@@ -53,40 +58,38 @@ End Sub
 Pie/wheel menu drawn with wedge segments. Great for quick ability selection.
 
 ```vb
-Sub Form_KeyDown(KeyCode, Shift)
-    If KeyCode = 9 Then RadialMenu1.show_menu
+Sub _Input(ev As Variant)
+    If ev Is InputEventKey Then
+        If ev.pressed And Not ev.echo And ev.keycode = KEY_TAB Then
+            RadialMenu1.show_menu
+        End If
+    End If
 End Sub
 
-Sub RadialMenu1_item_selected(index)
+Sub RadialMenu1_item_clicked(index)
     Print "You chose wedge " & Str(index)
 End Sub
 ```
 
 ### MiniMap
-Corner viewport with optional round shape, player dot, and compass lines.
+Placeholder panel with optional round shape and a center dot. Attach a SubViewport and implement map rendering and markers for a working minimap; compass lines are shown in the editor preview.
 
 ```vb
-MiniMap1.MapShape = 1   ' Round
-MiniMap1.add_marker "enemy", Vector2(0.7, 0.3), Color(1, 0, 0)
+' Set Shape to 1 (Round) in the Inspector before running.
+' The prototype does not implement add_marker.
 ```
 
 ### QuestTracker
-Sidebar quest list with titles and objectives.
+Prototype sidebar with comma-separated quest names and hard-coded example objectives. It does not implement adding or completing quests.
 
 ```vb
-QuestTracker1.add_quest "Find the Key"
-QuestTracker1.complete_quest 0
+QuestTracker1.QuestNames = "Find the Key,Open the Gate"
 ```
 
 ### SettingsPanel
-Full options screen with audio, video, and controls sections. Emits a
-dictionary of values when the player clicks Apply.
-
-```vb
-Sub SettingsPanel1_settings_applied(data)
-    AudioServer.SetBusVolume 0, data["master_volume"]
-End Sub
-```
+Prototype layout with audio, video, and controls sections. The declared
+`settings_applied` signal has no parameters, but the prototype does not wire the
+Apply button or apply settings; implement those connections and persistence.
 
 ### ConfirmDialog
 "Are you sure?" popup with animated appearance and Yes/No buttons.
@@ -96,7 +99,7 @@ ConfirmDialog1.Message = "Delete save file?"
 ConfirmDialog1.show_dialog
 
 Sub ConfirmDialog1_confirmed()
-    DeleteSave
+    Print "Confirmed"
 End Sub
 ```
 
@@ -121,7 +124,8 @@ DamageNumber1.pop 999                        ' Big yellow crit
 
 ## Tier 3 Controls
 ### SkillTree
-Grid of skill nodes connected by lines. Nodes unlock on click.
+Grid of skill nodes connected by lines. Call `select_skill` or `unlock_skill`
+from your input logic; the prototype does not implement click handling.
 
 ```vb
 Sub SkillTree1_skill_selected(index)
@@ -151,8 +155,8 @@ Game-styled tab container. Wire `tab_changed` to swap content.
 ```vb
 Sub TabPanel1_tab_changed(index)
     Select Case index
-        Case 0: ShowInventory
-        Case 1: ShowSkills
+        Case 0: Print "Inventory"
+        Case 1: Print "Skills"
     End Select
 End Sub
 ```
@@ -195,9 +199,12 @@ End Sub
 
 ---
 
-## Property Table — All Game UI Controls
+## Example Design Sizes and Colors
 
-| Control | Default Size | Label | Design Color |
+Sizes below are the prototype scenes' saved minimum sizes; individual scripts
+may change their minimum size when initialized.
+
+| Control | Approximate Design Size | Label | Design Color |
 |---------|-------------|-------|-------------|
 | DialogPanel | 320×120 | Dlg | dark slate |
 | InventoryGrid | 220×220 | Inv | dark gray |
@@ -227,9 +234,7 @@ End Sub
 
 ## Tips
 
-- All controls work at **design time** — you'll see a live preview on the form
-- Invisible controls show a **ghost outline** with hatch lines
-- Properties sync to the live preview in real-time
-- Use **ShowAnimation** properties to pick entrance/exit effects
+- Some prototypes show a design-time preview; others require runtime setup.
+- Where provided, use **ShowAnimation** to pick an entrance effect.
 - Combine controls: e.g., put an `XPBar` inside a `TabPanel`, or show a
   `DamageNumber` when the `StatBar` value drops

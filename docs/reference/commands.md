@@ -1,6 +1,6 @@
 # Command Reference
 
-This document lists all built-in commands and functions available in Visual Gasic.
+This document introduces selected built-in commands and functions available in VisualGasic.
 
 ## Control Flow
 
@@ -152,10 +152,10 @@ Tween ctrl.Width To 400 Over 0.5                      ' Width → size:x
 | Function | Description |
 | :--- | :--- |
 | `Print Expression` | Prints output to the Godot console. |
-| `Input("Prompt")` | *(Console only)* Reads a line from standard input. |
-| `GetKey()` | Returns the scancode of the last key pressed. |
+| `InputBox(prompt [, title [, default]])` | Opens a text-input dialog and returns the entered text. |
+| `GetKey(key)` | Returns whether the named key or keycode is currently pressed. |
 | `IsKeyDown(Params)` | Checks if a specific key is currently held down. |
-| `GetMouseX()` / `GetMouseY()` | Global mouse coordinates. |
+| `GetMouseX()` / `GetMouseY()` | Mouse coordinates in the owner viewport. |
 | `IsMouseButtonDown(Index)` | Checks mouse button state (1=Left, 2=Right). |
 
 ## UI & Object Creation
@@ -170,12 +170,14 @@ These helper functions create Godot Nodes dynamically and return a reference to 
 
 ## Physics & Interaction
 
+When the script owner is itself a CharacterBody2D, use methods on another body directly (for example `body.IsOnFloor()`): owner-relative helper dispatch can otherwise take precedence over the supplied body argument.
+
 | Function | Description |
 | :--- | :--- |
 | `IsOnFloor(CharacterBody)` | Returns true if the body is on the floor (requires `MoveAndSlide`). |
-| `IsColliding(RayCast)` | Returns true if a raycast is colliding. |
+| `raycast.IsColliding()` | Returns whether a RayCast2D/3D node is colliding. |
 | `GetCollisionCount(Body)` | Returns number of collision contacts. |
-| `GetCollisionObject(Body, Idx)` | Gets the specific collider object. |
+| `body.GetSlideCollision(Idx)` | Gets a CharacterBody slide collision; use its `GetCollider()` method for the collider. |
 
 ## Math & Utility
 
@@ -185,8 +187,8 @@ These helper functions create Godot Nodes dynamically and return a reference to 
 | `Sin(Rad)`, `Cos(Rad)` | Trigonometric functions. |
 | `Sqrt(Num)` | Square root. |
 | `Rnd()` | Returns a random float between 0.0 and 1.0. |
-| `Int(Num)` | Truncates decimal part. |
-| `Timer()` | Returns time since startup (milliseconds). |
+| `Int(Num)` | Rounds down to an integer (toward negative infinity). |
+| `Timer()` | Returns seconds since midnight. |
 | `Sleep(Ms)` | Pauses execution. |
 
 ## Godot Namespace Wrappers (v4.x–v5.1)

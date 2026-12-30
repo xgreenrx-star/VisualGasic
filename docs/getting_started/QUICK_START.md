@@ -8,7 +8,7 @@ Welcome! This guide covers three ways to use VG: building UI, creating 2D games,
 
 ## 1. Forms: Your First "Hello World"
 
-Forms (Control-rooted scenes) are the fastest way to build an interactive VG UI.
+This Control-rooted scene is one optional UI example. You can also build scenes and layouts with Godot nodes and resources, then attach `.vg` scripts where needed.
 
 ### Setup (2 minutes)
 
@@ -54,7 +54,7 @@ Sub btnSubmit_Click()
 End Sub
 ```
 
-Legacy Form Designer / standalone shell is **experimental** — see [VG IDE Alpha](../manual/VG_IDE_ALPHA.md). Prefer Godot Script + floating VG panels for v6.0.
+Legacy Form Designer / standalone shell is **experimental** — see [VG IDE Alpha](../manual/VG_IDE_ALPHA.md). Prefer Godot's native scene and resource workflow with VG scripting and its editor panels.
 
 ### Next Steps
 
@@ -181,7 +181,7 @@ Then:
 
 ### Next Steps
 
-- [IDE Tools — Vibe Code / AI Help](../manual/ide_tools.md#ai-help-panel)
+- [IDE Tools — Vibe Code / AI Help](../manual/ide_tools.md#vibe-code-panel)
 - [Menu Form + Node2D Game](../guides/MENU_FORM_AND_2D_GAME.md)
 - [Immediate Window](../IMMEDIATE_WINDOW.md) for REPL-style checks
 

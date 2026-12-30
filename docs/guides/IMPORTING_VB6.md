@@ -1,16 +1,16 @@
 # VB6 legacy projects — language vs importer
 
-VisualGasic’s **`.vg` language** is the supported path for ex-VB6 developers: familiar `Sub`/`Function`, `Dim … As`, handler names like `btnOK_Click()`, and many classic builtins.
+VisualGasic's `.vg` language is an option for developers porting selected VB6 logic: it has familiar constructs such as `Sub`, `Function`, and `Dim`, but it is not a drop-in VB6 runtime.
 
-**Bulk import** of `.vbp` / `.frm` / `.bas` / `.cls` trees is **not part of the v6.0 core product**. The VB6 importer was **retired from the main distribution** (see [ROADMAP.md](../../ROADMAP.md)). Ongoing work is intended as an optional **community plugin**, documented in [VB6 Importer Plugin Manual](../community_plugins/VB6_IMPORTER_PLUGIN_MANUAL.md).
+Bulk import of `.vbp`, `.frm`, `.bas`, and `.cls` project trees is **not part of the current v5.8.2-beta.3 release**. The importer was retired from the main distribution; any community-plugin work is separate and must be checked against that plugin's current status and documentation.
 
-If you still see **Import VB6 Project...** or **Import VB6 Form...** in an old build, treat that as **legacy / unsupported** on the stable Godot integration path—not a shipped v6.0 feature.
+If an older build shows **Import VB6 Project...** or **Import VB6 Form...**, do not assume those commands are part of the current supported workflow.
 
-## Recommended workflow (v6.0)
+## Recommended workflow
 
-1. **Manual port** — Rewrite forms as Godot scenes (or **UI Forms** on the 2D viewport when enabled) and logic as `.vg`. Use [Migration Guide](MIGRATION_GUIDE.md) for syntax mapping.
-2. **Templates & demos** — Start from `demos/` and samples instead of one-click migration.
-3. **Optional community importer** — If you maintain or install the separate plugin, follow [VB6 Importer Plugin Manual](../community_plugins/VB6_IMPORTER_PLUGIN_MANUAL.md) for mapping tables and API (`VB6Importer.import_project`, etc.).
+1. **Port selectively** — map forms to Godot scenes and controls, then adapt logic to `.vg`. See [Migration Guide](MIGRATION_GUIDE.md).
+2. **Use Godot projects and samples** — start from the native editor workflow rather than expecting an automatic project conversion.
+3. **Check importer status separately** — use a community importer only if its maintainers publish a compatible build and instructions.
 
 ## Control mapping (reference)
 
@@ -35,5 +35,5 @@ Twips-to-pixels (15:1) applies when converting legacy layout numbers by hand.
 
 - [Migration Guide](MIGRATION_GUIDE.md) — syntax and architecture differences
 - [VB6 Importer Plugin Manual](../community_plugins/VB6_IMPORTER_PLUGIN_MANUAL.md) — optional plugin scope
-- [VG IDE Alpha](../manual/VG_IDE_ALPHA.md) — legacy Form Designer vs Godot-first v6.0 path
+- [VG IDE Alpha](../manual/VG_IDE_ALPHA.md) — legacy Form Designer vs Godot-first workflow
 - [Godot Programming Manual § Legacy VB6](../GODOT_PROGRAMMING_MANUAL.md) — same importer policy in the long manual

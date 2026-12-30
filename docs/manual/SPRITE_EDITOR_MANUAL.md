@@ -1,6 +1,6 @@
 # VisualGasic Sprite Editor Manual
 
-> **Version**: 5.0.1 &nbsp;|&nbsp; **Last Updated**: April 2026
+> **Release**: 5.8.2 Beta 3 &nbsp;|&nbsp; **Last Updated**: April 2026
 
 The VisualGasic Sprite Editor is a Piskel/Aseprite-inspired pixel art and animation editor embedded directly in the VG IDE. It's designed for creating 8-bit and 16-bit retro game graphics without ever leaving the editor.
 
@@ -35,7 +35,7 @@ The VisualGasic Sprite Editor is a Piskel/Aseprite-inspired pixel art and animat
 The Sprite Editor can be opened from the VG IDE in several ways:
 
 - Double-click a `.png`, `.webp`, or `.bmp` image file in the Project Explorer
-- Select **Project → Tools → Sprite Editor** from the menu
+- Select **View → Sprite Editor** from the Godot menu
 - From the AGCK Builder, sprites open automatically when editing game assets
 - From a `.vg` file: **Context Rail / Help → Sprite** tab → **Edit in Sprite Editor…**, or right-click a `*Sprite` Data block → **Edit Sprite Data as Image…** (see [Inline Sprite Data](#inline-sprite-data))
 

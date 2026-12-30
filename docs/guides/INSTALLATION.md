@@ -517,7 +517,7 @@ After installation:
 
 1. **[Getting Started Guide](GET_STARTED.md)** — beginner-friendly walkthrough
 2. **[Quick Start](../getting_started/QUICK_START.md)** — forms, 2D games, and Narcea in one guide
-3. **[Built-in Functions Reference](../reference/BUILTIN_FUNCTIONS_REFERENCE.md)** — 122+ builtins and statements
+3. **[Built-in Functions Reference](../reference/BUILTIN_FUNCTIONS_REFERENCE.md)** — built-in functions and statements
 4. **[VB6 Features](../reference/VB6_FEATURES_IMPLEMENTATION.md)** — VB6 compatibility reference
 5. **[Demo Projects](../../demos/)** — playable game and feature demos
 6. **[Community](../community/README.md)** — drafts and links for community channels

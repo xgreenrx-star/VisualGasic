@@ -114,7 +114,7 @@ Visual Gasic has **three** performance layers: fast-call (signatures), bytecode 
 
 Development started on **Linux**; **Windows x64** now uses the same Tier 2 pipeline (`VirtualAlloc` / CFG). Published Windows JIT speedups are **not yet benchmarked in CI** — treat parity as expected, not measured, until the next release notes confirm numbers.
 
-**Published benchmarks** (`scripts/run_compute_benchmarks.sh`, `run_draw_benchmarks.sh`, `run_gameplay_benchmarks.sh`) do **not** set `VG_JIT`. They measure the portable bytecode path (same as `VG_JIT=0` for timing comparisons).
+**Published benchmarks** (`scripts/run_compute_benchmarks.sh`, `run_draw_benchmarks.sh`, `run_gameplay_benchmarks.sh`) do **not** set `VG_JIT`, so on x86-64 hosts they run with the default Tier 2 JIT enabled. Functions the JIT does not compile stay on the bytecode VM. `scripts/check_vm_gap.sh` also runs with `VG_JIT=0` to measure the bytecode path alone.
 
 ### `VG_JIT` environment variable
 
@@ -243,7 +243,7 @@ scripts/run_gameplay_benchmarks.sh
 | Arithmetic | 0.23× (C++ faster by 4.4×) | C++ |
 | ArraySum | 0.24× (C++ faster by 4.1×) | C++ |
 
-**Key insight:** VG beats native C++ on high-level operations (string manipulation 5.9×, interop 39.6×, allocations 2.5×) where the **bytecode VM and compile fusions** shine (native JIT is off by default — see [Native JIT](#native-jit-optional-off-by-default)), while C++ dominates on tight numeric loops (Arithmetic 4.4×, ArraySum 4.1×) where raw CPU throughput matters. VG wins 3/11 head-to-head; adds 2 GDScript-only benchmarks for total 5/11 advantage over traditional languages combined.
+**Key insight:** VG beats native C++ on high-level operations (string manipulation 5.9×, interop 39.6×, allocations 2.5×) where the **bytecode VM and compile fusions** shine (see [Native JIT](#native-jit-x86-64-on-by-default) for which layers were active), while C++ dominates on tight numeric loops (Arithmetic 4.4×, ArraySum 4.1×) where raw CPU throughput matters. VG wins 3/11 head-to-head; adds 2 GDScript-only benchmarks for total 5/11 advantage over traditional languages combined.
 
 ### Recent Improvements (Jul 2026)
 

@@ -12,8 +12,8 @@ A fully functional calculator application with:
 - Four basic operations (+ − × ÷)
 - Memory functions (MC, MR, M+, M−)
 - Percentage and sign-toggle keys
-- Full keyboard AND mouse input
-- Custom-drawn button grid with colour themes
+- Mouse input and keyboard input for digits, operators, percent, clear, and backspace
+- A custom-drawn button grid
 
 **Time required:** 30–60 minutes  
 **Difficulty:** Beginner to Intermediate  
@@ -26,6 +26,7 @@ A fully functional calculator application with:
 1. Launch **Godot 4.6.1+** and click **New Project**.
 2. Name it `Calculator` and choose an empty folder.
 3. Click **Create & Edit**.
+4. Copy `addons/visual_gasic/` from the release into the project.
 
 > 💡 **Tip:** VisualGasic works as a Godot GDExtension. If you haven't installed
 > the addon yet, follow the [Installation Guide](../guides/INSTALLATION.md) first.
@@ -34,7 +35,9 @@ A fully functional calculator application with:
 
 1. Go to **Project → Project Settings → Plugins**.
 2. Enable **VisualGasic**.
-3. You should now see the VisualGasic toolbar and Visual Gasic IDE panel.
+3. The **VGasic** workspace and VG tools are available. The legacy full-screen
+   form designer is experimental and requires an explicit opt-in; this tutorial
+   instead draws on a normal Godot Node2D.
 
 ---
 
@@ -43,16 +46,24 @@ A fully functional calculator application with:
 1. In the **Scene** dock, click **Other Node** and add a **Node2D**.
 2. Rename it to `Calculator`.
 3. Save the scene as `main.tscn` (**Ctrl+S**).
-4. Go to **Project → Project Settings → General → Run** and set `main.tscn` as the **Main Scene**.
+4. Go to **Project → Project Settings → General → Application → Run** and set `main.tscn` as the **Main Scene**.
+5. Set the project viewport width and height to 320 × 480 under **Display → Window**.
 
 ---
 
 ## Step 3 — Create the VisualGasic Script
 
-1. Select the `Calculator` node.
-2. In the **Inspector**, click **Attach Script**.
-3. Choose **VisualGasic** as the language.
-4. Name it `calculator.vg` and click **Create**.
+1. In Godot select the `Calculator` root and click **Attach Script** (or
+   right-click → **Attach Script**).
+2. Set **Language** to **VisualGasic**, set **Path** to `res://calculator.vg`, and
+   click **Create**. Paste the first code block from the next step into it;
+   append the later code blocks below it as you work through the tutorial.
+3. Save the scene. If **VisualGasic** is missing from the Language list,
+   enable the plugin and reload the project.
+
+   VisualGasic 5.8.2-beta.3 and earlier: the **Attach Script** dialog rejects
+   the `.vg` extension. Create the file in a text editor instead, then use
+   **Inspector → Script → Load...** to attach it.
 
 The editor opens with a blank `.vg` file. This is where all the VB6-style code lives.
 
@@ -63,6 +74,7 @@ The editor opens with a blank `.vg` file. This is where all the VB6-style code l
 Every calculator needs a **state machine**. At the top of `calculator.vg`, add the module attribute and variables:
 
 ```vb
+Extends Node2D
 Attribute VB_Name = "Calculator"
 
 ' --- Display state (the calculator's "brain") ---
@@ -138,9 +150,14 @@ VisualGasic uses Godot's `_Input()` callback for event-driven input. Add:
 
 ```vb
 Sub _Input(ev As Variant)
+    QueueRedraw()
     If ev Is InputEventKey Then
-        If ev.pressed Then
-            HandleKeyPress ev.keycode
+        If ev.pressed And Not ev.echo Then
+            If ev.unicode = 43 Or ev.unicode = 42 Or ev.unicode = 37 Then
+                HandleKeyPress ev.unicode
+            Else
+                HandleKeyPress ev.keycode
+            End If
         End If
     End If
 End Sub
@@ -186,6 +203,8 @@ End Sub
 - **`Select Case`** is VB6's equivalent of `match` in GDScript. Each `Case` can list multiple values separated by commas.
 - **`ev Is InputEventKey`** uses VB6-style runtime type checking (like `is` in GDScript).
 - Godot's `KEY_*` constants are accessible directly — no imports needed.
+  `unicode` handles shifted `+`, `*`, and `%` on keyboard layouts where
+  `keycode` is the underlying unshifted key.
 
 ---
 
@@ -268,7 +287,7 @@ Sub Calculate()
     End Select
 
     currentValue = result
-    displayText = FormatNumber(result)
+    displayText = FormatDisplay(result)
     pendingOperation = ""
     clearOnNextDigit = True
     hasDecimalPoint = InStr(displayText, ".") > 0
@@ -278,21 +297,17 @@ End Sub
 And the number formatter that strips trailing zeros:
 
 ```vb
-Function FormatNumber(value As Double) As String
+Function FormatDisplay(value As Double) As String
     Dim result As String
     result = Str(value)
 
-    If InStr(result, ".") > 0 Then
+    If InStr(result, ".") > 0 And InStr(LCase(result), "e") = 0 Then
         Do While Right(result, 1) = "0"
             result = Left(result, Len(result) - 1)
         Loop
         If Right(result, 1) = "." Then
             result = Left(result, Len(result) - 1)
         End If
-    End If
-
-    If Len(result) > 15 Then
-        result = Left(result, 15)
     End If
 
     Return result
@@ -320,7 +335,7 @@ End Sub
 
 Sub MemoryRecall()
     currentValue = memoryValue
-    displayText = FormatNumber(memoryValue)
+    displayText = FormatDisplay(memoryValue)
     clearOnNextDigit = True
 End Sub
 
@@ -341,7 +356,7 @@ End Sub
 
 ## Step 10 — Draw the Interface
 
-VisualGasic wraps Godot's `CanvasItem` drawing API with VB6-friendly commands. Add the `_Draw()` callback:
+VisualGasic wraps Godot's `CanvasItem` drawing API with VB6-friendly commands. `_Draw()` runs when Godot redraws the canvas; the input callbacks request redraws when the display changes. Add:
 
 ```vb
 Sub _Draw()
@@ -388,25 +403,35 @@ Sub DrawButtons()
 
     ' Row 1: Functions
     startY = startY + 55
-    DrawButton "C",   startX, startY, 1, Color("#D4D4D2")
-    DrawButton "+/-", startX + 75, startY, 1, Color("#D4D4D2")
-    DrawButton "%",   startX + 150, startY, 1, Color("#D4D4D2")
-    DrawButton "/",   startX + 225, startY, 1, Color("#FF9F0A")
+    DrawButton "C",   startX, startY, 1, Color("#656565")
+    DrawButton "+/-", startX + 75, startY, 1, Color("#656565")
+    DrawButton "%",   startX + 150, startY, 1, Color("#656565")
+    DrawButton "/",   startX + 225, startY, 1, Color("#A75B00")
 
     ' Rows 2–4: Digits and operators
     startY = startY + 55
     DrawButton "7", startX, startY, 1, Color("#505050")
     DrawButton "8", startX + 75, startY, 1, Color("#505050")
     DrawButton "9", startX + 150, startY, 1, Color("#505050")
-    DrawButton "*", startX + 225, startY, 1, Color("#FF9F0A")
+    DrawButton "*", startX + 225, startY, 1, Color("#A75B00")
     
-    ' ... (rows 3-4 follow the same pattern for 4-5-6 and 1-2-3)
+    startY = startY + 55
+    DrawButton "4", startX, startY, 1, Color("#505050")
+    DrawButton "5", startX + 75, startY, 1, Color("#505050")
+    DrawButton "6", startX + 150, startY, 1, Color("#505050")
+    DrawButton "-", startX + 225, startY, 1, Color("#A75B00")
+
+    startY = startY + 55
+    DrawButton "1", startX, startY, 1, Color("#505050")
+    DrawButton "2", startX + 75, startY, 1, Color("#505050")
+    DrawButton "3", startX + 150, startY, 1, Color("#505050")
+    DrawButton "+", startX + 225, startY, 1, Color("#A75B00")
 
     ' Row 5: Wide zero, decimal, equals
-    startY = startY + 165  ' Skip rows 3 and 4
+    startY = startY + 55
     DrawButtonWide "0", startX, startY, Color("#505050")
     DrawButton ".", startX + 150, startY, 1, Color("#505050")
-    DrawButton "=", startX + 225, startY, 1, Color("#FF9F0A")
+    DrawButton "=", startX + 225, startY, 1, Color("#A75B00")
 End Sub
 
 Sub DrawButton(text As String, x As Integer, y As Integer, cols As Integer, bgColor As Variant)
@@ -443,6 +468,7 @@ For touchscreen and mouse users, add hit detection using the button grid layout:
 
 ```vb
 Sub _UnhandledInput(ev As Variant)
+    QueueRedraw()
     If ev Is InputEventMouseButton Then
         If ev.pressed And ev.button_index = MOUSE_BUTTON_LEFT Then
             HandleMouseClick ev.position.x, ev.position.y
@@ -459,6 +485,11 @@ Sub HandleMouseClick(mx As Single, my As Single)
     Dim col As Integer = Int((mx - startX) / 75)
 
     If row < 0 Or row > 5 Or col < 0 Or col > 3 Then Exit Sub
+    If my < startY Or mx < startX Then Exit Sub
+    If (my - startY) - row * 55 >= BUTTON_HEIGHT Then Exit Sub
+    If (mx - startX) - col * 75 >= BUTTON_WIDTH Then
+        If row <> 5 Or col <> 0 Then Exit Sub
+    End If
 
     Select Case row
         Case 0  ' Memory: MC | MR | M+ | M-
@@ -482,8 +513,60 @@ Sub HandleMouseClick(mx As Single, my As Single)
                 Case 2: InputDigit "9"
                 Case 3: InputOperation "*"
             End Select
-        ' ... rows 3-5 follow the same pattern
+        Case 3
+            Select Case col
+                Case 0: InputDigit "4"
+                Case 1: InputDigit "5"
+                Case 2: InputDigit "6"
+                Case 3: InputOperation "-"
+            End Select
+        Case 4
+            Select Case col
+                Case 0: InputDigit "1"
+                Case 1: InputDigit "2"
+                Case 2: InputDigit "3"
+                Case 3: InputOperation "+"
+            End Select
+        Case 5
+            Select Case col
+                Case 0, 1: InputDigit "0"
+                Case 2: InputDecimal
+                Case 3: Calculate
+            End Select
     End Select
+End Sub
+```
+
+Add the remaining helpers referenced by the keyboard and mouse dispatchers:
+
+```vb
+Sub CalculatePercent()
+    If pendingOperation <> "" Then
+        currentValue = storedValue * currentValue / 100
+    Else
+        currentValue = currentValue / 100
+    End If
+    displayText = FormatDisplay(currentValue)
+    clearOnNextDigit = True
+End Sub
+
+Sub Backspace()
+    If Not clearOnNextDigit And Len(displayText) > 0 Then
+        displayText = Left(displayText, Len(displayText) - 1)
+        If displayText = "" Or displayText = "-" Then
+            displayText = "0"
+            clearOnNextDigit = True
+        End If
+        hasDecimalPoint = InStr(displayText, ".") > 0
+        currentValue = Val(displayText)
+    End If
+End Sub
+
+Sub ToggleSign()
+    If currentValue <> 0 Then
+        currentValue = -currentValue
+        displayText = FormatDisplay(currentValue)
+    End If
 End Sub
 ```
 
@@ -513,7 +596,7 @@ End Sub
 | Variables | `Dim x As Type` | State machine |
 | Constants | `Const X As Integer = 70` | Button layout |
 | Subroutines | `Sub Name() ... End Sub` | All logic |
-| Functions | `Function Name() As Type` | `FormatNumber` |
+| Functions | `Function Name() As Type` | `FormatDisplay` |
 | Select Case | `Select Case x ... End Select` | Input dispatch |
 | String ops | `Len`, `Val`, `Left`, `Right`, `InStr` | Digit entry |
 | Loops | `Do While ... Loop` | Trailing zeros |
@@ -526,7 +609,7 @@ End Sub
 ## Next Steps
 
 - 🎮 **Build a game** → [Game Development Tutorial](GAME_DEVELOPMENT.md)
-- 🧰 **Explore the Visual Gasic IDE** → drag-and-drop UI without custom drawing
+- 🧰 **Explore Godot's 2D editor and VG Toolbox** → build a UI with nodes instead of custom drawing
 - 📚 **Learn advanced features** → [Modern Features Guide](../guides/MODERN_FEATURES.md)
 - 🏎 **Benchmark your code** → [Performance Guide](../manual/performance.md)
 
@@ -540,9 +623,9 @@ The full calculator source (557 lines with extensive comments) is available at:
 To run the finished demo:
 ```bash
 cd demos/UI/Calculator
-godot --path . -s main.tscn
+godot --path .
 ```
 
 ---
 
-*Tutorial written for VisualGasic v3.2.0 Beta 1*
+*For VisualGasic 5.8.2 Beta 3 and Godot 4.6.1+.*

@@ -1,6 +1,6 @@
 # Menu Form + Node2D Canvas Game
 
-A common VisualGasic pattern — especially with **Narcea AI** — is a **VB6-style menu form** (Start / Exit buttons) that launches a **separate 2D canvas game**. This guide shows the correct project structure and the mistakes to avoid.
+This guide covers one optional hybrid pattern: a menu built with the experimental Form Designer or UI Forms that launches a separate Node2D game scene. For the standard Godot workflow, build the menu with Godot UI nodes and scene connections; use `.vg` scripts on the relevant nodes. The example below is not a VisualGasic requirement.
 
 ---
 

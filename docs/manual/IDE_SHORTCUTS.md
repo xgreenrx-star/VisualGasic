@@ -1,6 +1,6 @@
 # VisualGasic IDE Keyboard Shortcuts & Features
 
-A quick-reference card for every keyboard shortcut and IDE convenience feature in the Visual Gasic IDE, Properties panel, and Code Editor.
+A quick-reference card for common keyboard shortcuts and IDE convenience features in the Visual Gasic IDE, Properties panel, and Code Editor.
 
 ---
 
@@ -45,7 +45,7 @@ The bottom status bar shows real-time information:
 ### ▶ Play Menu  *(new in 5.1.0)*
 
 The top toolbar now exposes a **single unified ▶ Play MenuButton** that
-replaces the legacy `Preview` / `Preview (Debug)` / `Build` / `Run`
+replaces the legacy `Preview` / `Preview + Debug` / `Build` / `Run`
 button row. It is visible in every view (Code, Form, 2D, 3D, Sprite,
 and plugin views):
 
@@ -54,7 +54,7 @@ and plugin views):
 | **Run Current Scene** | **F5** | Launch the current scene (or dispatch to the active plugin — see below) |
 | **Run Main Scene** | **Ctrl+F5** | Launch the project's main scene |
 | **Preview Current Form** | **Shift+F5** | Form-designer-aware preview of the active form |
-| **Preview (Debug)** | **Ctrl+Shift+F5** | Preview with the debugger attached |
+| **Preview + Debug** | **Shift+Ctrl+F5** | Preview with the debugger attached |
 | **Build Project** | — | Compile/validate without launching |
 
 Plugins can register extra entries in this menu via

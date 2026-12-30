@@ -24,7 +24,7 @@ Bosca Ceoil Blue is the built-in **chiptune / music tracker** embedded in the Vi
 
 ## Opening the Tracker
 
-Click the **🎵 Bosca Ceoil** button in the VG toolbar at the top of the IDE.
+Enable `vg/plugins/vgmusic = true` under **Project → Project Settings → Vg → Plugins**, then restart the editor if prompted and click the **🎵 Bosca Ceoil** button in the VG toolbar.
 
 The panel loads on first activation (Bosca initialises its audio driver at that point — this takes a second or two the first time).
 
@@ -129,8 +129,8 @@ The `.ceol` format is not playable at runtime — it is the **editable project f
 
 If you attempt to use `.ceol` files for runtime playback, a warning dialog is shown.  Runtime playback requires:
 
-- GDSiON GDExtension binaries shipped with every game export (~2–5 MB per platform).
-- Platforms without a GDSiON binary will silently fail to play music.
+- Desktop release packages include GDSiON binaries for Linux, Windows, and macOS. Web and mobile release targets do not currently ship a GDSiON binary.
+- Platforms without a matching GDSiON entry or binary silently fail to play dynamic music.
 - Audio runs on the CPU synthesiser and does **not** pass through Godot's AudioServer (bus effects like reverb/compressor will not apply).
 
 For maximum compatibility, use WAV or OGG export.
@@ -168,7 +168,7 @@ Use this when you need the music to react to gameplay (e.g. tempo changes, adapt
 **Setup:**
 
 1. Export your song as **MML** using the toolbar.
-2. Copy `addons/visual_gasic/plugins/vgmusic/bin/` and `addons/visual_gasic/plugins/vgmusic/libgdsion.gdextension` into your game project.
+2. Copy the GDSiON binaries and matching `.gdextension` entries from a packaged VisualGasic release into `addons/visual_gasic/plugins/vgmusic/` in your game project.
 3. Add a `VGMusicPlayer` node to your scene, or attach [VGMusicPlayer.gd](../../addons/visual_gasic/plugins/vgmusic/runtime/VGMusicPlayer.gd) to a Node.
 4. Set the `mml_file` export property to your `.mml` path (e.g. `res://music/theme.mml`).
 5. Call `$VGMusicPlayer.play()`.

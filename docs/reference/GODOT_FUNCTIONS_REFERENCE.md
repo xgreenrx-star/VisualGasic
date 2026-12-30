@@ -1,8 +1,8 @@
 # Godot-Specific Builtin Functions Reference
 
-This document provides a complete reference for Godot-specific builtin functions available in Visual Gasic (PascalCase VB-style names). Snake_case equivalents (`get_tree`, `emit_signal`, …) are also supported and appear in IDE intellisense under **Godot API**.
+This document describes selected Godot-specific builtin functions in VisualGasic. Some owner-relative helpers also accept snake_case names (for example `get_tree` and `emit_signal`).
 
-**Current public beta:** v5.7.0-beta.4 on Godot 4.6.1+.
+**Current public beta:** v5.8.2-beta.3 on Godot 4.6.1+ (tested on 4.7.2).
 
 **Authoritative sources:** [VisualGasic Language Reference](../VisualGasic_Language_Reference.md) (Part II) for full command coverage, including `AABB`, `Basis`, `Plane`, and `Projection`; this file focuses on Godot game-dev globals. Signal wiring uses **`Connect(node, signal, handler)`** — not `ConnectSignal` (legacy name in older examples).
 
@@ -90,7 +90,7 @@ Dim children = GetChildren()
 **Example:**
 ```vb
 Dim children = GetChildren()
-Print "Number of children: " & UBound(children)
+Print "Number of children: " & Count(children)
 
 For i = 0 To UBound(children)
     Print "Child " & i & ": " & children[i].get_name()
@@ -403,7 +403,7 @@ Sub _Process(delta As Single)
 End Sub
 ```
 
-**Note:** `GetDeltaTime()` reads the owner's process delta. It is accurate inside `_Process`; outside that callback it returns `0`. Prefer the `delta` parameter passed to `_Process`. `GetDelta()` is a case-insensitive compatibility alias that reads the same owner delta.
+**Note:** `GetDeltaTime()` reads the owner's process delta. It is accurate inside `_Process`; outside that callback it reports the owner's stored process delta. Prefer the `delta` parameter passed to `_Process`. `GetDelta()` is a case-insensitive compatibility alias that reads the same owner delta.
 
 ---
 
@@ -425,7 +425,7 @@ Sub _PhysicsProcess(delta As Single)
 End Sub
 ```
 
-**Note:** Accurate inside `_PhysicsProcess`; otherwise falls back to `1 / physics_ticks_per_second`. Prefer the `delta` parameter passed to `_PhysicsProcess`.
+**Note:** Reads the owner node's physics delta when an owner exists; the tick-rate fallback applies when there is no node owner. Prefer the `delta` parameter passed to `_PhysicsProcess`.
 
 ---
 
@@ -454,7 +454,7 @@ End Sub
 ## Scene Loading
 
 ### LoadScene(path As String) As PackedScene
-Loads a scene from the specified path.
+Loads a resource from the specified path. For a scene path the result is a `PackedScene`; loading can fail and return `Nothing`. An unprefixed path is relative to `res://`.
 
 **Syntax:**
 ```vb
@@ -680,10 +680,10 @@ SetScale(-1, 1)
 
 ## Physics Functions
 
-These functions work with CharacterBody2D and other physics bodies.
+The zero-argument owner-relative helpers below require a CharacterBody2D owner. Some helpers also have explicit-body variants for CharacterBody2D/3D. When the script owner is itself a CharacterBody2D, owner-relative dispatch can take precedence over a supplied body argument. To operate on a different body, call the native method on that node (for example `otherBody.MoveAndSlide()`). With a non-physics owner, the explicit `MoveAndSlide(body)` helper returns `Nothing`.
 
 ### MoveAndSlide() As Boolean
-Moves the body using current velocity with collision detection. Returns True if the body collided with something during the slide (VG convenience; Godot's native method is void).
+Moves the CharacterBody2D owner using its current velocity. The owner-relative helper returns `True` if the body reports a floor, wall, or ceiling contact after moving; this is not necessarily every collision. Godot's native `CharacterBody2D.move_and_slide()` returns a Boolean.
 
 **Syntax:**
 ```vb
@@ -847,8 +847,8 @@ EmitSignal("item_collected", "gold_coin", 5)
 
 ---
 
-### ConnectSignal(signal_name As String, method_name As String) As Integer
-**Deprecated name.** Use **`Connect(sourceNode, signalName, handlerMethod)`** instead (VB-style global builtin). `ConnectSignal` is not a runtime builtin.
+### Connect(sourceNode, signalName, handlerMethod [, bound...])
+Use the VB-style global builtin **`Connect(sourceNode, signalName, handlerMethod)`**. `ConnectSignal` is not a runtime builtin.
 
 **Correct syntax:**
 ```vb
@@ -860,8 +860,8 @@ Connect timer, "timeout", "OnTimerDone"
 
 ---
 
-### DisconnectSignal(signal_name As String, method_name As String)
-**Deprecated name.** Use **`Disconnect(sourceNode, signalName, handlerMethod)`** instead.
+### Disconnect(sourceNode, signalName, handlerMethod [, bound...])
+Use **`Disconnect(sourceNode, signalName, handlerMethod)`**; `DisconnectSignal` is not a runtime builtin.
 
 **Correct syntax:**
 ```vb
@@ -1188,7 +1188,7 @@ End Sub
 
 ## Godot Singleton Access
 
-All 37 registered Godot engine singletons are accessible directly by name. You can call any method on them:
+Registered Godot engine singletons can be accessed by name, subject to availability on the target platform. Examples:
 
 ### Engine
 ```vb
@@ -1256,20 +1256,20 @@ Constants whose names happen to be VG keywords (e.g., `READ`, `WRITE`) are handl
 
 ## Summary
 
-VisualGasic now includes **60+ Godot-specific functions** plus universal singleton and enum access:
-- ✅ Scene/Node Management (8 functions)
-- ✅ Input Functions (8 functions)
-- ✅ Timing Functions (2 functions)
-- ✅ Memory/Lifecycle (1 function)
-- ✅ Scene Loading (4 functions)
-- ✅ Transform/Position (8 functions)
-- ✅ Physics Functions (7 functions)
-- ✅ Signals (3 functions)
-- ✅ Engine Info (3 functions)
-- ✅ Math Helpers (5 functions)
-- ✅ Rendering (4 functions)
-- ✅ **Singleton Access** — All 37 Godot singletons (Engine, OS, Time, Input, etc.)
-- ✅ **Enum Constants** — ClassName.CONSTANT_NAME for all Godot class enums
+This reference covers Godot-specific helpers and direct singleton and enum access:
+- ✅ Scene/Node Management
+- ✅ Input Functions
+- ✅ Timing Functions
+- ✅ Memory/Lifecycle
+- ✅ Scene Loading
+- ✅ Transform/Position
+- ✅ Physics Functions
+- ✅ Signals
+- ✅ Engine Info
+- ✅ Math Helpers
+- ✅ Rendering
+- ✅ **Singleton Access** — Registered Godot singletons (Engine, OS, Time, Input, etc.)
+- ✅ **Enum Constants** — ClassName.CONSTANT_NAME for registered Godot class enum constants
 
 These functions provide seamless integration between VB6-style syntax and Godot 4's powerful game engine features!
 
@@ -1344,12 +1344,12 @@ automatically by the engine. See the Language Reference for details.
 - **ChangeScene** — [ChangeScene(path As String) As Integer](#changescenepath-as-string-as-integer)
 - **Clamp** — [Clamp(value As Float, min As Float, max As Float) As Float](#clampvalue-as-float-min-as-float-max-as-float-as-float)
 - **Complete Examples** — [Complete Examples](#complete-examples)
-- **ConnectSignal** — [ConnectSignal(signal_name As String, method_name As String) As Integer](#connectsignalsignal_name-as-string-method_name-as-string-as-integer)
+- **Connect** — [Connect(sourceNode, signalName, handlerMethod [, bound...])](#connectsourcenode-signalname-handlermethod--bound)
 
 ### D {#index-d}
 
 - **Deg2Rad** — [Deg2Rad(degrees As Float) As Float](#deg2raddegrees-as-float-as-float)
-- **DisconnectSignal** — [DisconnectSignal(signal_name As String, method_name As String)](#disconnectsignalsignal_name-as-string-method_name-as-string)
+- **Disconnect** — [Disconnect(sourceNode, signalName, handlerMethod [, bound...])](#disconnectsourcenode-signalname-handlermethod--bound)
 - **DisplayServer** — [DisplayServer](#displayserver)
 
 ### E {#index-e}

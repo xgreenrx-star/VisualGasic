@@ -1,102 +1,110 @@
 # Your First 2D Game
 
-This tutorial will guide you through creating a simple "Dodge the Creeps" style game using Visual Gasic.
+This tutorial builds a small top-down movement starter in VisualGasic. It does
+not yet spawn mobs or implement a score; those are extensions to add afterwards.
 
 ## Project Setup
 
-1.  Open Godot Engine 4.6.1+.
-2.  Create a new project named "VisualGasicGame".
-3.  Copy `addons/visual_gasic/` into the project directory and enable the plugin under **Project → Project Settings → Plugins**.
+1. Open Godot Engine 4.6.1+ and create a project named `VisualGasicGame`.
+2. Copy the release's `addons/visual_gasic/` folder into the project directory.
+3. Enable **VisualGasic** under **Project → Project Settings → Plugins**.
+4. Under **Project Settings → General → Display → Window**, set the viewport
+   width to 640 and height to 480.
 
 ## Scene Structure
 
-We will create a scene with a Player, a Mob, and the game logic.
+Create and save `main.tscn` in Godot's native 2D editor:
 
-1.  **Main (Node2D)**: The root node.
-2.  **Player (CharacterBody2D/KinematicBody2D)**:
-    *   Sprite2D
-    *   CollisionShape2D
-3.  **UI (CanvasLayer)**:
-    *   ScoreLabel (Label)
-    *   Message (Label)
-    *   StartButton (Button)
+```text
+Main (Node2D)
+├── Player (CharacterBody2D)
+│   ├── ColorRect
+│   └── CollisionShape2D
+└── UI (CanvasLayer)
+    └── StartButton (Button)
+```
+
+Add a RectangleShape2D to the player's CollisionShape2D and set its size to
+32 × 32. Set the ColorRect offsets to left/top −16 and right/bottom 16 so it
+is visible around the body. Set the button's text to `Start`. The body has no
+obstacles yet; collision shapes will matter when you add them.
 
 ## The Script (`main.vg`)
 
-Create a text file named `main.vg` in your project folder.
+Select `Main`, click **Attach Script**, set **Language** to **VisualGasic** and
+**Path** to `res://main.vg`, then click **Create** and replace the template with
+the listing below. Save the scene. All node paths match the scene tree above.
 
-### 1. Variables and Initialization
+> VisualGasic 5.8.2-beta.3 and earlier: the **Attach Script** dialog rejects the
+> `.vg` extension. Save the listing as `main.vg` in a text editor instead, then use
+> **Inspector → Script → Load...** to attach it.
+
+### Variables and Initialization
+
+`_Ready` looks up the nodes and starts with movement disabled. `NewGame`
+centers the player and enables movement. The built-in `ui_left`, `ui_right`,
+`ui_up`, and `ui_down` actions provide the arrow keys.
+
+### Player Movement
+
+`_PhysicsProcess` moves a CharacterBody2D with Godot physics. The direction is
+normalized so diagonal movement is not faster; setting velocity to zero when
+no key is pressed makes the player stop.
+
+### Handling UI Events
 
 ```basic
-Global Score
-Global ScreenSize
+Extends Node2D
+Dim player As Object
+Dim startButton As Object
+Dim playing As Boolean
 
 Sub _Ready()
-    ScreenSize = GetViewportRect().Size
-    Randomize()
-    Call NewGame
+    player = GetNode("Player")
+    startButton = GetNode("UI/StartButton")
+    playing = False
 End Sub
 
 Sub NewGame()
-    Score = 0
-    Player.Position.x = ScreenSize.x / 2
-    Player.Position.y = ScreenSize.y / 2
-    
-    ' Hide the Start Button
-    StartButton.Visible = False
-    Message.Text = "Get Ready!"
+    player.Position = GetViewportRect().Size / 2
+    playing = True
+    startButton.Visible = False
+End Sub
+
+Sub _PhysicsProcess(delta As Single)
+    If Not playing Then Exit Sub
+
+    Dim direction As Vector2 = Vector2(0, 0)
+    If Input.IsActionPressed("ui_right") Then direction.x = direction.x + 1
+    If Input.IsActionPressed("ui_left") Then direction.x = direction.x - 1
+    If Input.IsActionPressed("ui_down") Then direction.y = direction.y + 1
+    If Input.IsActionPressed("ui_up") Then direction.y = direction.y - 1
+
+    player.Velocity = direction.Normalized() * 400
+    player.MoveAndSlide()
+
+    Dim position As Vector2 = player.Position
+    Dim screenSize As Vector2 = GetViewportRect().Size
+    position.x = Clamp(position.x, 16, screenSize.x - 16)
+    position.y = Clamp(position.y, 16, screenSize.y - 16)
+    player.Position = position
+End Sub
+
+Sub StartButton_Click()
+    NewGame
 End Sub
 ```
 
-### 2. Player Movement
-
-We use `_Process` to update the player each frame.
-
-```basic
-Sub _Process(delta)
-    Dim velocityX = 0
-    Dim velocityY = 0
-    Dim speed = 400
-
-    If Input.IsActionPressed("ui_right") Then velocityX = velocityX + 1
-    If Input.IsActionPressed("ui_left") Then velocityX = velocityX - 1
-    If Input.IsActionPressed("ui_down") Then velocityY = velocityY + 1
-    If Input.IsActionPressed("ui_up") Then velocityY = velocityY - 1
-
-    Dim hasMovement = False
-    If velocityX <> 0 Then hasMovement = True
-    If velocityY <> 0 Then hasMovement = True
-
-    If hasMovement Then
-        ' Normalize vector roughly
-        ' Ideally: velocity = velocity.normalized() * speed
-        Player.Velocity.x = velocityX * speed
-        Player.Velocity.y = velocityY * speed
-        
-        Player.MoveAndSlide()
-    End If
-    
-    ' Clamp position to screen
-    If Player.Position.x < 0 Then Player.Position.x = 0
-    If Player.Position.y < 0 Then Player.Position.y = 0
-    If Player.Position.x > ScreenSize.x Then Player.Position.x = ScreenSize.x
-    If Player.Position.y > ScreenSize.y Then Player.Position.y = ScreenSize.y
-End Sub
-```
-
-### 3. Handling UI Events
-
-When the start button is pressed:
-
-```basic
-Sub _On_StartButton_Pressed()
-    Call NewGame
-End Sub
-```
+Connect the button's `pressed` signal to `StartButton_Click` on `Main` using
+Godot's **Node → Signals** dock. In the connection dialog choose `Main` and
+enter the method name; save the scene. VG's **Wire Event** tool can create a
+handler stub in the `main.vg` companion script; verify the signal connection in
+the Node dock as well.
 
 ## Running the Game
 
-1.  Assign `main.bas` as the script for the Root node, or use the Visual Gasic runner node.
-2.  Press F5 in Godot to run.
-
-You now have a basic interactive loop!
+Press **F5**, choose `main.tscn` as the main scene if prompted, click **Start**,
+and move with the arrow keys. Add mobs, collision handling, a timer, and a
+score display to turn this starter into a dodge game. For a larger example
+using Godot scenes, sprites, and physics with VG scripts, explore
+`demos/2D_Games/Platformer_Godot/`.

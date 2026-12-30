@@ -1,6 +1,6 @@
 # Visual Gasic Code Editor Manual
 
-The embedded **Code** view in the Visual Gasic IDE (`.vg` files on forms and modules) is a full-featured editor built on Godot's `CodeEdit`, extended with VB6-style formatting, IntelliSense, debugging markers, and navigation.
+The embedded **Code** view in the Visual Gasic IDE (`.vg` files on forms and modules) is an editor built on Godot's `CodeEdit`, extended with VB6-style formatting, IntelliSense, debugging markers, and navigation.
 
 For keyboard shortcuts only, see [IDE_SHORTCUTS.md](IDE_SHORTCUTS.md). For debugger panels and the Immediate Window, see [ide_tools.md](ide_tools.md) and [IMMEDIATE_WINDOW.md](../IMMEDIATE_WINDOW.md).
 

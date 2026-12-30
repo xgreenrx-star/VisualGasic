@@ -2,23 +2,21 @@
 
 ## Overview
 
-GDScript developers frequently request advanced language features to bring GDScript closer to mature OOP and functional languages. However, the Godot core team **consistently rejects, delays, or resists** these requests because GDScript's design philosophy prioritizes being lightweight engine-glue, not a general-purpose language.
+GDScript and VisualGasic provide different syntax and runtime features. GDScript has static typing, typed arrays, lambdas/`Callable`, `match` with bindings/guards, `await`, and signals with arguments. Godot 4.7 also provides Array methods such as `map()`, `filter()`, `reduce()`, `any()`, and `all()`.
 
-**VisualGasic changes this.** Because VG is VB6-inspired BASIC (not tightly coupled to Godot internals), we can implement features Godot rejected without architectural compromise. Below is a comprehensive audit of Godot user requests that **VG already ships** or **will ship soon**, giving VG a clear competitive moat.
+The table below separates verified shipped VG behavior from parser/runtime work and roadmap proposals. Do not treat a roadmap feature or a GitHub discussion as shipped VG functionality.
 
 ---
 
-## ✅ Features Godot Users Request But Godot Won't Implement
+## VG and GDScript Feature Comparison
 
-### 🔴 **ALREADY SHIPPED — Do Not Delay**
+### 🔴 **VERIFIED SHIPPED BEHAVIOR**
 
 #### 1. Exception Handling (`Try`/`Catch`/`Finally`)
 
-**What Godot Users Want**: A standard way to catch runtime errors smoothly without crashing or letting corrupted state pass silently.
+**VG behavior**: `Try`/`Catch`/`Finally` syntax and runtime exception handling are implemented and have regression coverage. Edge semantics such as `Raise` inside `Finally` remain deferred and are listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-**Why Godot Rejects It**: The engine relies on "fail-safe and keep running" philosophy where functions return error codes. Implementing exception tracking introduces massive execution and memory overhead to the lightweight GDScript runtime.
-
-**What VisualGasic Ships**: ✅ Full Try/Catch/Finally with structured error propagation, nested exception handlers, and resource cleanup guarantees. Shipped in **v5.0+**.
+**GDScript comparison**: GDScript does not provide VG-style exceptions; Godot APIs commonly return status/error values or emit engine errors.
 
 ```vb
 Try
@@ -34,7 +32,7 @@ Finally
 End Try
 ```
 
-**User Impact**: VG developers get production-grade error handling; GDScript users hack around with return-code checking or silent failures.
+**User impact**: VG can express structured exception flow in `.vg` code. GDScript users use Godot return values, engine errors, assertions, and explicit control flow.
 
 ---
 
@@ -42,7 +40,7 @@ End Try
 
 **What Godot Users Want**: Define multiple functions with the same name but different parameter counts (e.g., `spawn(pos)` vs `spawn(pos, type, amount)`).
 
-**Why Godot Rejects It**: GDScript relies on the engine's `Variant` system and `ClassDB` structure. Dynamic method mapping requires massive overhaul of how the engine registers object bindings.
+**GDScript comparison**: GDScript uses default arguments, variadic `varargs` methods, or separate function names rather than VB-style overload declarations.
 
 **What VisualGasic Ships**: ✅ Full method overloading with arity-based dispatch. Shipped in **v3.7.0**.
 
@@ -73,9 +71,9 @@ Spawn(Vector2(10, 20), "Zombie", 5)
 
 **What Godot Users Want**: True abstract classes or interface systems to enforce rigid design patterns and compile-time API safety across codebases.
 
-**Why Godot Rejects It**: Godot relies on dynamic typing and duck-typing workarounds (checking `has_method()`). Adding strict compilation boundaries breaks the engine's modular design philosophy.
+**GDScript comparison**: GDScript uses duck typing, virtual methods, and `_init`/method overrides; it does not provide VG's `MustOverride`/`MustInherit` declarations.
 
-**What VisualGasic Ships**: ✅ `MustOverride` keyword + `MustInherit` class modifier. Shipping in **v6.1** (Q1 2027).
+**VG status**: `MustOverride` and `MustInherit` are roadmap syntax, listed as **planned for v6.1** (Q1 2027), and must not be presented as shipped unless a release fixture verifies them.
 
 ```vb
 Interface IEnemy
@@ -110,15 +108,15 @@ End Class
 
 ---
 
-### 🟡 **SHIPPING SOON — v6.1 & v6.5**
+### 🟡 **PROPOSED / ROADMAP — v6.1 & v6.5**
 
 #### 4. Functional Collections (`Set`, `Tuple`)
 
 **What Godot Users Want**: Native `Set` collection (instead of hacking with `Dictionary` keys) and tuple unpacking for multiple return values.
 
-**Why Godot Delays**: Low priority; not blocking language parity. Core team focused on engine integration, not stdlib polish.
+**GDScript comparison**: GDScript can express set-like membership with dictionaries and tuple-like returns with arrays/dictionaries, but it has no VG `Set(Of T)`/`Tuple(Of ...)` syntax.
 
-**What VisualGasic Ships**: ✅ `Set(Of T)` and `Tuple(Of T1, T2, ...)`. Shipping in **v6.1** (Q1 2027).
+**VG status**: `Set(Of T)` and tuple unpacking are roadmap proposals for v6.1 (Q1 2027), not verified shipped features.
 
 ```vb
 ' Set collection
@@ -141,9 +139,9 @@ Debug.Print("Position: " & x & ", " & y)
 
 **What Godot Users Want**: A `namespace` keyword to organize code and prevent global class naming collisions in large projects or asset plugins.
 
-**Why Godot Delays/Resists**: Refactoring class name linking from global cache is highly volatile. Core team deprioritized due to stability concerns.
+**GDScript comparison**: GDScript uses script paths and `class_name`; it has no VG-style namespace block.
 
-**What VisualGasic Ships**: ✅ Full namespace support with `Namespace X.Y.Z ... End Namespace` and `Using` statements. Shipping in **v6.5.1** (Q1 2027, optional parallel track).
+**VG status**: `Namespace X.Y.Z ... End Namespace` and namespace `Using` syntax are roadmap proposals for v6.5.1 (Q1 2027). `Using ... End Using` is not currently parsed and must not be presented as a shipped VG namespace mechanism.
 
 ```vb
 Namespace Game.AI.Pathfinding
@@ -165,9 +163,9 @@ Dim solver2 As New Game.AI.Pathfinding.Dijkstra()
 
 **What Godot Users Want**: Type-safe collections beyond built-in types. `Array[Enemy]` instead of `Array[Variant]` to avoid casting and catch type mismatches at compile time.
 
-**Why Godot Delays**: Godot 4 added `Array[int]` for built-ins but lacks true generic functions and structures for custom objects.
+**GDScript comparison**: Godot 4.6/4.7 supports typed arrays and typed variables, including custom resource/script types where the engine's type system accepts them. GDScript does not use VG's `Of T` declarations.
 
-**What VisualGasic Ships**: ✅ `Array(Of T)`, `Dictionary(Of K, V)`, `List(Of T)` with compile-time type checking. Shipping in **v6.5.1** (Q1 2027, optional parallel track).
+**VG status**: `Collection(Of T)` has an existing passing fixture. Broader `Array(Of T)`, `Dictionary(Of K, V)`, `List(Of T)`, generic functions/classes, and constraints remain roadmap or partial implementation rather than fully verified shipped parity.
 
 ```vb
 Dim enemies As Array(Of Enemy)
@@ -189,9 +187,9 @@ stats("mana") = 50
 
 **What Godot Users Want**: Tagged error results that force callers to handle errors. Modern languages (Rust, Go, TypeScript) use `Option<T>` / `Result<T, E>` to eliminate nil-checking bugs.
 
-**Why Godot Doesn't Have This**: No algebraic data types in GDScript; philosophy is return-code checking (error-prone).
+**GDScript comparison**: GDScript does not provide built-in `Option`/`Result` algebraic types; it commonly uses `Variant`, `null`, dictionaries, or explicit status values.
 
-**What VisualGasic Ships**: ✅ `Option(Of T)` and `Result(Of T, E)` stdlib classes with compiler linting. Shipping in **v7.1** (Q2–Q4 2027).
+**VG status**: `Option(Of T)` and `Result(Of T, E)` are proposed for v7.1 (Q2–Q4 2027), not verified as shipped.
 
 ```vb
 Function SafeDivide(a As Double, b As Double) As Result(Of Double, String)
@@ -216,87 +214,67 @@ End If
 
 | Feature | GDScript | VG | Status | Notes |
 |---------|----------|----|---------| ------|
-| **Try/Catch/Finally** | ❌ Rejected | ✅ v5.0+ | SHIPPED | Full structured error handling |
-| **Method Overloading** | ❌ Rejected | ✅ v3.7+ | SHIPPED | Arity-based dispatch |
-| **Abstract Classes** | ❌ Rejected | ✅ v6.1 | SOON | MustOverride, MustInherit |
-| **Set / Tuple** | ⏳ Delayed | ✅ v6.1 | SOON | Functional collections |
-| **Namespaces** | ⏳ Blocked | ✅ v6.5.1 | SOON | Project organization |
-| **Generics** | ⏳ Blocked | ✅ v6.5.1 | SOON | Type-safe collections |
-| **Option/Result** | ❌ None | ✅ v7.1 | PLANNED | Modern error handling |
-| **Sum Types** | ❌ None | ✅ v7.1+ | PLANNED | Tagged unions |
-| **Pattern Matching** | ❌ None | ✅ v7.1+ | PLANNED | Exhaustive case handling |
+| **Try/Catch/Finally** | No VG-style exception syntax | Implemented | SHIPPED | Known edge semantics in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| **Method Overloading** | No VG-style overload syntax | Implemented | SHIPPED | Arity-based dispatch |
+| **Abstract Classes** | Duck typing/virtual methods | Proposed | PLANNED | `MustOverride`, `MustInherit` |
+| **Set / Tuple** | Arrays/dictionaries for set/tuple patterns | Proposed | PLANNED | Not verified as shipped |
+| **Namespaces** | Script paths and `class_name` | Proposed | PLANNED | `Using` is not currently parsed |
+| **Generics** | Typed arrays and static types | `Collection(Of T)` verified; broader syntax partial/roadmap | PARTIAL | No full broad-generic claim |
+| **Option/Result** | No VG wrapper syntax | Proposed | PLANNED | Modern error handling |
+| **Sum Types** | No VG union syntax | Proposed | PLANNED | Tagged unions |
+| **Pattern Matching** | `match` with bindings and `when` guards | VB-style `Select Match` exists in parser/prototype code | PARTIAL | GDScript already has match syntax |
 
 ---
 
-## Strategic Positioning for Marketing
+## Technical Positioning
 
-### Headline
-> **VisualGasic: The BASIC language Godot users have been asking for.**
+VisualGasic offers a VB6-style syntax layer, runtime modules, and IDE integration on top of Godot. GDScript remains the native engine scripting language and already covers many modern language needs.
 
-### Key Messages
-
-1. **"We shipped what Godot rejected."**
-   - Godot chose to stay lightweight; we chose to be complete.
-   - VB6-style syntax + modern language features = best of both worlds.
-
-2. **"Write robust game code without workarounds."**
-   - Exception handling that actually works (not return codes).
-   - Abstract classes that enforce API contracts.
-   - Type-safe collections that catch bugs before shipping.
-
-3. **"We listen to Godot users."**
-   - Every feature below is from GitHub issues and Reddit threads where Godot users said "we need this."
-   - VG ships them. Godot doesn't.
+Comparison points should be evaluated by shipped behavior and tests, not by assumptions about Godot's roadmap or community demand.
 
 ---
 
-## For Asset Store Positioning
+## Asset and Framework Considerations
 
-**Pitch to asset creators and framework authors**:
+Before selecting VG or GDScript for an asset/framework, verify the required syntax and runtime behavior:
 
-> "Building a game framework in Godot? Use VisualGasic instead.
->
-> - **Abstract Classes** ensure plugins define required methods (no more broken implementations).
-> - **Namespaces** keep your asset's code isolated from user code.
-> - **Exception Handling** makes debugging plugin errors trivial.
-> - **Method Overloading** creates intuitive APIs (players expect multiple `spawn()` variants).
->
-> Godot doesn't give you these tools. VG does."
+- Try/Catch/Finally is available for VG code, with known edge limitations.
+- Method overloading is implemented for VG arity dispatch.
+- Abstract classes and namespaces are roadmap items, not verified shipped VG features.
+- GDScript remains a viable native option and includes typed arrays, lambdas, `match`, `await`, and signals.
 
 ---
 
 ## Roadmap Alignment
 
-- **v6.0** (Jan 1, 2027): Core language + Python bridge (Tier A)
-- **v6.1** (Q1 2027): Abstract Classes, Set/Tuple, Language Parity ← **These features ship here**
-- **v6.5** (Q1 2027): Python performance optimization (Tier B), optional Namespaces/Generics
-- **v7.0** (Q2–Q4 2027): Enterprise integrations, Option/Result, Sum Types
+- **Current public beta:** 5.8.2-Beta3
+- **Proposed v6.1:** Abstract classes, set/tuple syntax
+- **Proposed v6.5:** Python bridge work, optional namespaces/generics expansion
+- **Proposed v7.0+:** Enterprise integrations, Option/Result, sum types
+
+These entries are schedule markers, not evidence that the features are shipped.
 
 ---
 
 ## Verification & Testing
 
-All features listed above have corresponding test suites in `/home/Commodore/Documents/VisualGasic/tests/`:
+Verification is feature-specific:
 
-- `test_try_catch_finally.vg` — Exception handling (7 assertions)
-- `test_method_overloading.vg` — Arity-based dispatch (11 assertions)
-- `test_abstract_classes.vg` — MustOverride enforcement (15+ planned for v6.1)
-- `test_set_collection.vg` — Set operations (planned for v6.1)
-- `test_tuple_unpacking.vg` — Tuple unpacking (planned for v6.1)
+- [test_generics.vg](../test_proj/test_suite/test_generics.vg) verifies `Collection(Of T)` typed collection behavior.
+- The method-overloading fixture is present under [test_proj/test_suite/test_method_overloading.vg](../test_proj/test_suite/test_method_overloading.vg).
+- Abstract-class, set, and tuple fixtures are absent or remain roadmap-only; do not report them as release-shipped.
 
 ---
 
 ## 🎯 What VG Deliberately Did NOT Ship (And Why)
 
-Some features Godot users request, we reviewed but rejected for architectural or usability reasons. These decisions align with VG's core philosophy: **Simple, readable, explicit game code.**
+The following language mechanisms are excluded or deferred in the current design. These are implementation decisions, not claims that GDScript or Godot is technically incapable of similar behavior.
 
 ### Multiple Inheritance
 
 **Requested**: "Let classes extend multiple parents for maximum code reuse."
 
-**Why Godot Rejects It**: The Diamond Problem (two parents define the same method; which one wins?). Creates memory layout complexity and hidden dispatch bugs.
-
-**Why VisualGasic Rejects It**: 
+**VG decision**:
 - VB6 never had it (no design debt).
 - Single inheritance + composition is cleaner and more predictable for game code.
 - Forces explicit design decisions rather than implicit multiple-parent chains.
@@ -323,13 +301,10 @@ End Class
 
 **Requested**: "Let lambdas permanently capture and mutate parent scope variables, even after parent finishes."
 
-**Why Godot Rejects It**: Requires heap allocation of all primitives (int, bool, etc.) in parent scope. Performance regression for VM.
-
-**Why VisualGasic Rejects It**:
-- VG's current lambda/closure support (capture by reference) is sufficient for game code.
-- True lexical closures destroy bytecode VM performance for marginal benefit.
-- VB6 didn't have them.
-- **Better Path**: Current lambda implementation handles 99% of use cases.
+**VG decision**:
+- VG's current lambda/closure support is not described as full heap-escaped lexical closure semantics.
+- The implementation is used for local callbacks and captures; introducing true lexical closure lifetime rules would be a separate runtime design change.
+- VB6 did not provide this feature.
 
 **Impact Avoided**: Performance regression in tight loops (frequent in game loops).
 
@@ -339,9 +314,7 @@ End Class
 
 **Requested**: "Inject code snippets at compile time. Conditionally strip cheat tools in production."
 
-**Why Godot Rejects It**: Macros make code significantly harder to debug. Break third-party tools and linters.
-
-**Why VisualGasic Rejects It**:
+**VG decision**:
 - VG's core promise: **"What you see is what runs."**
 - Macros violate transparency; hidden code paths contradict auditable game design.
 - VB6 philosophy: explicit is better than implicit.
@@ -364,9 +337,7 @@ End If
 
 **Requested**: "Manually trigger GC or exclude objects from collection to prevent frame stuttering."
 
-**Why Godot Rejects It**: Requires heavy GC tracking infrastructure. Causes systemic memory stuttering during gameplay.
-
-**Why VisualGasic Rejects It**:
+**VG decision**:
 - VG uses RefCounted (reference counting), not complex GC.
 - Game devs don't micromanage memory in scripting languages (that's what FFI/C++ is for).
 - Over-engineering for diminishing returns.
@@ -378,15 +349,12 @@ End If
 
 **Requested**: "Compile VG to executable binary like C++ for maximum performance."
 
-**Why Godot Rejects It**: Requires bundling heavy compiler frameworks (LLVM). Defeats purpose of scripting language.
+**VG decision**:
+- VG has native JIT tiers for supported x86-64 hot paths, but AOT compiling arbitrary VG projects to standalone binaries is not shipped.
+- Native JIT and C++ FFI are the verified native extension mechanisms in scope; a project-wide AOT toolchain is a larger separate deliverable.
+- Python bridge optimization and native interop remain separate roadmap/work items.
 
-**Why VisualGasic Rejects It**:
-- Game dev bottleneck is **NOT** bytecode VM execution speed.
-- Real bottlenecks: Python interop (5–20ms per call), Godot FFI overhead, I/O.
-- **Better Path**: Python bridge performance optimization (v6.5 roadmap) addresses actual perf issues. Use C++ FFI if you need native speed.
-- Effort to benefit ratio: **100:1 (terrible).**
-
-**Focus Instead**: v6.5 ships Tier B embedded CPython (removes IPC overhead), delivering real performance gains where they matter.
+**Related work**: Tier B embedded CPython remains a separate roadmap item; do not report it as shipped performance.
 
 ---
 
@@ -394,7 +362,7 @@ End If
 
 **Requested**: "Use ternary for short inline if/else statements."
 
-**Why Godot Rejects It**: Core team chose Python-style syntax for readability.
+**GDScript comparison**: GDScript uses the Python-style conditional expression `true_value if condition else false_value`.
 
 **Why VisualGasic Rejects the C-Style Syntax — But Ships Something Better**:
 - VG doesn't add `? :` symbols; it ships `IIf(condition, true_value, false_value)` instead.
@@ -416,16 +384,16 @@ result = IIf(x <> 0, 100 / x, 0)   ' Returns 0 -- the 100/x branch is never eval
 
 ---
 
-## Summary: What We Ship vs. What We Skip
+## Summary: Shipped vs. Planned/Deferred
 
 | Feature | VG Decision | Reason |
 |---------|-------------|--------|
-| **Try/Catch/Finally** | ✅ Ship | Competitive advantage; Godot rejected it |
-| **Method Overloading** | ✅ Ship | Competitive advantage; Godot rejected it |
-| **Abstract Classes** | ✅ Ship | Competitive advantage; Godot rejected it |
-| **Namespaces** | ✅ Ship | Godot blocked it; we unblock it |
-| **Generics** | ✅ Ship | Godot stalled it; we deliver it |
-| **Option/Result Types** | ✅ Ship | Modern patterns; Godot has nothing |
+| **Try/Catch/Finally** | ✅ Shipped (with edge limitations) | Adds VG exception syntax |
+| **Method Overloading** | ✅ Shipped | Adds VG arity dispatch |
+| **Abstract Classes** | Planned | Not yet verified shipped |
+| **Namespaces** | Planned | Not yet verified shipped; `Using` is not parsed |
+| **Generics** | Partial | `Collection(Of T)` verified; broader generics remain partial/roadmap |
+| **Option/Result Types** | Planned | GDScript also lacks these exact wrapper types |
 | **Multiple Inheritance** | ❌ Skip | Diamond problem; composition is cleaner |
 | **True Closures** | ❌ Skip | Performance cost not justified |
 | **Macros** | ❌ Skip | Violates transparency principle |
@@ -433,13 +401,13 @@ result = IIf(x <> 0, 100 / x, 0)   ' Returns 0 -- the 100/x branch is never eval
 | **AOT Compilation** | ❌ Skip | Wrong optimization focus; use C++ FFI |
 | **Ternary Operator** | 🔹 Skip syntax, ship better | No `? :` symbols; short-circuit `IIf()` is safer than C-style ternary or classic VB6 `IIf` |
 
-**The Pattern**: VG ships what Godot **rejected on principle** (Try/Catch, overloading). VG skips what Godot **rejected for good reason** (multiple inheritance, macros, metaprogramming). We're selective, not comprehensive.
+**Summary**: VG provides shipped syntax/runtime extensions where tests verify them. Several roadmap items, including abstract classes, namespaces, and broader generics, are not yet release-shipped.
 
 ---
 
 ## References
 
-### GDScript Issues (Godot Rejected / Delayed)
+### Related External References
 - Exception Handling: [#3516](https://github.com/godotengine/godot/issues/3516), [Forum](https://forum.godotengine.org/t/error-handling-in-gdscript/47001)
 - Method Overloading: [Proposal #14652](https://github.com/godotengine/godot-proposals/issues/14652)
 - Abstract Classes: [GDScript Limitations Reddit](https://www.reddit.com/r/godot/comments/1pfp6h0/gdscript_limitations_and_potential_ways_to/)
@@ -447,11 +415,11 @@ result = IIf(x <> 0, 100 / x, 0)   ' Returns 0 -- the 100/x branch is never eval
 - Generics: [Godot 4.4 Dev Notes](https://godotengine.org/article/dev-snapshot-godot-4-4-dev-2/)
 
 ### Strategic Context
-- Godot Design Philosophy: "Lightweight scripting glue, not a general-purpose language"
-- VB6 as Inspiration: Simple syntax, powerful runtime (no compromises)
-- User Demand: Search "GDScript limitations" on Reddit/GitHub for thousands of discussions
+- GDScript feature syntax and Array APIs: verify against the target Godot 4.6/4.7 documentation or binary
+- VB6 syntax is VG inspiration, not a 100% compatibility claim
+- Community issue/proposal links describe demand and discussion, not evidence of implemented VG behavior
 
 ---
 
-**Last Updated**: July 15, 2026
-**Next Review**: November 1, 2026 (v6.1 feature lock)
+**Current public beta**: 5.8.2-Beta3
+**Review basis**: repository source/tests plus Godot 4.6/4.7 behavior

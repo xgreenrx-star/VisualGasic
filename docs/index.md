@@ -2,7 +2,7 @@
 
 Welcome to the official documentation of **Visual Gasic**, the free and open source community-driven BASIC extension for the Godot Engine.
 
-**Visual Gasic** allows you to create games and applications using a syntax inspired by classic BASIC (VB6, QBasic), while leveraging the full power of Godot's modern rendering, physics, and export capabilities.
+**Visual Gasic** lets you write Godot scripts in a VB-inspired language. Use Godot's editor, scenes, resources, imported assets, rendering, physics, and export workflow; BASIC-style drawing and DATA features are optional tools, not requirements.
 
 ## Getting Started
 
@@ -22,12 +22,12 @@ The **Getting Started** series covers Visual Gasic on **Godot 4.6.1+** (current 
 The **Manual** explains engine concepts and Visual Gasic specific implementations.
 
 ### 2D
-*   [2D Movement & Physics](manual/2d_movement.md)
-*   [2D Rendering](manual/2d_rendering.md)
+*   [2D Game Workflow](guides/MENU_FORM_AND_2D_GAME.md)
+*   [Godot-authored 2D Platformer](../samples/demos/2D_Games/Platformer_Godot/) — imported art, TileMap, animation, and physics
 *   [Colors — Color vs Color8 (0–1 vs 0–255)](manual/colors.md)
 
 ### Input
-*   [InputEvent](manual/input_event.md)
+*   [Signals and Events](getting_started/signals.md)
 
 ### Classic games (optional — not the modern default)
 *   **[Classic games graphics](manual/classic_games_graphics.md)** — retro `SCREEN` profiles (100+), split playfield, examples; read this to keep classic work separate from Godot-first VG.
@@ -37,10 +37,10 @@ The **Manual** explains engine concepts and Visual Gasic specific implementation
 *   [ABC complex game candidates (showcase roadmap)](showcase/QB_ABC_COMPLEX_CANDIDATES.md)
 
 ### UI (User Interface)
-*   [Building a GUI](manual/gui.md)
+*   [Custom Controls](guides/CUSTOM_CONTROLS.md)
 
 ### Plugins & Tools
-*   [AGCK Manual](manual/AGCK_MANUAL.md) - Arcade Game Construction Kit (5 editors, no coding required)
+*   [AGCK Manual](manual/AGCK_MANUAL.md) - Optional arcade-game authoring kit with five sub-editors
 *   [Bosca Ceoil Manual](manual/BOSCA_CEOIL_MANUAL.md) - Built-in chiptune / music tracker (WAV, OGG, MML export; VGMusicPlayer node)
 *   [Working Nodes Manual](../addons/visual_gasic/plugins/working_nodes/WORKING_NODES_MANUAL.md) - Visual logic graph editor (Event/Action/Math nodes, groups, smart wires, export)
 *   [Plugin System Guide](guides/PLUGIN_SYSTEM.md) - Building your own VG IDE plugins

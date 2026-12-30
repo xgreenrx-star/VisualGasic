@@ -94,7 +94,7 @@ Professional error reporting with line/column info:
 Cache compiled bytecode to avoid re-parsing:
 - Source hash validation
 - Automatic cache directory management
-- ~90% faster reload on unchanged scripts
+- Cache behavior is workload-dependent; consult the current benchmark report before making performance claims.
 
 ---
 
@@ -229,7 +229,7 @@ instance.execute_bytecode(bytecode);
 ```
 
 #### Benefits
-- **Performance**: Pre-compiled bytecode ~3x faster than AST interpretation
+- **Performance**: Bytecode and AST timings depend on workload; see [published benchmark results](../../BENCHMARK_PUBLISHED_RESULTS.md).
 - **Optimization**: Dead code elimination, constant folding
 - **Debugging**: Line number tracking for breakpoints
 - **Caching**: Bytecode can be cached and reused
@@ -271,9 +271,9 @@ cp demo/bin/libvisualgasic.linux.template_debug.x86_64.so examples/addons/visual
 
 | Component | Before | After | Improvement |
 |-----------|--------|-------|-------------|
-| Variable lookup | Dictionary O(n) | HashMap O(1) | 2-10x faster |
-| Script reload | Parse + compile | Cache check + load | 90% faster |
-| Expression eval | AST traversal | Bytecode execution | ~3x faster |
+| Variable lookup | Previous lookup path | HashMap lookup | Algorithmic change; no universal speedup claim |
+| Script reload | Parse + compile | Cache check + load | Workload-dependent; see published benchmarks |
+| Expression eval | AST traversal | Bytecode execution | Workload-dependent; see published benchmarks |
 | Scope operations | Flat dictionary | Hierarchical stack | Better locality |
 
 ---

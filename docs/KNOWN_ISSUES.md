@@ -1,16 +1,17 @@
 # VisualGasic — Known Issues & Engine Limitations
 
-*Current open list: 9 Dec 2026. The tables under “Fixed in v5.4” and below are the September 2026 archive; they are not the release queue.*
+*Current open list: 30 Dec 2026, checked against 5.8.2-Beta3. The tables under “Fixed in v5.4” and below are historical archives; they are not the release queue.*
 
 ## Current open list (after the GoTo candidate)
 
-### Shipped in 5.8.2-beta.1
+### Shipped by 5.8.2-Beta3
 
 `GoTo` that leaves `Try` or `Catch` runs every exited `Finally` once, innermost first, then reaches the label. A jump that stays in the same protected region does not run `Finally` early. A jump into a deeper region, a different `Try`, or a different phase raises error 5, `GoTo cannot enter a protected region`.
 
 - Fixture: `test_proj/test_suite/test_sem_c4_goto_finally.vg` (53 assertions).
-- Local editor library before the tag: `ac434ac1ca14f12306e0c9e3d5b4f9046392675d7a699342cb2b061874a667e2`. Full suite: 315 files, 2757 passed, 0 failed. C4 gate 16/16. No `native_t2` or `native_t3` on the new fixture. `VG_JIT=3` stayed `path=bytecode` because tier-2 does not lower `Try`.
+- Beta1 gate: local editor library before the tag: `ac434ac1ca14f12306e0c9e3d5b4f9046392675d7a699342cb2b061874a667e2`. Full suite: 315 files, 2757 passed, 0 failed. C4 gate 16/16. No `native_t2` or `native_t3` on the new fixture. `VG_JIT=3` stayed `path=bytecode` because tier-2 does not lower `Try`. Beta3 is the current public beta; the deferred list below was rechecked against recent source and the 29 Dec 2026 release merge.
 - Leave tag `v5.8.1-beta.1` and Asset Library zip `4fd3f301cbb0631d526aae0a3bf5f7e267837926ad535aa0bc307bdc57eb34e2` in place. 5.8.2-beta.1 is a new tag and a new zip.
+- 30 Dec 2026 VG-only recheck: 368 files, 3014 assertions passed, 0 assertions failed, and 1 error file (`test_py_await.vg`, which prints no assertions and emits a deferred `emit_signal: Method not found` error).
 
 ### Deferred — return later, not this release
 
@@ -19,6 +20,7 @@
 | `Raise` inside `Finally` with `On Error Resume Next` | Forced AST aborts with runtime error 5020 and prints no observation. Bytecode handles 5020 and logs `TFXAE5020`. Probe: `/tmp/vg-prerelease-gaps/test_gap_finally_raise.vg`. Rechecked on the GoTo candidate. | Contract still says current AST semantics. Aligning the two paths is an error-model change. |
 | Error raised inside `Catch` | AST log `TBCFOP` (that `Finally` runs). Bytecode log `TBCOP` (the handler is popped before the catch body, so that inner `Finally` does not run). Locked by `goto_bad_phase` in the GoTo fixture. | Existing throw recovery, not a second `GoTo` rule. |
 | `Await` across a pending `GoTo` | The call guard restores the caller try stack when the call returns. Existing await tests do not use `GoTo`. | Suspension can drop the pending jump. Needs its own fixture before a behavior change. |
+| `PyCallAsync`/`Await` completion signal | `test_py_await.vg` starts the worker and reaches `Await`, but a deferred completion call reports `emit_signal: Method not found`; the fixture prints no PASS/FAIL and the suite reports one error. | Deferred completion plumbing needs its own runtime/fixture fix; do not report the async Python lane as fully verified. |
 | Tier-2 `Try` | `OP_SETUP_TRY` is not lowered, so those procedures stay on the bytecode interpreter. | Native `Try` is a JIT feature, not a release patch. |
 | Dual-import same-name `Twin` | Both imports bind the first module. Lane: `scripts/run_semantic_c2_known_defects.sh`, fixture `test_sem_c2_dual_import_twin_KNOWN_DEFECT.vg`. | Known-defect lane. Single-import fixtures stay green. |
 | MemoryBuffer indexed ByRef | `Call Bump(buf(NextSlot()))` raises error 5. Bytes stay unchanged. Direct `buf(i) = n` stores. | `test_ast_byref_index_edges.vg` asserts the error. A fix has to update that fixture in the same change. |

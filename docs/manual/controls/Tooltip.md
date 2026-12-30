@@ -13,11 +13,11 @@
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | Title | String | `"Tooltip"` | Bold heading text |
-| Description | String | `"Description text"` | Body text shown below title |
-| IconPath | String | `""` | Optional `res://` path to icon texture |
+| Description | String | `"Hover text goes here"` | Body text shown below title |
+| IconTexture | Texture2D | `null` | Optional texture shown beside the text |
 | ShowDelay | float | `0.3` | Seconds before tooltip appears |
 | HideDelay | float | `0.1` | Seconds before tooltip disappears |
-| FollowMouse | bool | `false` | Reposition to mouse cursor each frame |
+| FollowMouse | bool | `true` | Reposition to mouse cursor each frame |
 | ShowAnimation | enum | `FadeIn` | `FadeIn`, `ScaleUp`, `SlideDown`, `None` |
 | TransitionSpeed | float | `0.2` | Animation duration in seconds |
 

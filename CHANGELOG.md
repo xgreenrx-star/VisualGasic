@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Godot's **Attach Script** dialog accepts `.vg` paths. VisualGasic now reports `vg` as a recognized script extension; before, the dialog showed "Invalid extension" and new scripts had to be created outside Godot.
+
 ## [5.8.2-beta.3] - 2026-12-29
 
 ### Fixed

@@ -125,7 +125,7 @@ Me.btnStart.Visible = True
 
 ## VB6 Properties on Nodes
 
-VisualGasic adds **62+ VB6-style property aliases** to every node, so you can use familiar VB6 names instead of Godot names:
+VisualGasic provides VB-style property aliases for supported nodes and controls. Availability depends on the target object; use Godot properties directly when an alias is not available:
 
 ```vb
 ' VB6-style — feels like home

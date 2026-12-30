@@ -12,43 +12,36 @@
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| MapSize | int (60–400) | `120` | Width and height of the map area |
-| MapShape | enum | `Square` | `Square` or `Round` |
+| MapSize | int (60–400) | `140` | Width and height of the map area |
+| Shape | enum | `Round` | `Square` or `Round` |
 | ShowBorder | bool | `true` | Draw outer border ring |
 | ShowPlayerDot | bool | `true` | Draw player indicator in center |
-| PlayerDotColor | Color | `(0.2, 0.8, 1.0)` | Player marker color |
-| BorderColor | Color | `(0.4, 0.45, 0.55, 0.7)` | Border outline color |
-| BackgroundAlpha | float | `0.85` | Panel transparency |
+| PlayerDotColor | Color | `(0.2, 1.0, 0.4)` | Player marker color |
+| BackgroundColor | Color | `(0.08, 0.12, 0.08, 0.9)` | Map panel background |
+| BorderColor | Color | `(0.4, 0.6, 0.4, 0.8)` | Border outline color |
 
 ## Signals
 
 | Signal | Description |
 |--------|-------------|
-| `map_clicked(position: Vector2)` | Emitted on click with normalized coords |
+| `map_clicked(position: Vector2)` | Declared by the control; click emission is not currently implemented in the prototype |
 
 ## Methods
 
-| Method | Description |
-|--------|-------------|
-| `add_marker(id, position, color)` | Place a named marker |
-| `remove_marker(id)` | Remove a named marker |
-| `clear_markers()` | Remove all markers |
+The prototype currently has no public MiniMap marker or update methods.
 
 ## VB6-Style Example
 
 ```vb
 Sub Form_Load()
-    MiniMap1.MapShape = 1  ' Round
+    MiniMap1.Shape = 1  ' Round
     MiniMap1.ShowPlayerDot = True
-End Sub
-
-Sub MiniMap1_map_clicked(pos)
-    Player.MoveTo pos.x * WorldWidth, pos.y * WorldHeight
+    MiniMap1.MapSize = 140
 End Sub
 ```
 
 ## Design-Time Appearance
 
-- Color: dark green `(0.10, 0.15, 0.10, 0.9)`
+- Color: dark green `(0.08, 0.12, 0.08, 0.9)`
 - Label: **Map**
 - Default size: 140 × 140

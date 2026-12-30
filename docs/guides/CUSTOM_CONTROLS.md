@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Visual Gasic IDE ships with 40+ built-in controls (Button, Label, TextBox,
+The Visual Gasic IDE ships with built-in controls such as Button, Label, and TextBox,
 ListBox, etc.), but you can also **create your own controls** in Godot and use them
 on your forms exactly like the built-in ones. This lets you design themed game buttons,
 animated menus, custom widgets — anything you can build as a Godot scene.
@@ -390,9 +390,10 @@ The dictionary maps VB6 property names to Godot properties:
 by node name), then with `get_node_or_null()` (accepts relative paths like
 `"VBox/ProgressBar"`).
 
-**Any Godot property works:** You can map to any property that Godot's
-`Object.get()` / `Object.set()` supports — including theme overrides, transforms,
-materials, and custom `@export` variables.
+**Property mappings use Godot accessors:** Map a property that the target object
+exposes through `Object.get()` / `Object.set()`, then test the mapping on that node.
+Theme overrides, transforms, materials, and custom `@export` variables may require
+node-specific paths and compatible value types.
 
 ---
 
@@ -466,12 +467,12 @@ End Sub
 
 6. **Works with events too** — if your custom control emits Godot signals (e.g.
    `pressed`, `value_changed`), the auto-wiring system picks them up. Combined
-   with VG_Properties, you get a fully interactive custom control with readable
+   with VG_Properties, you get an interactive custom control with readable
    state
 
 ---
 
 ### See Also
 
-- [Runtime Properties Reference](../reference/RUNTIME_PROPERTIES_REFERENCE.md) — full list of all 62+ built-in property aliases
-- [Controls Reference](../reference/CONTROLS_REFERENCE.md) — design-time property tables for every control type
+- [Runtime Properties Reference](../reference/RUNTIME_PROPERTIES_REFERENCE.md) — documented built-in property aliases
+- [Controls Reference](../reference/CONTROLS_REFERENCE.md) — design-time property tables for documented control types

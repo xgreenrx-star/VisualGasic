@@ -1,11 +1,11 @@
 # Godot Functions Quick Reference
 
-Essential Godot functions for VisualGasic game development. Current public beta: **v5.7.0-beta.4** (Godot 4.6.1+). Geometry types are in the [Programmer's Reference](../VisualGasic_Language_Reference.md).
+Essential Godot functions for VisualGasic game development. Current public beta: **v5.8.2-beta.3** (Godot 4.6.1+; tested on 4.7.2). Geometry types are in the [Programmer's Reference](../VisualGasic_Language_Reference.md).
 
 
 ## Table of Contents
 
-- [🎮 Top 10 Most Used Functions](#top-10-most-used-functions)
+- [🎮 Common Functions](#common-functions)
   - [1. GetNode(path) - Access scene nodes](#1-getnodepath-access-scene-nodes)
   - [2. IsActionPressed(action) - Check input](#2-isactionpressedaction-check-input)
   - [3. GetDeltaTime() - Frame timing](#3-getdeltatime-frame-timing)
@@ -47,7 +47,7 @@ Essential Godot functions for VisualGasic game development. Current public beta:
 
 ## Table of Contents
 
-- [🎮 Top 10 Most Used Functions](#top-10-most-used-functions)
+- [🎮 Common Functions](#common-functions)
   - [1. GetNode(path) - Access scene nodes](#1-getnodepath-access-scene-nodes)
   - [2. IsActionPressed(action) - Check input](#2-isactionpressedaction-check-input)
   - [3. GetDeltaTime() - Frame timing](#3-getdeltatime-frame-timing)
@@ -89,7 +89,7 @@ Essential Godot functions for VisualGasic game development. Current public beta:
 
 ## Table of Contents
 
-- [🎮 Top 10 Most Used Functions](#top-10-most-used-functions)
+- [🎮 Common Functions](#common-functions)
   - [1. GetNode(path) - Access scene nodes](#1-getnodepath-access-scene-nodes)
   - [2. IsActionPressed(action) - Check input](#2-isactionpressedaction-check-input)
   - [3. GetDeltaTime() - Frame timing](#3-getdeltatime-frame-timing)
@@ -131,7 +131,7 @@ Essential Godot functions for VisualGasic game development. Current public beta:
 
 ## Table of Contents
 
-- [🎮 Top 10 Most Used Functions](#top-10-most-used-functions)
+- [🎮 Common Functions](#common-functions)
   - [1. GetNode(path) - Access scene nodes](#1-getnodepath-access-scene-nodes)
   - [2. IsActionPressed(action) - Check input](#2-isactionpressedaction-check-input)
   - [3. GetDeltaTime() - Frame timing](#3-getdeltatime-frame-timing)
@@ -173,7 +173,7 @@ Essential Godot functions for VisualGasic game development. Current public beta:
 
 ---
 
-## 🎮 Top 10 Most Used Functions
+## 🎮 Common Functions
 
 ### 1. GetNode(path) - Access scene nodes
 ```vb
@@ -281,8 +281,8 @@ Print "FPS: " & GetFPS()
 
 ### Signals
 - `EmitSignal(name, args...)` - Emit signal
-- `ConnectSignal(signal, method)` - Connect signal
-- `DisconnectSignal(signal, method)` - Disconnect signal
+- `Connect(source, signal, handler)` - Connect signal
+- `Disconnect(source, signal, handler)` - Disconnect signal
 
 ### Math
 - `Deg2Rad(degrees)` - Convert degrees to radians
@@ -316,7 +316,7 @@ These owner-relative functions require a `CanvasItem` owner, such as
 - `AudioServer.get_bus_count()` - Audio bus count
 - `AudioServer.get_mix_rate()` - Audio mix rate
 
-> All 37 Godot singletons accessible by name.
+> Registered engine singletons are accessible by name when available on the target platform.
 
 ### Enum Constants
 - `FileAccess.READ` / `FileAccess.WRITE` / `FileAccess.READ_WRITE`
@@ -470,7 +470,7 @@ ui_down - Down Arrow/S
 
 ## 💡 Best Practices
 
-1. **Always use GetDeltaTime()** for frame-independent movement
+1. **Use the callback delta** for frame-independent movement (`_Process` or `_PhysicsProcess`)
 2. **Check HasNode()** before GetNode() to avoid errors
 3. **Use IsActionJustPressed()** for single actions (jump, shoot)
 4. **Use IsActionPressed()** for continuous actions (move, aim)
@@ -486,14 +486,15 @@ ui_down - Down Arrow/S
 ## 🚀 Complete Game Loop Example
 
 ```vb
-' Player controller script
+' Attach to CharacterBody2D; add an Area2D child named HitArea
+Extends CharacterBody2D
 Dim speed As Single = 200
 Dim jump_force As Single = 400
 Dim gravity As Single = 980
 
 Sub _ready()
     Print "Player ready!"
-    ConnectSignal("body_entered", "OnBodyEntered")
+    Connect GetNode("HitArea"), "body_entered", "OnBodyEntered"
 End Sub
 
 Sub _physics_process()
@@ -516,7 +517,6 @@ Sub _physics_process()
     ' Jump
     If IsActionJustPressed("ui_accept") And IsOnFloor() Then
         vel.y = -jump_force
-        EmitSignal("player_jumped")
     End If
     
     ' Apply movement
@@ -543,7 +543,7 @@ End Sub
   Dim val = optionalObj.GetValue()
   If Err.Number <> 0 Then Err.Clear
   ```
-- All 37 Godot singletons (Engine, OS, Time, etc.) are accessible directly by name
+- Registered engine singletons (Engine, OS, Time, etc.) are accessible by name when available
 - Enum constants like `FileAccess.READ` work even when the constant name matches a VG keyword
 
 For complete documentation, see **GODOT_FUNCTIONS_REFERENCE.md**
@@ -643,5 +643,5 @@ For complete documentation, see **GODOT_FUNCTIONS_REFERENCE.md**
 ### T {#index-t}
 
 - **Timing** — [Timing](#timing)
-- **Top 10 Most Used Functions** — [Top 10 Most Used Functions](#top-10-most-used-functions)
+- **Common Functions** — [Common Functions](#common-functions)
 - **Transform** — [Transform](#transform)

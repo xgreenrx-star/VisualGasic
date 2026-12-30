@@ -4,7 +4,7 @@ The **Immediate Window** provides a live, interactive console for executing code
 
 ## Overview
 
-The Immediate Window is a comprehensive development tool featuring:
+The Immediate Window provides:
 - ✅ Multi-line code editor with syntax highlighting
 - ✅ Real-time variable tracking and inspection
 - ✅ Object inspector with property drill-down
@@ -711,7 +711,7 @@ Both **Variables** and **Watch** tabs support in-place value editing:
 
 ### 🎯 Key Benefits
 
-- **Faster Development** - Test code without recompiling
+- **Fast expression checks** - Test expressions without recompiling the game script
 - **Better Debugging** - Inspect objects and watch values in real-time
 - **Learning Tool** - Experiment with language features safely
 - **Productivity** - Auto-completion and multi-line editing
@@ -764,7 +764,7 @@ Both **Variables** and **Watch** tabs support in-place value editing:
 - `:instances` / `:connect N` - attach to a running game
 - Type `Print player_health` (or just the name) while paused or connected
 
-**Made development interactive and powerful!**
+The Immediate Window combines expression execution, watch state, object inspection, and debugger attachment for in-editor testing.
 
 ### Boolean Logic
 ```
@@ -870,6 +870,6 @@ False
 
 ---
 
-**The Immediate Window makes development faster and more interactive!**
+The Immediate Window provides expression evaluation, variable/watch inspection, object browsing, and debugger attachment.
 
 Access it from the bottom panel → **Immediate** tab.

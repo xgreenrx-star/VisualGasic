@@ -13,13 +13,15 @@
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | ItemCount | int (2–12) | `6` | Number of wedge segments |
-| Radius | float | `90.0` | Outer radius in pixels |
-| CenterRadius | float | `25.0` | Dead zone at the center |
-| ItemLabels | String | `"Attack,Defend,Magic,Item,Flee,Wait"` | Comma-separated wedge labels |
-| NormalColor | Color | `(0.2, 0.25, 0.35, 0.85)` | Default wedge fill |
-| HoverColor | Color | `(0.3, 0.5, 0.8, 0.9)` | Highlighted wedge fill |
-| BorderColor | Color | `(0.5, 0.55, 0.65, 0.6)` | Wedge outline |
+| Radius | float | `80.0` | Outer radius in pixels |
+| CenterRadius | float | `20.0` | Dead zone at the center |
+| ItemLabels | String | `"Attack,Defend,Magic,Items,Flee,Status"` | Comma-separated wedge labels |
+| WedgeColor | Color | `(0.15, 0.18, 0.25, 0.9)` | Default wedge fill |
+| SelectedColor | Color | `(0.3, 0.5, 0.8, 0.9)` | Selected/highlighted wedge fill |
+| BorderColor | Color | `(0.4, 0.5, 0.7, 0.6)` | Wedge outline |
 | SelectedIndex | int | `-1` | Currently highlighted wedge (-1 = none) |
+| ShowAnimation | enum | `ScaleUp` | `FadeIn`, `ScaleUp`, `None` |
+| TransitionSpeed | float | `0.25` | Animation duration in seconds |
 
 ## Signals
 
@@ -27,6 +29,8 @@
 |--------|-------------|
 | `item_clicked(index: int)` | Emitted when a wedge is clicked |
 | `item_hovered(index: int)` | Emitted when cursor enters a wedge |
+| `menu_opened` | Emitted by `show_menu()` |
+| `menu_closed` | Emitted by `hide_menu()` |
 
 ## Methods
 
@@ -56,6 +60,6 @@ End Sub
 
 ## Design-Time Appearance
 
-- Color: dark blue `(0.12, 0.14, 0.22, 0.9)`
+- Color: dark blue `(0.15, 0.18, 0.25, 0.9)`
 - Label: **Rad**
-- Default size: 200 × 200
+- Default size: 180 × 180

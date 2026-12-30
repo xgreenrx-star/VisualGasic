@@ -5,7 +5,7 @@
 This manual has two parts:
 
 * **Part I — Language Tutorials** explains the language and major subsystems in a tutorial voice.
-* **Part II — Command Reference (A–Z)** has one dedicated page for every built-in keyword, function, and namespace verb in alphabetical order.
+* **Part II — Command Reference (A–Z)** provides an alphabetical index of built-in keywords, functions, and namespace verbs.
 
 ## Table of Contents
 
@@ -37,28 +37,28 @@ For a per-command alphabetical reference, see
 
 ### Introduction
 
-VisualGasic is a modern, forward-looking programming language designed for application and game development on the Godot 4.6.1+ platform. The name "Gasic" stands for **G**odot **A**ll-purpose **S**ymbolic **C**ode (when used within Godot) or **G**eneral **A**ll-purpose **S**ymbolic **C**ode (for standalone applications), representing its versatility as both a game development language and a general-purpose programming solution.
+VisualGasic is a BASIC-style programming language for application and game development on Godot. The documented baseline is Godot 4.6.1+; builds are also tested against Godot 4.7.2. The current public release is 5.8.2 Beta 3. The name "Gasic" stands for **G**odot **A**ll-purpose **S**ymbolic **C**ode (when used within Godot) or **G**eneral **A**ll-purpose **S**ymbolic **C**ode (for standalone applications), representing its versatility as both a game development language and a general-purpose programming solution.
 
 > **VisualGasic is not a VB6 clone.** It is a distinct, modern language that takes inspiration from VB6's legendary approachability — the simple syntax, the ease of learning, the RAD workflow — and builds something new on that foundation. If you know VB6, you'll feel at home in minutes. But VisualGasic goes far beyond VB6 with features like lambda expressions, async/await, pattern matching, null-safe operators, GPU computing, generics, and a JIT-compiled bytecode engine. VG is VB6-*compatible* where it makes sense, but it is designed to look forwards, not backwards.
 
-VisualGasic provides an intuitive BASIC-style language environment with powerful language features, seamless Godot integration, and cross-platform capabilities for both applications and games.
+VisualGasic provides a BASIC-style language environment with modern language features and direct integration with the Godot engine where supported.
 
 Whether you're creating desktop applications, mobile apps, web software, or interactive games, VisualGasic provides the tools and cross-platform flexibility you need for professional development.
 
 **Key Features:**
 - Clean, intuitive syntax — familiar to VB6 developers, accessible to everyone
 - Modern language features: lambdas, async/await, pattern matching, null-safety, generics
-- Full Godot 4.6.1+ integration for applications and games
-- Cross-platform development support
+- Godot 4.6.1+ integration for applications and games
+- Cross-platform runtime support where the VG extension is available
 - Object-oriented programming with classes, inheritance, and interfaces
-- JIT-compiled bytecode engine — faster than GDScript, competitive with native C++
+- Bytecode execution with optional native/JIT tiers on supported platforms
 - Built-in functions for game and application development
 - Type safety with optional explicit typing
 
 > **Platform note (runtime engine):** VisualGasic runs on Windows, macOS, Linux, Android, and Web targets. Native JIT tiers are platform-dependent and fall back to interpreter/bytecode execution where executable-memory JIT is not available.
 
 ### Visual Basic Heritage
-VisualGasic takes its inspiration from **Visual Basic 6.0** (VB6), one of the most successful programming languages in history. If you have experience with VB6, VBA (Visual Basic for Applications), or any BASIC dialect, you'll feel right at home with VisualGasic.
+VisualGasic takes its inspiration from **Visual Basic 6.0** (VB6), one of the most successful programming languages in history. If you have experience with VB6, VBA (Visual Basic for Applications), or another BASIC dialect, the syntax should feel familiar.
 
 However, **VisualGasic is not a VB6 clone or reimplementation**. It is its own language. VB6's genius was its simplicity — anyone could learn it, and you could build real software in minutes. VisualGasic preserves that spirit while adding the features that modern developers expect: lambda expressions, async/await concurrency, pattern matching, null-safe operators (`??`, `?.`), generics, GPU computing, and a JIT-compiled bytecode engine. VB6 code will often run in VisualGasic with minimal changes, but VisualGasic code can do things VB6 never could.
 
@@ -283,12 +283,8 @@ See `docs/community_plugins/VB6_IMPORTER_PLUGIN_MANUAL.md` for:
 - importer compatibility notes and caveats
 - import report format and programmatic API
 
-**Cross-Platform Development:**
-VisualGasic applications run on all platforms supported by Godot:
-- **Desktop**: Windows, macOS, Linux
-- **Mobile**: iOS, Android  
-- **Web**: HTML5/WebAssembly
-- **Console**: Nintendo Switch, PlayStation, Xbox (with appropriate licensing)
+**Runtime Platforms:**
+VG runtime builds are available for desktop, mobile, and Web targets supported by the extension. The checked runtime targets include Windows, macOS, Linux, Android, and Web; availability may differ for other platform builds.
 
 **Application Types:**
 - Desktop applications and utilities
@@ -1288,7 +1284,7 @@ End Sub
 - Pairs well with `IIf()` for concise null-coalescing patterns
 - Safer alternative to using `Variant` for optional references
 
-**For a complete example with defensive programming patterns, see** [corpus/01_basics/06_optional_types.vg](../corpus/01_basics/06_optional_types.vg).
+**For an example with defensive programming patterns, see** [corpus/01_basics/06_optional_types.vg](../corpus/01_basics/06_optional_types.vg).
 
 ### Classes and Types
 
@@ -2111,7 +2107,7 @@ The following system classes are OS-level integrations. Support differs by targe
 - ⚠️ macOS/Linux/Android/Web: built-in emulated ProgIDs only (no native COM subsystem)
 
 ```vb
-' Built-in objects — work on all platforms
+' Built-in objects — availability varies by platform and native/runtime support
 Dim dict As Object = CreateObject("Scripting.Dictionary")
 
 ' Real COM — Windows only
@@ -2140,11 +2136,11 @@ Call Python 3 modules and functions from VisualGasic using an out-of-process wor
 | `PyProcessBuffer(handle, method, buffer)` | Bulk data processing |
 | `shutdown()` | Graceful worker termination (**instance method** on `PyBridgeFacade`, not a global builtin) |
 
-**Project setting — typed wire protocol (C2, default on for new projects):**
+**Project setting — optional typed wire protocol:**
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `vg/python/use_typed_protocol` | `true` (new projects) | When `true`, IPC uses msgpack instead of JSON so integer arguments (`Array(0, 5)`) reach Python as `int`. Disable only for legacy JSON-only workers. Test: `test_py_msgpack_typed.vg`. |
+| `vg/python/use_typed_protocol` | `true` (new projects) | When `true`, IPC uses msgpack instead of JSON so integer arguments (`Array(0, 5)`) reach Python as `int`. Projects that already saved `false` keep JSON. Disable only for legacy JSON-only workers. Test: `test_py_msgpack_typed.vg`. |
 
 ```vb
 Dim bridge As New PyBridgeFacade
@@ -2563,6 +2559,8 @@ Dim position = Vector2(100, 200)  ' Vector2
 
 ## Godot Integration
 
+VG scripts participate directly in Godot scenes and nodes. Use the native 2D/3D editors, Inspector, SceneTree, imported assets, TileMap/TileSet resources, AnimationPlayer, physics nodes, and signals as in a normal Godot project; VG is an additional scripting language rather than a separate engine or editor workflow. DATA, `DataFile`, and inline sprite helpers below are optional conveniences for retro-style or data-driven projects, not requirements.
+
 ### Node Interaction
 
 ```vb
@@ -2709,7 +2707,7 @@ End Sub
 
 ### Godot Singleton Access
 
-VisualGasic provides **universal access to all 37 Godot engine singletons** directly by name. Any registered Godot singleton can be used without imports or special setup:
+VisualGasic can access registered Godot engine singletons directly by name. Supported singletons can be used without imports or special setup:
 
 ```vb
 ' Engine singleton — performance monitoring
@@ -2740,7 +2738,7 @@ Dim busCount As Integer = AudioServer.get_bus_count()
 Dim mixRate As Double = AudioServer.get_mix_rate()
 ```
 
-All 37 Godot singletons are supported, including `Engine`, `OS`, `Time`, `Input`, `DisplayServer`, `AudioServer`, `RenderingServer`, `PhysicsServer2D`, `PhysicsServer3D`, `NavigationServer2D`, `NavigationServer3D`, `ProjectSettings`, `ResourceLoader`, `ResourceSaver`, `ClassDB`, `Performance`, `IP`, `Geometry2D`, `Geometry3D`, `ThemeDB`, `TranslationServer`, `Marshalls`, and more.
+Examples include `Engine`, `OS`, `Time`, `Input`, `DisplayServer`, `AudioServer`, `RenderingServer`, `PhysicsServer2D`, `PhysicsServer3D`, `NavigationServer2D`, `NavigationServer3D`, `ProjectSettings`, `ResourceLoader`, `ResourceSaver`, `ClassDB`, `Performance`, `IP`, `Geometry2D`, `Geometry3D`, `ThemeDB`, `TranslationServer`, `Marshalls`, and other registered engine singletons.
 
 ### Godot Class Enum Constants
 
@@ -2762,13 +2760,13 @@ Dim inherit As Integer = Node.PROCESS_MODE_INHERIT   ' = 0
 Dim always As Integer = Node.PROCESS_MODE_ALWAYS     ' = 1
 ```
 
-Enum constants work with all Godot classes, including constants whose names match VG keywords (e.g., `FileAccess.READ` and `FileAccess.WRITE` work correctly even though `Read` and `Write` are VG keywords).
+Enum constants are available for registered Godot classes, including constants whose names match VG keywords (e.g., `FileAccess.READ` and `FileAccess.WRITE` work correctly even though `Read` and `Write` are VG keywords).
 
 ### Event-Driven Programming with Whenever
 
-VisualGasic's **Whenever System** represents one of the most advanced reactive programming implementations available in any modern language, providing declarative, efficient, and memory-safe event-driven capabilities that surpass traditional reactive frameworks found in other programming ecosystems.
+The **Whenever System** is an optional VG mechanism for declarative variable monitoring. It can execute procedures when a watched expression changes or meets a condition.
 
-The Whenever system enables developers to create sophisticated, responsive applications by monitoring variables and automatically executing procedures when specific conditions are met, all while maintaining code clarity and preventing common pitfalls like callback hell or memory leaks.
+Use it for focused reactive logic where it improves clarity. For callbacks, resource lifetime, and reentrancy, test the behavior with the same SceneTree and threading conditions as the target project.
 
 #### Core Whenever Concepts
 
@@ -2828,7 +2826,7 @@ End Sub
 
 #### Advanced Complex Expressions
 
-Monitor multiple variables simultaneously with boolean expressions that rival advanced reactive frameworks:
+Monitor multiple variables simultaneously with boolean expressions:
 
 ```vb
 ' Multi-variable complex conditions
@@ -2855,7 +2853,7 @@ Sub TriggerComboBonus()
 End Sub
 ```
 
-#### Scoped Sections with Automatic Cleanup
+#### Scoped Sections and Cleanup
 
 Prevent memory leaks and maintain clean code with automatic scope-based cleanup:
 
@@ -3028,7 +3026,7 @@ End Sub
 
 #### Implementation Notes
 
-The Whenever system is fully compiled to bytecode for optimal performance:
+The Whenever implementation uses bytecode opcodes for registration, suspension, and resumption:
 
 **Bytecode Opcodes:**
 - `OP_REGISTER_WHENEVER` - Registers a section with packed data Dictionary
@@ -3049,35 +3047,35 @@ The Whenever system is fully compiled to bytecode for optimal performance:
 
 #### Performance and Architecture
 
-The VisualGasic Whenever system provides:
+The Whenever implementation provides:
 
-- **Zero-Overhead Abstraction**: Compiled to efficient native code with minimal runtime cost
-- **Memory Safety**: Automatic cleanup prevents memory leaks in long-running applications
-- **Scalability**: Handles thousands of concurrent monitoring sections efficiently
-- **Thread Safety**: Safe for multi-threaded applications and game engines
-- **Integration**: Seamless integration with Godot's scene system and signals
+- **Bytecode Registration**: Opcodes register, suspend, and resume named sections
+- **Scoped Cleanup**: Local sections are cleaned up when their scope ends
+- **Frame Monitoring**: Watched values are checked during runtime execution
+- **Godot Integration**: Sections can be combined with Godot callbacks and signals
+- **Performance Cost**: Monitoring and callback dispatch still depend on the number and complexity of active sections
 
 #### Comparison with Other Frameworks
 
-VisualGasic's Whenever system provides capabilities that exceed many established reactive frameworks:
+Selected Whenever features compared with common reactive frameworks:
 
 | Feature | VisualGasic Whenever | RxJS | MobX | Vue.js Reactivity |
 |---------|---------------------|------|------|------------------|
 | Declarative Syntax | ✅ | ✅ | ✅ | ✅ |
 | Multiple Callbacks | ✅ | ❌ | ❌ | ❌ |
 | Complex Expressions | ✅ | ⚠️ | ❌ | ⚠️ |
-| Automatic Cleanup | ✅ | ❌ | ❌ | ✅ |
+| Scoped Cleanup | ✅ | ❌ | ❌ | ✅ |
 | Built-in Debouncing | ✅ | ✅ | ❌ | ❌ |
-| Memory Safety | ✅ | ❌ | ⚠️ | ✅ |
+| Runtime Status | ✅ | ❌ | ⚠️ | ✅ |
 | Performance Debugging | ✅ | ❌ | ⚠️ | ⚠️ |
 
-The Whenever system elevates VisualGasic to the forefront of reactive programming languages, providing developers with unprecedented power and safety for creating responsive, maintainable applications.
+This table summarizes selected mechanisms; it does not claim identical implementation or runtime behavior.
 
 ### Multitasking and Concurrency
 
-VisualGasic's **Multitasking System** provides world-class asynchronous programming, parallel processing, and concurrency capabilities that rival and often surpass those found in modern languages like C#, TypeScript, and Kotlin. The system combines the simplicity of VB.NET async/await with the power of advanced parallel programming frameworks.
+The **Multitasking System** provides task, await, and parallel-loop mechanisms. Their implementation and supported continuation contexts vary, so examples should be treated as feature demonstrations rather than a promise of arbitrary coroutine or worker behavior.
 
-As of v3.1, all multitasking primitives are backed by **real `std::thread`** with per-thread scope cloning:
+Supported multitasking primitives include:
 
 - **`Task.Run`** — spawns a real OS thread; variable scope is cloned via `Dictionary.duplicate(true)` so each thread gets independent state
 - **`Parallel For`** — partitions the iteration space across `hardware_concurrency()` worker threads; falls back to serial execution for ≤4 iterations to avoid thread overhead
@@ -3257,26 +3255,26 @@ Sub ComplexGameOperation()
 End Sub
 ```
 
-#### Thread-Safe Reactive Programming
+#### Concurrent Reactive Programming
 
-Combine multitasking with the Whenever system for concurrent reactive programming:
+Combine multitasking with the Whenever system for reactive programming. Test callback and worker behavior in the target execution context:
 
 ```vb
-' Thread-safe Whenever monitoring across parallel tasks
+' Whenever monitoring across parallel tasks
 Whenever Section Parallel SystemMonitor
     cpuUsage Changes LogPerformance, CheckCriticalLevels
     memoryUsage Exceeds 80 TriggerGarbageCollection
     frameRate Below 30 ReduceQualitySettings
 End Whenever
 
-' Parallel tasks updating monitored variables safely
+' Parallel tasks updating monitored variables
 Task.Run MonitoringTask1
     For i = 1 To 100
         cpuUsage = GetCPUUsage()
         memoryUsage = GetMemoryUsage()
         frameRate = Engine.GetFramesPerSecond()
         
-        ' Whenever callbacks triggered thread-safely
+        ' Whenever callbacks run according to the runtime's callback and scope rules
         Thread.Sleep(100)
     Next
 End Task
@@ -3298,10 +3296,10 @@ Task.WaitAll(MonitoringTask1, MonitoringTask2)
 
 #### Error Handling in Async Context
 
-Robust error handling across asynchronous operations:
+Async operations can use supported `Try`/`Catch`/`Finally` blocks. Keep in mind that arbitrary native class and special-loop suspension may have limitations:
 
 ```vb
-Async Function RobustAsyncOperation() As Task(Of String)
+Async Function TryAsyncOperation() As Task(Of String)
     Try
         ' Parallel async operations with error handling
         Dim dataTask = LoadDataAsync()
@@ -3345,7 +3343,7 @@ End Task
 
 #### Performance Optimizations
 
-Advanced multitasking patterns for maximum performance:
+Illustrative multitasking patterns. Use tests to verify behavior for the target runtime and data types:
 
 ```vb
 ' CPU-intensive parallel processing
@@ -3357,19 +3355,21 @@ Sub OptimizedParallelProcessing()
     Next
 End Sub
 
-' Memory-efficient async streaming
-Async Function StreamLargeFile() As Task
-    Using fileStream = New FileStream("large_file.dat")
-        Dim buffer(8192) As Byte
-        
-        While Not fileStream.AtEnd
-            Dim bytesRead = Await fileStream.ReadAsync(buffer)
-            Await ProcessBufferAsync(buffer, bytesRead)
-        End While
-    End Using
-End Function
+' Explicit file cleanup
+Sub StreamLargeFile()
+    Open "res://large_file.dat" For Input As #1
+    Try
+        While Not EOF(1)
+            Dim line As String
+            Line Input #1, line
+            ProcessLine(line)
+        Wend
+    Finally
+        Close #1
+    End Try
+End Sub
 
-' Lock-free concurrent data structures
+' Concurrent data structures
 Sub ConcurrentDataProcessing()
     Dim concurrentQueue As New ConcurrentQueue(Of GameEvent)
     Dim concurrentDict As New ConcurrentDictionary(Of String, PlayerData)
@@ -3402,9 +3402,9 @@ Sub ConcurrentDataProcessing()
 End Sub
 ```
 
-#### Real-World Example: Game Engine Integration
+#### Illustrative Game Engine Integration
 
-Complete example integrating all multitasking features:
+This example combines several multitasking constructs; verify each construct in the supported execution context before using it as a template:
 
 ```vb
 ' Advanced game loop with multitasking
@@ -3458,40 +3458,26 @@ End Sub
 
 #### Multitasking Capabilities Summary
 
-**🚀 Advanced Features:**
-- **Async/Await**: Modern asynchronous programming with familiar syntax
-- **Task Management**: Background task execution with coordination
-- **Parallel Processing**: Automatic multi-core utilization
-- **Thread-Safe Reactive**: Concurrent Whenever system monitoring
-- **WorkerThreadPool Integration**: Godot's optimized threading system
+Implemented mechanisms include:
+- **Statement Await**: Supported signal, timer, task, and limited loop continuations
+- **Task Management**: Background task APIs and task coordination helpers
+- **Parallel Processing**: Parallel loop and section constructs
+- **Reactive Integration**: Whenever sections can run alongside task code
+- **Godot Integration**: Supported constructs use Godot objects and the SceneTree
 
-**🔥 Performance Benefits:**
-- **Multi-Core Scaling**: Automatic work distribution across CPU cores
-- **Non-Blocking I/O**: Responsive UI during long operations
-- **Memory Efficiency**: Lock-free data structures and minimal overhead
-- **Godot Integration**: Native engine thread pool utilization
-
-**🛡️ Safety and Reliability:**
-- **Exception Handling**: Robust error propagation in async context
-- **Resource Management**: Automatic cleanup and disposal
-- **Deadlock Prevention**: Safe task coordination patterns
-- **Memory Safety**: Garbage collection integration
+Performance and safety depend on the execution path. Parallel and worker operations require testing for thread ownership, shared state, callback scope, and cleanup. Automatic cleanup or zero-copy behavior is not guaranteed for every construct.
 
 #### Framework Comparison
 
-VisualGasic's multitasking capabilities compare favorably with industry leaders:
+The following is a feature checklist, not a benchmark or a compatibility claim:
 
 | Feature | VisualGasic | C# async/await | TypeScript Promises | Kotlin Coroutines |
 |---------|-------------|----------------|-------------------|------------------|
-| Async/Await Syntax | ✅ | ✅ | ✅ | ✅ |
-| Parallel Processing | ✅ | ✅ | ❌ | ⚠️ |
+| Async/Await Syntax | Supported subset | ✅ | ✅ | ✅ |
+| Parallel Processing | Supported construct subset | ✅ | ❌ | ⚠️ |
 | Task Coordination | ✅ | ✅ | ⚠️ | ✅ |
-| Thread Safety | ✅ | ⚠️ | ❌ | ✅ |
 | Reactive Integration | ✅ | ❌ | ❌ | ❌ |
-| Game Engine Integration | ✅ | ❌ | ❌ | ❌ |
-| Zero-Copy Optimization | ✅ | ⚠️ | ❌ | ⚠️ |
-
-**Most Advanced**: VisualGasic surpasses traditional async frameworks by seamlessly integrating reactive programming, parallel processing, and game engine optimization into a unified, safe, and performant multitasking system.
+| Game Engine Integration | Godot APIs available | Framework-dependent | Framework-dependent | Framework-dependent |
 
 ---
 
@@ -3503,7 +3489,7 @@ VisualGasic's multitasking capabilities compare favorably with industry leaders:
 
 ## Part II — Command Reference (A–Z)
 
-Every one of the 350 built-in keywords, statements, functions, and namespace verbs documented by the Command Help panel gets a dedicated page below. Pages follow the classic *Visual Basic 5 Super Bible* layout: **Purpose**, **Syntax**, **Parameters**, **Description**, **Example**, and **See Also**.
+Built-in keywords, statements, functions, and namespace verbs are organized into alphabetical entries below. Entries follow the classic *Visual Basic 5 Super Bible* layout: **Purpose**, **Syntax**, **Parameters**, **Description**, **Example**, and **See Also**.
 
 
 ### Symbols
@@ -3588,7 +3574,7 @@ Called every physics frame (default 60 fps). Use for physics-based movement and 
 
 **Godot Mapping** — [`Node._physics_process()`](https://docs.godotengine.org/en/stable/classes/class_node.html#class-node-method-_physics_process)
 
-**See Also** — [move_and_slide](#move_and_slide), [velocity](#command-reference), [is_on_floor](#is_on_floor), [is_on_wall](#is_on_wall), [delta](#delta), [_ready](#_ready), [_process](#_process), [_input](#_input), [_draw](#_draw)
+**See Also** — [move_and_slide](#move_and_slide), `velocity`, [is_on_floor](#is_on_floor), [is_on_wall](#is_on_wall), [delta](#delta), [_ready](#_ready), [_process](#_process), [_input](#_input), [_draw](#_draw)
 
 ---
 
@@ -3756,7 +3742,7 @@ When both operands are numeric: performs bitwise AND — each bit position is Tr
     Dim isAdmin = userFlags And &H100   ' Extract bit 8
     flags And= &HFF                ' Bitwise AND assignment
 
-**See Also** — [Or](#or), [Not](#not), [Xor](#xor), [<<](#command-reference), [>>](#command-reference)
+**See Also** — [Or](#or), [Not](#not), [Xor](#xor), `<<`, `>>`
 
 ---
 
@@ -4146,7 +4132,7 @@ These limitations are not a claim of complete async language support.
 
 **Description**
 
-Creates a 3x3 rotation/scale matrix used inside Transform3D. Pass a Quaternion for a rotation-only Basis, an axis and an angle, or three Vector3 columns. As of v5.7.0-beta.4 the axes match Godot: `.x`, `.y`, and `.z` are columns, not rows. Methods like .Scaled(v), .Rotated(axis, angle), .Inverse(), .Orthonormalized() are available on the result.
+Creates a 3x3 rotation/scale matrix used inside Transform3D. Pass a Quaternion for a rotation-only Basis, an axis and an angle, or three Vector3 columns. The axes follow Godot: `.x`, `.y`, and `.z` are columns, not rows. Methods like .Scaled(v), .Rotated(axis, angle), .Inverse(), .Orthonormalized() are available on the result.
 
 **Example**
 
@@ -6066,7 +6052,7 @@ Only available when the label’s `DataFile` pointed at a valid `.vgd` grid or b
     tiles = DataBuffer("WorldTiles")
     Print tiles.Size
 
-**See Also** — [DataFile](#datafile), [MemoryBuffer](#memorybuffer), [PeekData](#peekdata)
+**See Also** — [DataFile](#datafile), [VGMemoryBuffer](#vgmemorybuffer-raw-memory), [PeekData](#peekdata)
 
 ---
 
@@ -6205,7 +6191,7 @@ The elapsed time since the previous frame (in seconds). Passed to [b]_Process[/b
 
 **Godot Mapping** — [`Node._process()`](https://docs.godotengine.org/en/stable/classes/class_node.html#class-node-method-_process)
 
-**See Also** — [move_and_slide](#move_and_slide), [velocity](#command-reference), [is_on_floor](#is_on_floor), [is_on_wall](#is_on_wall), [_physics_process](#_physics_process)
+**See Also** — [move_and_slide](#move_and_slide), `velocity`, [is_on_floor](#is_on_floor), [is_on_wall](#is_on_wall), [_physics_process](#_physics_process)
 
 ---
 
@@ -6819,11 +6805,11 @@ Emits the given signal, optionally passing arguments to connected callbacks.
 
 **Syntax**
 
-    End [Sub|Function|If|Select|Class|Type|With|Enum|Try|Using|Whenever]
+    End [Sub|Function|If|Select|Class|Type|With|Enum|Try|Whenever]
 
 **Parameters**
 
-- `Sub|Function|If|Select|Class|Type|With|Enum|Try|Using|Whenever`
+- `Sub|Function|If|Select|Class|Type|With|Enum|Try|Whenever`
 
 **Description**
 
@@ -6994,7 +6980,7 @@ Terminates a With block.
         .Score = 0
     End With
 
-**See Also** — [With](#with), [Using](#using)
+**See Also** — [With](#with), [End With](#end-with)
 
 ---
 
@@ -7122,7 +7108,7 @@ Boolean literal representing a false/off state.
 
 **Description**
 
-Fills the entire Image with a solid color. Much faster than looping over every pixel with SetImagePixel. Use for clearing a canvas or setting a background.
+Fills the entire Image with a solid color in one operation. Use for clearing a canvas or setting a background instead of assigning each pixel individually.
 
 **Example**
 
@@ -7152,7 +7138,7 @@ Fills the entire Image with a solid color. Much faster than looping over every p
 
 **Description**
 
-Fills a rectangular region of an Image with a color. Faster than per-pixel loops for rectangular fills.
+Fills a rectangular region of an Image with a color. It applies the fill as a region operation rather than a per-pixel loop.
 
 **Example**
 
@@ -7697,7 +7683,7 @@ Makes this node invisible. Equivalent to setting [b]visible = False[/b].
 
 **Godot Mapping** — [`CanvasItem.hide()`](https://docs.godotengine.org/en/stable/classes/class_canvasitem.html#class-canvasitem-method-hide)
 
-**See Also** — [visible](#command-reference), [show](#show), [modulate](#command-reference)
+**See Also** — `visible`, [show](#show), `modulate`
 
 ---
 
@@ -7853,7 +7839,7 @@ Returns the width of an Image in pixels.
 
 ## Implements
 
-**Purpose** — Declares that a class implements an interface and must provide all of its methods.
+**Purpose** — Declares that a class implements an interface contract.
 
 **Syntax**
 
@@ -7862,7 +7848,7 @@ Returns the width of an Image in pixels.
 
 **Description**
 
-Declares that a class implements an interface and must provide all of its methods. On the same file, each interface method is satisfied by a member of the same name, `InterfaceName_MethodName`, or `Implements InterfaceName.MethodName` on the procedure line.
+Associates a class with an interface contract. On the same file, an interface method can be satisfied by a member of the same name, `InterfaceName_MethodName`, or `Implements InterfaceName.MethodName` on the procedure line. Missing same-file methods produce a warning rather than an unconditional runtime rejection.
 
 **Example**
 
@@ -7938,7 +7924,7 @@ End If
 
 For new projects prefer [`IsKeyJustPressed`](#iskeyjustpressed).
 
-**See Also** — [QuickBASIC Graphics Mode (SCREEN)](#quickbasic-graphics-mode-screen), [Chr](#chr), [Asc](#asc), [IsKeyPressed](#iskeypressed)
+**See Also** — [QuickBASIC Graphics Mode (SCREEN)](#quickbasic-graphics-mode-screen), [ChrW](#chrw), [AscW](#ascw), [IsKeyPressed](#iskeypressed)
 
 ---
 
@@ -8074,7 +8060,7 @@ A 32-bit signed integer type. Range: -2,147,483,648 to 2,147,483,647.
 
 ## Interface
 
-**Purpose** — Declares an interface — a contract that implementing classes must fulfill.
+**Purpose** — Declares an interface — a named set of method signatures.
 
 **Syntax**
 
@@ -8085,7 +8071,7 @@ A 32-bit signed integer type. Range: -2,147,483,648 to 2,147,483,647.
 
 **Description**
 
-Declares an interface — a contract that implementing classes must fulfill.
+Declares an interface — a named set of method signatures that implementing classes may satisfy. Same-file contract checking is described below.
 
 **Known limitations**
 
@@ -8148,7 +8134,7 @@ The operator supports:
         HandleMouseMove(event)
     End If
 
-**See Also** — [IsNot](#isnot), [TypeOf](#typeof), [Nothing](#nothing), [Implements](#implements), [Inherits](#inherits)
+**See Also** — [IsNot](#isnot), [Nothing](#nothing), [Implements](#implements), [Inherits](#inherits)
 
 ---
 
@@ -8195,7 +8181,7 @@ Equivalent to `Not (object Is TypeName)` or `Not (object Is Nothing)`.
         Return
     End If
 
-**See Also** — [Is](#is), [TypeOf](#typeof), [Nothing](#nothing), [Not](#not)
+**See Also** — [Is](#is), [Nothing](#nothing), [Not](#not)
 
 ---
 
@@ -8347,7 +8333,7 @@ Returns True if the CharacterBody was on the floor during the last [b]move_and_s
 
 **Godot Mapping** — [`CharacterBody2D.is_on_floor()`](https://docs.godotengine.org/en/stable/classes/class_characterbody2d.html#class-characterbody2d-method-is_on_floor)
 
-**See Also** — [move_and_slide](#move_and_slide), [velocity](#command-reference), [is_on_wall](#is_on_wall), [_physics_process](#_physics_process), [delta](#delta)
+**See Also** — [move_and_slide](#move_and_slide), `velocity`, [is_on_wall](#is_on_wall), [_physics_process](#_physics_process), [delta](#delta)
 
 ---
 
@@ -8371,7 +8357,7 @@ Returns True if the CharacterBody was touching a wall during the last [b]move_an
 
 **Godot Mapping** — [`CharacterBody2D.is_on_wall()`](https://docs.godotengine.org/en/stable/classes/class_characterbody2d.html#class-characterbody2d-method-is_on_wall)
 
-**See Also** — [move_and_slide](#move_and_slide), [velocity](#command-reference), [is_on_floor](#is_on_floor), [_physics_process](#_physics_process), [delta](#delta)
+**See Also** — [move_and_slide](#move_and_slide), `velocity`, [is_on_floor](#is_on_floor), [_physics_process](#_physics_process), [delta](#delta)
 
 ---
 
@@ -9168,7 +9154,7 @@ Rotates the node so it points toward the target position.
 
 **Godot Mapping** — [`Node2D.look_at()`](https://docs.godotengine.org/en/stable/classes/class_node2d.html#class-node2d-method-look_at)
 
-**See Also** — [position](#command-reference), [global_position](#command-reference), [rotation](#command-reference), [rotation_degrees](#command-reference), [scale](#command-reference)
+**See Also** — `position`, `global_position`, `rotation`, `rotation_degrees`, `scale`
 
 ---
 
@@ -9355,7 +9341,7 @@ Moves the body based on [b]velocity[/b], sliding along collisions. Call in [b]_P
 
 **Godot Mapping** — [`CharacterBody2D.move_and_slide()`](https://docs.godotengine.org/en/stable/classes/class_characterbody2d.html#class-characterbody2d-method-move_and_slide)
 
-**See Also** — [velocity](#command-reference), [is_on_floor](#is_on_floor), [is_on_wall](#is_on_wall), [_physics_process](#_physics_process), [delta](#delta)
+**See Also** — `velocity`, [is_on_floor](#is_on_floor), [is_on_wall](#is_on_wall), [_physics_process](#_physics_process), [delta](#delta)
 
 ---
 
@@ -9679,7 +9665,7 @@ When the operand is numeric: performs bitwise NOT (one's complement) — each bi
     
     Dim isActive = Not (flags And &H01)  ' Check if bit 0 is clear
 
-**See Also** — [And](#and), [Or](#or), [Xor](#xor), [<<](#command-reference), [>>](#command-reference)
+**See Also** — [And](#and), [Or](#or), [Xor](#xor), `<<`, `>>`
 
 ---
 
@@ -9863,7 +9849,7 @@ When both operands are numeric: performs bitwise OR — each bit position is Tru
     
     flags Or= &H100                 ' Set bit 8
 
-**See Also** — [And](#and), [Not](#not), [Xor](#xor), [<<](#command-reference), [>>](#command-reference)
+**See Also** — [And](#and), [Not](#not), [Xor](#xor), `<<`, `>>`
 
 ---
 
@@ -11989,7 +11975,7 @@ Makes this node visible. Equivalent to setting [b]visible = True[/b].
 
 **Godot Mapping** — [`CanvasItem.show()`](https://docs.godotengine.org/en/stable/classes/class_canvasitem.html#class-canvasitem-method-show)
 
-**See Also** — [visible](#command-reference), [hide](#hide), [modulate](#command-reference)
+**See Also** — `visible`, [hide](#hide), `modulate`
 
 ---
 
@@ -12218,7 +12204,7 @@ Changes playback speed/pitch of a sound. 1.0 = normal, 2.0 = double speed (one o
 
 **Example**
 
-    Sound.Pitch 1.2, music   ' slightly faster/higher
+    Sound.Pitch 1.2, music   ' Higher playback pitch
 
 **See Also** — [Sound.Play](#soundplay), [Sound.Stop](#soundstop), [Sound.Pause](#soundpause), [Sound.Resume](#soundresume), [Sound.Seek](#soundseek), [Sound.Volume](#soundvolume), [Sound.IsPlaying](#soundisplaying), [Sound.Position](#soundposition)
 
@@ -13629,29 +13615,22 @@ Pushes updated Image pixel data to an existing ImageTexture. Call this after mod
 
 ## Using
 
-**Purpose** — Ensures a resource is properly disposed/cleaned up when the block exits.
+**Purpose** — Reserved VB-style block syntax.
 
-**Syntax**
+**Status** — **Not implemented.** `Using resource = expression … End Using` is not parsed or executed. There is no automatic resource disposal associated with this syntax.
 
-    Using resource = expression
-        statements
-    End Using
+Use explicit close/dispose calls and, where appropriate, `Try` / `Catch` / `Finally` cleanup:
 
-**Description**
+```vb
+Open "game.db" For Input As #1
+Try
+    ' Use the resource
+Finally
+    Close #1
+End Try
+```
 
-Ensures a resource is properly disposed/cleaned up when the block exits.
-
-**Known limitations**
-
-- **`Using … End Using` is not parsed or executed** — use explicit `Close` / cleanup in `Finally` blocks or manual resource management until this syntax is implemented.
-
-**Example**
-
-    Using conn = OpenDatabase("game.db")
-        conn.Execute "INSERT INTO scores VALUES(" & score & ")"
-    End Using  ' Connection automatically closed
-
-**See Also** — [With](#with), [End With](#end-with)
+**See Also** — [With](#with), [End With](#end-with), [Try](#try), [Close](#close)
 
 ---
 
@@ -14049,7 +14028,7 @@ Executes a series of statements on a single object without repeating the object 
         .Visible = True
     End With
 
-**See Also** — [End With](#end-with), [Using](#using)
+**See Also** — [End With](#end-with), [Try](#try), [Close](#close)
 
 ---
 
@@ -14116,7 +14095,7 @@ When both operands are numeric: performs bitwise XOR — each bit position is Tr
     
     flags Xor= &H01                 ' Toggle bit 0
 
-**See Also** — [And](#and), [Or](#or), [Not](#not), [<<](#command-reference), [>>](#command-reference)
+**See Also** — [And](#and), [Or](#or), [Not](#not), `<<`, `>>`
 
 ---
 
@@ -14150,7 +14129,7 @@ Matches VB.NET and TwinBASIC syntax.
     ' Compound assignment
     flags <<= 2                     ' flags = flags << 2
 
-**See Also** — [>>](#command-reference), [And](#and), [Or](#or), [Xor](#xor)
+**See Also** — `>>`, [And](#and), [Or](#or), [Xor](#xor)
 
 ---
 
@@ -14184,7 +14163,7 @@ Matches VB.NET and TwinBASIC syntax.
     ' Compound assignment
     flags >>= 2                     ' flags = flags >> 2
 
-**See Also** — [<<](#command-reference), [And](#and), [Or](#or), [Xor](#xor)
+**See Also** — `<<`, [And](#and), [Or](#or), [Xor](#xor)
 
 ---
 
@@ -14980,7 +14959,7 @@ Legacy `Keywords Reference` content is now consolidated into:
 Legacy `Built-in Functions` chapter content is represented by:
 - [Language Basics](#language-basics) (fundamental examples and usage patterns)
 - [System Integration](#system-integration) (platform, IO, crypto, tasking, package APIs)
-- [Part II — Command Reference (A–Z)](#command-reference) (complete built-in and callable index)
+- [Part II — Command Reference (A–Z)](#command-reference) (alphabetical built-in and callable index)
 
 For command-level specifics, use [Part II — Command Reference (A–Z)](#command-reference).
 
@@ -15012,8 +14991,8 @@ This index lists command-reference entries grouped by first letter.
 - [_physics_process](#_physics_process)
 - [_process](#_process)
 - [_ready](#_ready)
-- [<<](#command-reference) (Shift Left)
-- [>>](#command-reference) (Shift Right)
+- `<<` (Shift Left)
+- `>>` (Shift Right)
 
 ### A
 - [AABB](#aabb)

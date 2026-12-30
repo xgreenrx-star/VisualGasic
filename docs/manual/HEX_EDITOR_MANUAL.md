@@ -1,6 +1,6 @@
 # VG Hex Editor — User Manual
 
-The VG Hex Editor is a fully-featured binary file editor built into the VisualGasic IDE.
+The VG Hex Editor is a binary file editor built into the VisualGasic IDE.
 It lets you view, edit, search, compare, and analyse any file at the byte level without
 leaving Godot.
 

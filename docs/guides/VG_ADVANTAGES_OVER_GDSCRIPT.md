@@ -2,23 +2,23 @@
 
 *A comprehensive reference for Godot developers evaluating VisualGasic.*
 
-Version 5.2.0-Beta1 — Updated July 2026
+Current public beta: 5.8.2-Beta3
 
 ---
 
 ## Overview
 
-VisualGasic and GDScript are both scripting languages for Godot Engine. GDScript is Godot's built-in language; VisualGasic is a GDExtension that brings a VB6-inspired syntax plus a large set of features that GDScript does not offer.
+VisualGasic and GDScript are both scripting languages for Godot Engine. GDScript is built into the engine; VisualGasic is a GDExtension that adds VB6-style syntax, runtime modules, and editor integrations.
 
-This document covers **19 major capability categories** where VisualGasic provides functionality that GDScript lacks entirely or supports only in a limited way. It is not a "GDScript is bad" document — GDScript is excellent for what it does. This is a factual inventory of what VG adds on top.
+This document summarizes feature areas where VisualGasic adds VB6-style syntax or bundled tooling. It is not a claim that GDScript cannot implement every feature. GDScript already provides static typing, lambdas, typed arrays, `match`, `await`, `Callable`, signals with arguments, and array methods such as `map()`, `filter()`, `reduce()`, `any()`, and `all()`.
 
-**Related reading**: [Competitive Advantages — Godot-Rejected Features We Ship (and Skip)](../COMPETITIVE_ADVANTAGES.md) covers the strategic story behind *why* Godot's core team resists features like exception handling and abstract classes, and why VG can ship them safely without compromising its own design philosophy.
+**Related reading**: [Competitive Advantages](../COMPETITIVE_ADVANTAGES.md) lists the current VG/GDScript feature status and distinguishes shipped behavior from roadmap items.
 
 ---
 
 ## Table of Contents
 
-0. [Strategic Positioning — Why Godot Rejected These Features](#0-strategic-positioning--why-godot-rejected-these-features)
+0. [Feature Positioning](#0-feature-positioning)
 1. [Visual Form Designer (VB6-Style IDE)](#1-visual-form-designer)
 2. [Automatic Event Wiring](#2-automatic-event-wiring)
 3. [Performance & JIT Compilation](#3-performance--jit-compilation)
@@ -44,30 +44,28 @@ This document covers **19 major capability categories** where VisualGasic provid
 
 ---
 
-## 0. Strategic Positioning — Why Godot Rejected These Features
+## 0. Feature Positioning
 
-GDScript developers frequently request advanced language features on GitHub and Reddit. The Godot core team **consistently rejects or delays** these requests because GDScript's design philosophy prioritizes staying a lightweight, engine-integrated scripting glue — not a general-purpose language. Adding high-level architecture would grow the binary, slow parsing, and complicate the engine backend.
+GDScript and VisualGasic target different authoring styles. GDScript is integrated directly with Godot and has typed syntax, lambdas, `match`, `await`, `Callable`, signals, and typed arrays. VisualGasic adds VB6-style syntax and dedicated runtime/IDE conveniences through a GDExtension and bytecode VM.
 
-VisualGasic is not bound by that constraint. Because VG is a separate GDExtension with its own bytecode VM, it can implement exactly the features Godot's team has publicly resisted — without touching Godot's core.
+| Feature area | GDScript | VG status |
+|---------|----------|-----------|
+| **Try/Catch/Finally** | No language exception syntax; Godot APIs commonly use return values/statuses | Implemented for VG code; known edge cases are tracked in [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) |
+| **Method overloading** | No equivalent VB-style overload syntax | Implemented by arity-based dispatch |
+| **Abstract classes / interfaces** | Duck typing and virtual `_init`/method patterns | `MustOverride`/`MustInherit` are planned, not yet a verified shipped release feature |
+| **Namespaces** | Scene/script organization through paths and `class_name`; no VG-style namespace syntax | Roadmap item; not a verified shipped release feature |
+| **Generics for custom types** | Typed arrays and typed variables are supported | Generic collection syntax exists and has a passing `test_generics.vg` fixture; broader function/class generics should not be presented as fully shipped |
+| **Set / Tuple collections** | Standard arrays/dictionaries can implement set-like or tuple-like behavior | Roadmap items; not yet verified as shipped |
 
-| Feature | GDScript Status | VG Status |
-|---------|------------------|-----------|
-| **Try/Catch/Finally exception handling** | ❌ Rejected ("fail-safe, keep running" philosophy) | ✅ Shipped v5.0+ |
-| **Method overloading** | ❌ Rejected (ClassDB/Variant architecture) | ✅ Shipped v3.7.0 |
-| **Abstract classes / real interfaces** | ❌ Rejected (dynamic typing workarounds only) | ✅ Shipping v6.1 (`MustOverride`/`MustInherit`) |
-| **Namespaces** | ⏳ Blocked (global class name cache) | ✅ Shipping v6.5.1 |
-| **Generics for custom types** | ⏳ Blocked (`Array[int]` only, no custom `Array[T]`) | ✅ Shipping v6.5.1 |
-| **Set / Tuple collections** | ⏳ Missing (Dictionary-keys hack) | ✅ Shipping v6.1 |
-
-See [Competitive Advantages](../COMPETITIVE_ADVANTAGES.md) for direct links to the GitHub issues and community threads behind each rejection, plus a companion section explaining which Godot-requested features **VG also deliberately declined to ship** (multiple inheritance, macros, GC control, AOT compilation, C-style ternary) and why.
+See [Competitive Advantages](../COMPETITIVE_ADVANTAGES.md) for the status-oriented comparison and [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) for release limitations.
 
 ---
 
 ## 1. Visual Form Designer
 
-**GDScript equivalent: None.**
+**GDScript equivalent: Godot's native 2D scene editor and Inspector.**
 
-VisualGasic includes a complete VB6-style WYSIWYG IDE built in C++:
+The legacy standalone/WinForms-style VG form designer is an **experimental Alpha** and is mothballed unless `vg/enable_experimental_plugins = true`; it is not the active primary IDE direction. For production authoring, use Godot's native 2D scene workflow plus VG's `.vg` scripts. The experimental implementation includes:
 
 | Feature | Description |
 |---------|-------------|
@@ -85,7 +83,7 @@ VisualGasic includes a complete VB6-style WYSIWYG IDE built in C++:
 | **Menu Editor** | Visual menu bar designer |
 | **Object Browser** | Tools → Object Browser for Godot class hierarchy exploration |
 
-GDScript has **no** form designer, no visual UI builder, no properties panel, no toolbox. All UI must be built manually in the Godot scene editor or constructed entirely via code.
+Godot provides the normal visual scene/Inspector workflow for GDScript and VG alike. VG's legacy form designer is a separate, opt-in experimental UI; VG projects can also build controls in code or create Godot `.tscn` scenes and edit them in the standard 2D editor.
 
 **Example workflow** (VG IDE):
 1. Click **Button** in Toolbox
@@ -105,7 +103,7 @@ GDScript has **no** form designer, no visual UI builder, no properties panel, no
 
 ## 2. Automatic Event Wiring
 
-**GDScript equivalent: Explicit `signal.connect()` calls required for every signal.**
+**GDScript equivalent: Godot's scene-Inspector signal connections or explicit `signal.connect()` calls.**
 
 VisualGasic wires events by **naming convention** — no boilerplate:
 
@@ -134,7 +132,7 @@ End Sub
 ```
 
 ```gdscript
-# GDScript — you must wire every signal manually
+# GDScript — scene-editor or explicit connections
 func _ready():
     $btnSave.pressed.connect(_on_btn_save_pressed)
     $tmrAutoSave.timeout.connect(_on_tmr_auto_save_timeout)
@@ -151,25 +149,24 @@ func _on_player_area_entered(area):
         collect_coin(area)
 ```
 
-VG eliminates **100%** of `signal.connect()` boilerplate. In a project with 50 signals, that's 50 fewer `connect()` calls to write and maintain.
+Where the naming convention is used and a matching control/handler exists, VG can reduce explicit connection code. Signals may still be wired directly with `Connect`, and Godot can wire signals from the scene editor.
 
 ---
 
 ## 3. Performance & JIT Compilation
 
-**GDScript equivalent: Bytecode VM with no optimizer and no JIT.**
+**GDScript equivalent: A compiled engine-integrated bytecode VM.**
 
-VisualGasic is compiled to bytecode like GDScript, but with significantly more optimization:
+VisualGasic also compiles scripts to bytecode and has VG-specific optimization and execution paths:
 
 | VG Feature | Description | GDScript |
 |-----------|-------------|----------|
-| **108+ bytecode opcodes** | Rich instruction set including specialized dict/array ops | ~80 opcodes |
-| **9-pass peephole optimizer** | Constant folding, dead code elimination, jump threading, strength reduction, identity ops, debug stripping | None |
-| **Computed-goto dispatch** | GCC/Clang `&&label` + `goto *dispatch_table[op]` for ~20% faster VM loop | Standard switch-case |
-| **JIT Compiler (Tier 2)** | x86-64 native code generation for hot loops and arithmetic | None |
-| **Loop fusion** | Recognizes patterns and fuses entire loops into single opcodes | None |
-| **VGFastStringDict** | Custom open-addressing hash table with pre-hashed keys, 1-entry inline cache | Uses Godot Dictionary |
-| **Escape analysis** | Sole-ownership dictionary tracking to avoid copy-on-write overhead | None |
+| **Specialized bytecode opcodes** | Instruction set includes specialized dictionary and array operations | Engine-integrated bytecode VM |
+| **Peephole/bytecode passes** | Constant folding, dead code elimination, jump threading, identity operations, and debug stripping | Not exposed by the VG-style optimizer API |
+| **Native JIT (Tier 2/3)** | x86-64 native code generation for supported hot paths | No public VG-compatible JIT tier |
+| **Loop fusion** | Recognizes patterns and may fuse supported loops into specialized operations | Application code remains in GDScript bytecode |
+| **VGFastStringDict** | String-key dictionary implementation with fast lookup paths | Uses Godot `Dictionary` |
+| **Escape analysis** | Sole-ownership dictionary tracking used on supported paths | Handled by the GDScript/engine runtime |
 
 ### Benchmark Results
 
@@ -181,10 +178,10 @@ VisualGasic is compiled to bytecode like GDScript, but with significantly more o
 |-----------|----------|-------------|---------|--------|
 | Arithmetic | 3,756 µs | 27 µs | **139×** | C++ faster (tight loop) |
 | FunctionCall | 8,448 µs | 140 µs | **60×** | — |
-| StringConcat | 7,257 µs | 140 µs | **52×** 🚀 | **5× faster** 🔥 |
-| FilledRects (draw) | 1,078 µs | 160 µs | **6.7×** 🚀 | C++ faster |
-| VectorCanvas (draw) | 1,038 µs | 191 µs | **5.4×** 🚀 | **≈ tie** 🔥 |
-| Mixed draw | 4,966 µs | 2,632 µs | **1.9×** | **1.1× faster** 🔥 |
+| StringConcat | 7,257 µs | 140 µs | **52×** | C++ faster in this snapshot |
+| FilledRects (draw) | 1,078 µs | 160 µs | **6.7×** | C++ faster in this snapshot |
+| VectorCanvas (draw) | 1,038 µs | 191 µs | **5.4×** | Near C++ |
+| Mixed draw | 4,966 µs | 2,632 µs | **1.9×** | C++ faster in this snapshot |
 
 **Bottom line:** VG runs **1.8×–139×** faster than GDScript on compute microbenchmarks and **1.3×–6.7×** on canvas draw workloads — **12/12 + 9/9** on the published suite. C++ wins some tight numeric loops; VG wins high-level ops, fused `_Draw` grids, and mixed draw batches.
 
@@ -194,7 +191,7 @@ VisualGasic is compiled to bytecode like GDScript, but with significantly more o
 
 ## 4. GPU Computing & SIMD
 
-**GDScript equivalent: None. You must write GLSL compute shaders manually.**
+**GDScript equivalent: GDScript can use Godot's `RenderingDevice`/compute-shader APIs. VG provides `VGGpu` wrappers and optional CPU fallback.**
 
 VisualGasic provides a `VGGpu` class with 19 bound methods for GPU-accelerated vector math:
 
@@ -216,13 +213,13 @@ Dim clamped() As Single = VGGpu.Clamp(data, 0.0, 1.0)
 | Sum / Min / Max / Average | Reduction operations |
 | Abs / Clamp / Lerp | Per-element math |
 
-All operations use SIMD hardware when available, with automatic CPU fallback for headless/CI environments.
+Operations use VG's GPU/CPU implementation paths and return an implementation result; the source includes an automatic CPU fallback for unsupported or headless environments. The repository does not publish an independent 10–100× GPU benchmark.
 
 ---
 
 ## 5. System-Level Programming
 
-**GDScript equivalent: The `OS` singleton provides basic process launching and environment variable access. Nothing more.**
+**GDScript equivalent: Godot exposes OS/process, file, crypto, networking, and native APIs directly; VG adds a bundled BASIC-style wrapper surface.**
 
 VisualGasic provides 7 dedicated system modules:
 
@@ -258,11 +255,11 @@ Print strlen("Hello")           ' 5
 
 ## 6. Real Threading & Parallelism
 
-**GDScript equivalent: `Thread.new()` with manual start/wait_to_finish. No parallel-for, no task coordination, no work-stealing.**
+**GDScript equivalent: `Thread` and `WorkerThreadPool` APIs require application-managed task setup. VG adds VB-style `Parallel For`, `Parallel Section`, and task wrappers.**
 
 | VG Feature | Description | GDScript |
 |-----------|-------------|----------|
-| **Task.Run** | Run a Callable on a real `std::thread` with per-thread scope cloning | Manual `Thread.new()` only |
+| **Task.Run** | Run a Callable on a real `std::thread` with per-thread scope cloning | `Thread` / `WorkerThreadPool` APIs require application setup |
 | **Parallel For** | Auto-partitioned loop across `hardware_concurrency()` cores; serial fallback for ≤4 iterations | ❌ |
 | **Parallel Section** | Atomic work-stealing pattern for heterogeneous tasks | ❌ |
 | **VGTask** | RunAsync, RunDelayed, Cancel, WaitForResult, Progress tracking | ❌ |
@@ -292,7 +289,7 @@ var result = thread.wait_to_finish()
 
 ## 7. Entity Component System
 
-**GDScript equivalent: None. Godot uses a scene-tree/node hierarchy, not ECS.**
+**GDScript equivalent: No built-in ECS API; Godot projects implement ECS patterns with scripts, dictionaries, or third-party frameworks.**
 
 VisualGasic's `VGEcs` class provides 18 methods for high-performance ECS:
 
@@ -325,7 +322,7 @@ This is useful for games with thousands of entities (bullet-hell, RTS, simulatio
 
 ## 8. Language Syntax Unique to VG
 
-GDScript's `match` statement, `for i in range()` loops, and basic type hints cover common needs. VisualGasic adds **30+ syntax features** that GDScript does not have:
+GDScript's `match` statement, `for i in range()` loops, and static type hints cover common needs. VisualGasic adds VB-style alternatives and additional syntax:
 
 ### Control Flow
 
@@ -334,25 +331,25 @@ GDScript's `match` statement, `for i in range()` loops, and basic type hints cov
 | **Select Case with ranges** | `Case 1 To 10` | ❌ (`match` has no ranges) |
 | **Select Case multi-value** | `Case 1, 3, 5, 7` | ❌ |
 | **Select Case comparisons** | `Case Is > 100` | ❌ |
-| **Select Match with guards** | `Case Is String s When Len(s) > 5` | ❌ (no `When` guard clauses) |
+| **Select Match with guards** | `Case Is String s When Len(s) > 5` | GDScript `match` also supports typed bindings and `when` guard clauses; VG uses VB-style case syntax |
 | **With...End With** | `With obj : .X = 1 : .Y = 2 : End With` | ❌ |
 | **GoTo / GoSub / Return** | `GoTo ErrorHandler` / `GoSub InitData` | ❌ |
 | **On Error Resume Next** | `On Error Resume Next` — skip errors | ❌ |
 | **On Error GoTo** | `On Error GoTo Handler` — structured recovery | ❌ |
 | **Resume / Resume Next** | Continue after error at same line or next line | ❌ |
 | **On n GoTo / GoSub** | `On index GoTo Label1, Label2, Label3` — computed branch | ❌ |
-| **Try / Catch / Finally** | `Try ... Catch ex As NetworkException ... Finally ... End Try` — structured exception handling with typed catch clauses | ❌ (Godot rejected this; see [Competitive Advantages](../COMPETITIVE_ADVANTAGES.md)) |
+| **Try / Catch / Finally** | `Try ... Catch ex As NetworkException ... Finally ... End Try` — VG structured exception syntax | GDScript has no equivalent language exception syntax; Godot APIs use statuses/error values |
 
 ### Data & Memory
 
 | VG Feature | Example | GDScript? |
 |-----------|---------|-----------|
-| **ReDim Preserve** | `ReDim Preserve arr(newSize)` — resize keeping data | ❌ |
-| **Erase** | `Erase arr` — reset array to empty/default | ❌ |
-| **Data / Read / Restore** | Embedded data tables with labeled sections and typed reads | ❌ |
-| **Static local variables** | `Static count As Integer` — persists across calls | ❌ |
-| **Using...End Using** | `Using f = Open("file") ... End Using` — auto-cleanup | ❌ |
-| **Swap** | `Swap a, b` — swap two variables | ❌ |
+| **ReDim Preserve** | `ReDim Preserve arr(newSize)` — resize keeping data | Arrays support `resize()`; Godot retains elements while VG uses VB-style syntax |
+| **Erase** | `Erase arr` — reset array to empty/default | `Array.clear()` / resize to zero provides the same operation |
+| **Data / Read / Restore** | Embedded data tables with labeled sections and typed reads | No identical VG-style mechanism |
+| **Static local variables** | `Static count As Integer` — persists across calls | GDScript supports static class variables, not this procedure-local form |
+| **Using...End Using** | `Using f = Open("file") ... End Using` — intended auto-cleanup syntax | **Not currently parsed**; use explicit `Close` or `Try/Finally` as listed in [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) |
+| **Swap** | `Swap a, b` — swap two variables | Manual tuple-style assignment or temp variable |
 
 ### Parameters & Operators
 
@@ -360,8 +357,8 @@ GDScript's `match` statement, `for i in range()` loops, and basic type hints cov
 |-----------|---------|-----------|
 | **ByRef parameters** | `Sub Increment(ByRef x As Integer)` — pass primitives by reference | ❌ |
 | **Optional + IsMissing** | `Sub Log(Optional msg)` / `If IsMissing(msg) Then` | ⚠️ (default args only) |
-| **Bit-shift operators** | `x << 3` / `x >> 2` — native operators with bytecode opcodes | ❌ |
-| **Extended compound assignments** | `And=`, `Or=`, `Xor=`, `Mod=`, `\=`, `^=`, `<<=`, `>>=` | ❌ (GDScript has `+=` `-=` `*=` `/=` only) |
+| **Bit-shift operators** | `x << 3` / `x >> 2` | GDScript supports `<<` and `>>` |
+| **Extended compound assignments** | `And=`, `Or=`, `Xor=`, `Mod=`, `\=`, `^=`, `<<=`, `>>=` | GDScript supports operators such as `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, and `>>=`; its spelling differs |
 
 ### Code Organization
 
@@ -377,18 +374,18 @@ GDScript's `match` statement, `for i in range()` loops, and basic type hints cov
 
 ## 9. Advanced Type System
 
-**GDScript equivalent: Basic type hints (`var x: int`), `enum`, and `class_name`.**
+**GDScript equivalent: Static type hints, typed arrays, `_init(...)` constructors, `enum`, and `class_name`.**
 
 | VG Feature | Example | GDScript? |
 |-----------|---------|-----------|
-| **Generics** | `Function Process(Of T)(data As T) As T` | ❌ |
-| **Generic constraints** | `Where T Implements IComparable` | ❌ |
-| **Optional types** | `Dim name As String?` with `.HasValue` / `.Value` | ❌ |
-| **Union types** | `Dim value As Integer \| String \| Boolean` | ❌ |
-| **`<Flags>` Enum** | Bitfield enums with `HasFlag()` and `ToString()` decomposition | ❌ |
-| **Enum methods** | `.Parse()`, `.Values()`, `.ToString()`, compile-time dot access | ❌ |
-| **Method overloading** | Same name, different parameter counts — arity-based dispatch | ❌ |
-| **Parameterized constructors** | `Dim b = New Bullet(speed, angle, damage)` | ❌ (GDScript constructors take no args) |
+| **Generic collections** | `Collection(Of T)` has typed element storage; a passing fixture is present | GDScript supports typed arrays such as `Array[int]` and typed custom-object arrays |
+| **Generic constraints** | `Where T Implements IComparable` syntax is present in parser examples | GDScript has typed parameters but no VG constraint syntax |
+| **Optional types** | `Dim name As String?` with `.HasValue` / `.Value` syntax | No equivalent optional-type wrapper syntax |
+| **Union types** | `Dim value As Integer \| String \| Boolean` syntax | GDScript uses `Variant` and runtime/type checks rather than VG union declarations |
+| **`<Flags>` Enum** | Bitfield enums with `HasFlag()` and `ToString()` decomposition | GDScript enums can represent values but have no identical Flags API |
+| **Enum methods** | `.Parse()`, `.Values()`, `.ToString()`, compile-time dot access | GDScript enums are dictionaries/constants, with no identical method surface |
+| **Method overloading** | Same name, different parameter counts — arity-based dispatch | No equivalent overload syntax |
+| **Parameterized constructors** | `Dim b = New Bullet(speed, angle, damage)` | GDScript supports constructor arguments through `_init(...)` |
 
 ```vb
 ' VG — generics
@@ -413,19 +410,19 @@ If name.HasValue Then Print name.Value
 
 ## 10. Functional Programming
 
-**GDScript equivalent: Lambdas exist (`func(x): return x * 2`) but no built-in higher-order collection functions.**
+**GDScript equivalent: Lambdas and `Callable` are available; Godot 4.7 also provides Array methods such as `map()`, `filter()`, `reduce()`, `any()`, `all()`, and `find()`.**
 
-| VG Feature | Example | GDScript? |
+| VG Feature | Example | GDScript 4.6/4.7 |
 |-----------|---------|-----------|
-| **Map** | `Map(arr, Fn(x) x * 2)` | ❌ |
-| **Filter** | `Filter(arr, Fn(x) x > 10)` | ❌ |
-| **Reduce** | `Reduce(arr, Fn(a, b) a + b, 0)` | ❌ |
-| **Any** | `Any(arr, Fn(x) x > 100)` | ❌ |
-| **All** | `All(arr, Fn(x) x > 0)` | ❌ |
-| **Find** | `Find(arr, Fn(x) x.name = "Player")` | ❌ |
-| **4 lambda syntaxes** | `Lambda`, `Fn`, `Function`, `Sub` with optional `=>` | 1 syntax only |
-| **Block lambdas** | Multi-statement `Function(x) ... Return ... End Function` | ❌ |
-| **StringBuilder** | `.Append()`, `.ToString()`, `.Replace()`, `.Insert()` | ❌ |
+| **Map** | `Map(arr, Fn(x) x * 2)` | `Array.map(Callable)` |
+| **Filter** | `Filter(arr, Fn(x) x > 10)` | `Array.filter(Callable)` |
+| **Reduce** | `Reduce(arr, Fn(a, b) a + b, 0)` | `Array.reduce(Callable, initial)` |
+| **Any** | `Any(arr, Fn(x) x > 100)` | `Array.any(Callable)` |
+| **All** | `All(arr, Fn(x) x > 0)` | `Array.all(Callable)` |
+| **Find** | `Find(arr, Fn(x) x.name = "Player")` | `Array.find(...)` / `find_custom(Callable)` depending on Godot version |
+| **VB-style lambda/block forms** | `Fn`, `Lambda`, `Function`, `Sub` forms | GDScript uses `func`/lambda syntax |
+| **Block lambdas** | Multi-statement `Function(x) ... Return ... End Function` | GDScript supports multiline lambdas |
+| **StringBuilder** | `.Append()`, `.ToString()`, `.Replace()`, `.Insert()` | Godot `String` APIs are used directly; no VG string-builder wrapper |
 
 ```vb
 ' VG — functional pipeline
@@ -437,15 +434,11 @@ Print total   ' (85+92+98+88)*2 = 726
 ```
 
 ```gdscript
-# GDScript — manual loops required
+# GDScript — Callable-based Array methods
 var scores = [85, 92, 67, 45, 98, 73, 88]
-var top_scores = []
-for s in scores:
-    if s >= 80:
-        top_scores.append(s)
-var total = 0
-for s in top_scores:
-    total += s * 2
+var top_scores = scores.filter(func(s): return s >= 80)
+var doubled = top_scores.map(func(s): return s * 2)
+var total = doubled.reduce(func(acc, s): return acc + s, 0)
 print(total)
 ```
 
@@ -453,7 +446,7 @@ print(total)
 
 ## 11. Interactive REPL
 
-**GDScript equivalent: None.**
+**GDScript equivalent: The debugger expression evaluator is primarily available while paused; VG adds an editor-side Immediate Window workflow.**
 
 VisualGasic provides an interactive Read-Eval-Print Loop:
 
@@ -472,7 +465,7 @@ GDScript's closest equivalent is the expression evaluator in Godot's debugger, w
 
 ## 12. Package Manager
 
-**GDScript equivalent: None. The Godot Asset Library is GUI-only and project-scoped.**
+**GDScript equivalent: Godot's Asset Library and package/plugin mechanisms differ; GDScript has no VG-style project manifest/package CLI.**
 
 | VG Feature | Description |
 |-----------|-------------|
@@ -498,7 +491,7 @@ Next
 
 ## 13. COM-Style Objects & VB6 Globals
 
-**GDScript equivalent: None.**
+**GDScript equivalent: No identical VB6 global object model or COM/ProgID wrapper.**
 
 VisualGasic emulates VB6's global object model and COM-style programming:
 
@@ -571,7 +564,7 @@ GDScript has basic code completion, go-to-definition, and a debugger. VisualGasi
 
 ## 15. System Integration Modules
 
-**GDScript equivalent: `HTTPRequest` node, basic `FileAccess`, and limited `Crypto`. Nothing else.**
+**GDScript equivalent: Godot provides `HTTPRequest`, `FileAccess`, `Crypto`, ZIP/archive extensions, and OS APIs; VG adds named BASIC-style module wrappers and convenience functions.**
 
 | Module | Capabilities | GDScript? |
 |--------|-------------|-----------|
@@ -612,7 +605,7 @@ Dim title = xml.SelectSingleNode("//game/title").text
 
 ## 16. Reactive Programming
 
-**GDScript equivalent: None.**
+**GDScript equivalent: Signals and manual polling; no identical `Whenever` variable-watch syntax.**
 
 VisualGasic's `Whenever` blocks provide declarative reactive programming:
 
@@ -647,7 +640,7 @@ GDScript has signals and `@tool` scripts that react to inspector changes, but no
 
 ## 17. String Interpolation & Null Safety
 
-**GDScript equivalent: None for either feature.**
+**GDScript equivalent: GDScript has conditional expressions but no `$"..."` interpolation or VG `??`/`?.` syntax.**
 
 ### String Interpolation
 
@@ -705,7 +698,7 @@ VisualGasic can run and port existing VB6 code:
 |---------|-------------|
 | **VB6 syntax** | Dim, If/Then/Else, For/Next, Do/Loop, Select Case, GoTo, GoSub, On Error |
 | **VB6 file I/O** | `Open For Binary/Random/Append`, `Print #`, `Write #`, `Input #`, `Line Input #`, `Get #`, `Put #` with mode/access/lock keywords |
-| **108+ VB6 functions** | MkDir, RmDir, ChDir, CurDir, FileCopy, Environ, QBColor, Weekday, MonthName, and many more |
+| **VB6-style functions** | MkDir, RmDir, ChDir, CurDir, FileCopy, Environ, QBColor, Weekday, MonthName, and a broader compatibility set |
 | **VB6 constants** | `vbCrLf`, `vbTab`, `vbNullString`, `vbQuote`, `vbSpace`, `vbComma`, `vbPipe`, `PI`, `E`, `vbOKOnly`, `vbYesNo`, `KEY_*` |
 | **Data/Read/Restore** | Embedded data tables with labeled sections, typed reads, 14 introspection functions |
 | **VB6-style error handling** | `On Error GoTo`, `On Error Resume Next`, `Err.Number`, `Err.Description`, `Resume` |
@@ -716,7 +709,7 @@ Bulk **`.vbp` / `.frm` import** was retired from the core product (optional comm
 
 ## 19. Bit Manipulation Functions
 
-**GDScript equivalent: Manual bit operations or external libraries.**
+**GDScript equivalent: Native `&`, `|`, `^`, `~`, `<<`, `>>`, and manual helper expressions.**
 
 VisualGasic provides 14 built-in functions for bit-level operations on integers with dedicated bytecode opcodes:
 
@@ -803,13 +796,13 @@ var b = 31
 var color16 = (r << 11) | (g << 5) | b
 ```
 
-All 14 functions are optimized with dedicated bytecode opcodes and compile to single x86-64 CPU instructions on JIT-compiled hot paths. See [BUILTINS.md](../BUILTINS.md#bit-manipulation) for detailed reference and additional examples.
+The functions are implemented as VG built-ins and dedicated bytecode paths where applicable. No independent speed claim is published for them. See [BUILTINS.md](../BUILTINS.md#bit-manipulation) for the API and examples.
 
 ---
 
 ## 20. Real-Time Audio Synthesis (SoundGen)
 
-**GDScript equivalent: None. Must use pre-generated buffers with `AudioStreamPlayer`, or write GLSL compute shaders.**
+**GDScript equivalent: GDScript can use `AudioStreamGenerator` and generate PCM buffers procedurally. VG provides a dedicated `SoundGen` wrapper API.**
 
 VisualGasic provides 10 built-in functions for real-time audio synthesis, enabling procedural sound generation without loading audio files:
 
@@ -878,16 +871,11 @@ SoundGen.Close stream
 ```
 
 ```gdscript
-# GDScript — must pre-generate or use external libraries
-# No built-in real-time synthesis; requires either:
-# 1. Pre-generate WAV files and load with AudioStreamPlayer
-# 2. Use external Python/Godot script to synthesize offline
-# 3. Write GLSL compute shader (complex, GPU-only)
-
-# Example: Offline generation in Python called from GDScript
-var synth = preload("res://synth_generator.py")
-var audio = synth.generate_sine_wave(55, 1.0, 44100)
-$AudioStreamPlayer.stream = audio
+# GDScript — AudioStreamGenerator with procedural PCM generation
+var player: AudioStreamPlayer = $AudioStreamPlayer
+var playback := player.get_stream_playback() as AudioStreamGeneratorPlayback
+for i in range(512):
+    playback.push_frame(Vector2(sin(TAU * 55.0 * i / 44100.0) * 0.5, 0.0))
 ```
 
 ### Performance & Use Cases
@@ -908,32 +896,32 @@ All functions run in real-time at 44100 Hz or higher sample rates with multi-voi
 
 | # | Capability | VG | GDScript |
 |---|-----------|:---:|:--------:|
-| 1 | Visual Form Designer (40+ controls) | ✅ | ❌ |
+| 1 | Visual Form Designer | Experimental | Godot native scene/Inspector |
 | 2 | Automatic Event Wiring | ✅ | ❌ |
 | 3 | JIT Compilation | ✅ | ❌ |
-| 4 | 9-Pass Peephole Optimizer | ✅ | ❌ |
-| 5 | GPU Computing / SIMD | ✅ | ❌ |
-| 6 | System-Level Programming (7 modules) | ✅ | ❌ |
-| 7 | Real Threading (Parallel For) | ✅ | ❌ |
+| 4 | Bytecode Peephole Passes | ✅ | Engine-managed |
+| 5 | GPU Computing / SIMD | Implemented wrapper; CPU fallback | RenderingDevice/compute APIs available |
+| 6 | System-Level Programming Modules | VG wrappers | Godot OS/File/HTTP/Crypto/native APIs |
+| 7 | Threading / Parallel For | VG task/loop wrappers | Thread and WorkerThreadPool APIs |
 | 8 | Entity Component System | ✅ | ❌ |
 | 9 | Interactive REPL | ✅ | ❌ |
 | 10 | Package Manager | ✅ | ❌ |
-| 11 | Generics / Union Types / Optional Types | ✅ | ❌ |
+| 11 | Generics / Union Types / Optional Types | Partial / syntax-specific | Typed arrays/static types; no VG wrapper syntax |
 | 12 | String Interpolation `$""` | ✅ | ❌ |
 | 13 | Null Safety (`??` / `?.`) | ✅ | ❌ |
 | 14 | FFI / COM / Native Calls | ✅ | ❌ |
-| 15 | ODBC / Crypto / XML / ZIP | ✅ | ❌ |
+| 15 | ODBC / Crypto / XML / ZIP | VG modules | Godot crypto/network/file APIs plus extensions |
 | 16 | Reactive Whenever Blocks | ✅ | ❌ |
 | 17 | Time-Travel Debugging | ✅ | ❌ |
 | 18 | Custom Theme Editor (38 colors) | ✅ | ❌ |
-| 19 | VB6 Migration Tools | ✅ | N/A |
-| 20 | Bit Manipulation Functions (14 opcodes) | ✅ | ❌ |
-| 21 | Real-Time Audio Synthesis (SoundGen) | ✅ | ❌ |
-| 22 | Try/Catch/Finally Exception Handling | ✅ | ❌ (rejected by Godot) |
-| 23 | Method Overloading (arity-based) | ✅ | ❌ (rejected by Godot) |
-| 24 | Abstract Classes (`MustOverride`/`MustInherit`) | 🔹 v6.1 | ❌ (rejected by Godot) |
+| 19 | VB6 Migration Syntax | Manual/partial; bulk import retired | N/A |
+| 20 | Bit Manipulation Functions | VG built-ins | Native bit operators and helper expressions |
+| 21 | Real-Time Audio Synthesis (SoundGen) | VG wrapper | GDScript can use AudioStreamGenerator |
+| 22 | Try/Catch/Finally Exception Handling | ✅ | No VG-style exception syntax |
+| 23 | Method Overloading (arity-based) | ✅ | No equivalent overload syntax |
+| 24 | Abstract Classes (`MustOverride`/`MustInherit`) | Planned | No verified VG shipped implementation |
 
-**21 major capability categories** where VisualGasic provides functionality that GDScript does not — plus 3 additional Godot-rejected features tracked separately since they are a strategic, not just technical, differentiator (see [Strategic Positioning](#0-strategic-positioning--why-godot-rejected-these-features) above).
+**Feature areas above are a mixture of VG-only syntax, bundled wrappers, and tools.** GDScript may provide an equivalent engine mechanism without the VG API; the table should be read as an implementation comparison, not as a claim that GDScript lacks every underlying capability.
 
 ---
 
@@ -942,8 +930,8 @@ All functions run in real-time at 44100 Hz or higher sample rates with multi-voi
 | Scenario | Recommendation |
 |----------|----------------|
 | You want visual drag-and-drop UI design | **VG** — Form Designer + Toolbox |
-| You need maximum scripting performance | **VG** — 2×–118× faster, JIT compiled |
-| You have existing VB6 code to port | **VG** — native VB6 syntax + import tools |
+| You need a workload comparison | **Run the published suites** — VG wins some benchmarks and is slower in others; JIT is x86-64 opt-in/execution-tier dependent |
+| You have existing VB6 code to port | **VG** — familiar VB6-style syntax; bulk `.vbp`/`.frm` import is a retired community-plugin path, so porting is primarily manual |
 | You want zero-boilerplate event handling | **VG** — automatic wiring by naming |
 | You need database access (ODBC) | **VG** — VGOdbc module |
 | You need FFI / native library calls | **VG** — Declare statement + libffi |
@@ -967,17 +955,17 @@ All functions run in real-time at 44100 Hz or higher sample rates with multi-voi
 
 ## 22. What VG Deliberately Did NOT Ship
 
-Not every feature Godot rejected is a feature VG chose to add. Some requests — multiple inheritance, macros/metaprogramming, manual garbage collection control, AOT compilation to native code, and the C-style ternary operator — were reviewed and **deliberately declined** for readability, transparency, or performance reasons that align with VG's own design philosophy, not just Godot's.
+VG has deliberately left some language mechanisms out: multiple inheritance, source-level macros/metaprogramming, manual garbage collection control, and AOT compilation. The rationale is readability, runtime architecture, or implementation cost. VG also does not use C-style `? :` syntax; it provides `IIf(condition, true, false)` as a dedicated AST node with short-circuit evaluation.
 
-The short version: VG ships what Godot rejected **on principle** (Try/Catch, overloading, abstract classes) and skips what Godot rejected **for good reason** (multiple inheritance, macros). One exception is nuanced: VG skips C-style ternary syntax but ships `IIf(condition, true, false)` as a short-circuit AST node — safer than both C-style ternary and classic VB6's `IIf` (which evaluates both branches). See the full breakdown, rationale, and code examples in [Competitive Advantages — What We Deliberately Did NOT Ship](../COMPETITIVE_ADVANTAGES.md#-what-vg-deliberately-did-not-ship-and-why).
+This is not a claim that VG has implemented every requested architecture feature. The [Competitive Advantages](../COMPETITIVE_ADVANTAGES.md) document separates shipped behavior, planned syntax, and explicitly deferred ideas. See the full breakdown, rationale, and code examples in [Competitive Advantages — What We Deliberately Did NOT Ship](../COMPETITIVE_ADVANTAGES.md#-what-vg-deliberately-did-not-ship-and-why).
 
 ---
 
 ## Further Reading
 
-- [Competitive Advantages — Godot-Rejected Features We Ship (and Skip)](../COMPETITIVE_ADVANTAGES.md) — the strategic narrative, GitHub issue references, and "what we didn't ship" rationale
+- [Competitive Advantages](../COMPETITIVE_ADVANTAGES.md) — the status-oriented VG/GDScript feature comparison and "what was not shipped" rationale
 - [GDScript ↔ VisualGasic Quick Reference](../GODOT_PROGRAMMING_MANUAL.md#gdscript-vs-vg) — side-by-side syntax mapping
 - [Modern Features Guide](MODERN_FEATURES_README.md) — deep dive into VG's modern extensions
 - [System Integration Reference](../SYSTEM_INTEGRATION.md) — FFI, ODBC, Crypto, XML, ZIP, IPC, Threading
-- [Visual Gasic IDE Tools](../manual/ide_tools.md) — complete IDE tools guide
+- [Visual Gasic IDE Tools](../manual/ide_tools.md) — IDE tools reference
 - [Performance Benchmarks](../manual/performance.md) — detailed benchmark methodology and results

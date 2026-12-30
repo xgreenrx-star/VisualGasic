@@ -4,26 +4,26 @@
 ## Table of Contents
 
 - [Implementation Date: January 24, 2026](#implementation-date-january-24-2026)
-- [1. CLASS MODULES](#1-class-modules-fully-implemented)
+- [1. CLASS MODULES](#1-class-modules)
   - [Infrastructure](#infrastructure)
   - [Parsing](#parsing)
   - [Runtime](#runtime)
   - [Example](#example)
-- [2. PROPERTY PROCEDURES](#2-property-procedures-fully-implemented)
+- [2. PROPERTY PROCEDURES](#2-property-procedures)
   - [AST Enhancements](#ast-enhancements)
   - [Parsing](#parsing)
   - [Runtime Framework](#runtime-framework)
   - [Example](#example)
-- [3. OOP KEYWORDS](#3-oop-keywords-fully-implemented)
+- [3. OOP KEYWORDS](#3-oop-keywords)
   - [Friend Visibility](#friend-visibility)
   - [Implements Interface](#implements-interface)
   - [WithEvents](#withevents)
   - [Example](#example)
-- [4. FILE MODE KEYWORDS](#4-file-mode-keywords-fully-implemented)
+- [4. FILE MODE KEYWORDS](#4-file-mode-keywords)
   - [Enhanced Open Statement](#enhanced-open-statement)
   - [Implementation Details](#implementation-details)
   - [Example](#example)
-- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure-fully-implemented)
+- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure)
   - [DeclareStatement Enhancements](#declarestatement-enhancements)
   - [Runtime FFI Support](#runtime-ffi-support)
   - [Parsing](#parsing)
@@ -45,15 +45,15 @@
   - [📋 Ready for Enhancement](#ready-for-enhancement)
 - [NEXT STEPS (Optional Enhancements)](#next-steps-optional-enhancements)
 - [SUMMARY](#summary)
-- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes-fully-implemented-v2100)
+- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes)
   - [VGCollection](#vgcollection)
   - [VGRegEx + VGRegExMatch](#vgregex-vgregexmatch)
   - [VGHttpRequest](#vghttprequest)
   - [VGTimer](#vgtimer)
   - [Files Added](#files-added)
-- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects-fully-implemented-v2100)
-- [9. GoSub/Return](#9-gosubreturn-fully-implemented-v2100)
-- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes-fully-implemented-v2100)
+- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects)
+- [9. GoSub/Return](#9-gosubreturn)
+- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes)
 - [11. USER-DEFINED TYPES — Enhanced](#11-user-defined-types--enhanced)
   - [Overview](#overview)
   - [Fixed-Length Strings](#fixed-length-strings)
@@ -71,26 +71,26 @@
 ## Table of Contents
 
 - [Implementation Date: January 24, 2026](#implementation-date-january-24-2026)
-- [1. CLASS MODULES](#1-class-modules-fully-implemented)
+- [1. CLASS MODULES](#1-class-modules)
   - [Infrastructure](#infrastructure)
   - [Parsing](#parsing)
   - [Runtime](#runtime)
   - [Example](#example)
-- [2. PROPERTY PROCEDURES](#2-property-procedures-fully-implemented)
+- [2. PROPERTY PROCEDURES](#2-property-procedures)
   - [AST Enhancements](#ast-enhancements)
   - [Parsing](#parsing)
   - [Runtime Framework](#runtime-framework)
   - [Example](#example)
-- [3. OOP KEYWORDS](#3-oop-keywords-fully-implemented)
+- [3. OOP KEYWORDS](#3-oop-keywords)
   - [Friend Visibility](#friend-visibility)
   - [Implements Interface](#implements-interface)
   - [WithEvents](#withevents)
   - [Example](#example)
-- [4. FILE MODE KEYWORDS](#4-file-mode-keywords-fully-implemented)
+- [4. FILE MODE KEYWORDS](#4-file-mode-keywords)
   - [Enhanced Open Statement](#enhanced-open-statement)
   - [Implementation Details](#implementation-details)
   - [Example](#example)
-- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure-fully-implemented)
+- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure)
   - [DeclareStatement Enhancements](#declarestatement-enhancements)
   - [Runtime FFI Support](#runtime-ffi-support)
   - [Parsing](#parsing)
@@ -112,15 +112,15 @@
   - [📋 Ready for Enhancement](#ready-for-enhancement)
 - [NEXT STEPS (Optional Enhancements)](#next-steps-optional-enhancements)
 - [SUMMARY](#summary)
-- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes-fully-implemented-v2100)
+- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes)
   - [VGCollection](#vgcollection)
   - [VGRegEx + VGRegExMatch](#vgregex-vgregexmatch)
   - [VGHttpRequest](#vghttprequest)
   - [VGTimer](#vgtimer)
   - [Files Added](#files-added)
-- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects-fully-implemented-v2100)
-- [9. GoSub/Return](#9-gosubreturn-fully-implemented-v2100)
-- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes-fully-implemented-v2100)
+- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects)
+- [9. GoSub/Return](#9-gosubreturn)
+- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes)
 - [11. USER-DEFINED TYPES — Enhanced](#11-user-defined-types--enhanced)
   - [Overview](#overview)
   - [Fixed-Length Strings](#fixed-length-strings)
@@ -138,26 +138,26 @@
 ## Table of Contents
 
 - [Implementation Date: January 24, 2026](#implementation-date-january-24-2026)
-- [1. CLASS MODULES](#1-class-modules-fully-implemented)
+- [1. CLASS MODULES](#1-class-modules)
   - [Infrastructure](#infrastructure)
   - [Parsing](#parsing)
   - [Runtime](#runtime)
   - [Example](#example)
-- [2. PROPERTY PROCEDURES](#2-property-procedures-fully-implemented)
+- [2. PROPERTY PROCEDURES](#2-property-procedures)
   - [AST Enhancements](#ast-enhancements)
   - [Parsing](#parsing)
   - [Runtime Framework](#runtime-framework)
   - [Example](#example)
-- [3. OOP KEYWORDS](#3-oop-keywords-fully-implemented)
+- [3. OOP KEYWORDS](#3-oop-keywords)
   - [Friend Visibility](#friend-visibility)
   - [Implements Interface](#implements-interface)
   - [WithEvents](#withevents)
   - [Example](#example)
-- [4. FILE MODE KEYWORDS](#4-file-mode-keywords-fully-implemented)
+- [4. FILE MODE KEYWORDS](#4-file-mode-keywords)
   - [Enhanced Open Statement](#enhanced-open-statement)
   - [Implementation Details](#implementation-details)
   - [Example](#example)
-- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure-fully-implemented)
+- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure)
   - [DeclareStatement Enhancements](#declarestatement-enhancements)
   - [Runtime FFI Support](#runtime-ffi-support)
   - [Parsing](#parsing)
@@ -179,15 +179,15 @@
   - [📋 Ready for Enhancement](#ready-for-enhancement)
 - [NEXT STEPS (Optional Enhancements)](#next-steps-optional-enhancements)
 - [SUMMARY](#summary)
-- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes-fully-implemented-v2100)
+- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes)
   - [VGCollection](#vgcollection)
   - [VGRegEx + VGRegExMatch](#vgregex-vgregexmatch)
   - [VGHttpRequest](#vghttprequest)
   - [VGTimer](#vgtimer)
   - [Files Added](#files-added)
-- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects-fully-implemented-v2100)
-- [9. GoSub/Return](#9-gosubreturn-fully-implemented-v2100)
-- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes-fully-implemented-v2100)
+- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects)
+- [9. GoSub/Return](#9-gosubreturn)
+- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes)
 - [11. USER-DEFINED TYPES — Enhanced](#11-user-defined-types--enhanced)
   - [Overview](#overview)
   - [Fixed-Length Strings](#fixed-length-strings)
@@ -205,26 +205,26 @@
 ## Table of Contents
 
 - [Implementation Date: January 24, 2026](#implementation-date-january-24-2026)
-- [1. CLASS MODULES](#1-class-modules-fully-implemented)
+- [1. CLASS MODULES](#1-class-modules)
   - [Infrastructure](#infrastructure)
   - [Parsing](#parsing)
   - [Runtime](#runtime)
   - [Example](#example)
-- [2. PROPERTY PROCEDURES](#2-property-procedures-fully-implemented)
+- [2. PROPERTY PROCEDURES](#2-property-procedures)
   - [AST Enhancements](#ast-enhancements)
   - [Parsing](#parsing)
   - [Runtime Framework](#runtime-framework)
   - [Example](#example)
-- [3. OOP KEYWORDS](#3-oop-keywords-fully-implemented)
+- [3. OOP KEYWORDS](#3-oop-keywords)
   - [Friend Visibility](#friend-visibility)
   - [Implements Interface](#implements-interface)
   - [WithEvents](#withevents)
   - [Example](#example)
-- [4. FILE MODE KEYWORDS](#4-file-mode-keywords-fully-implemented)
+- [4. FILE MODE KEYWORDS](#4-file-mode-keywords)
   - [Enhanced Open Statement](#enhanced-open-statement)
   - [Implementation Details](#implementation-details)
   - [Example](#example)
-- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure-fully-implemented)
+- [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure)
   - [DeclareStatement Enhancements](#declarestatement-enhancements)
   - [Runtime FFI Support](#runtime-ffi-support)
   - [Parsing](#parsing)
@@ -246,15 +246,15 @@
   - [📋 Ready for Enhancement](#ready-for-enhancement)
 - [NEXT STEPS (Optional Enhancements)](#next-steps-optional-enhancements)
 - [SUMMARY](#summary)
-- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes-fully-implemented-v2100)
+- [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes)
   - [VGCollection](#vgcollection)
   - [VGRegEx + VGRegExMatch](#vgregex-vgregexmatch)
   - [VGHttpRequest](#vghttprequest)
   - [VGTimer](#vgtimer)
   - [Files Added](#files-added)
-- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects-fully-implemented-v2100)
-- [9. GoSub/Return](#9-gosubreturn-fully-implemented-v2100)
-- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes-fully-implemented-v2100)
+- [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects)
+- [9. GoSub/Return](#9-gosubreturn)
+- [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes)
 - [11. USER-DEFINED TYPES — Enhanced](#11-user-defined-types--enhanced)
   - [Overview](#overview)
   - [Fixed-Length Strings](#fixed-length-strings)
@@ -271,14 +271,14 @@
 
 ## Implementation Date: January 24, 2026
 
-This document summarizes the comprehensive implementation of advanced VB6 features in VisualGasic.
+This is a historical implementation summary, not a claim of full VB6 parity. Current behavior and limitations are summarized under Feature Completeness and in [Known Issues](../KNOWN_ISSUES.md).
 
 ---
 
 ## 1. CLASS MODULES
 
 ### Infrastructure
-- **ClassDefinition** AST node with complete metadata
+- **ClassDefinition** AST node with class metadata
 - Class registry in VisualGasicInstance for runtime tracking
 - Object instance storage with unique IDs
 - Member variable initialization with defaults
@@ -396,21 +396,18 @@ End Class
 
 ### Enhanced Open Statement
 - **Binary** - Byte-level file access
-- **Random** - Fixed-record-length random access
+- **Random** - Record-oriented access; current `Put`/`Get` uses fixed 128-byte string records
 - **Access Read** - Read-only access
 - **Access Write** - Write-only access
 - **Access Read Write** - Full access
-- **Lock Shared** - Allow other processes to access
-- **Lock Read** - Lock for reading
-- **Lock Write** - Lock for writing
-- **Lock Read Write** - Full locking
-- **Len=** - Record length for Random files
+- **Lock Shared / Read / Write / Read Write** - Recognized syntax; platform file-lock enforcement is not implemented
+- **Len=** - Recognized record-length syntax; do not rely on it changing the current `Put`/`Get` record size
 
 ### Implementation Details
 - OpenStatement enhanced with mode, access_mode, lock_mode fields
 - File metadata storage in file_modes Dictionary
 - Proper FileAccess mode mapping
-- Record length tracking for Random mode
+- `Put`/`Get` currently use 128-byte record offsets and read 128 bytes
 - Lock mode recognition (enforcement requires platform-specific APIs)
 
 ### Example
@@ -418,10 +415,10 @@ End Class
 ' Binary mode with read access
 Open "data.bin" For Binary Access Read As #1
 
-' Random mode with 64-byte records
-Open "records.dat" For Random Access Read Write As #2 Len=64
+' Random mode: current Put/Get record offsets are 128 bytes
+Open "records.dat" For Random Access Read Write As #2
 
-' Shared access
+' Lock syntax is parsed, but does not enforce an OS lock
 Open "shared.txt" For Input Lock Shared As #3
 ```
 
@@ -540,106 +537,62 @@ Declare Function printf Lib "libc.so.6" Cdecl _
 
 ## TEST FILES CREATED
 
-1. **examples/test_classes.vg**
-   - Class definition demonstration
-   - Property Get/Let examples
-   - Class_Initialize and Class_Terminate
-   - Method and function examples
-
-2. **examples/test_file_modes.vg**
-   - All file mode combinations
-   - Binary, Random, Access, Lock, Shared
-   - Record length specification
-
-3. **examples/test_ffi_declare.vg**
-   - Declare Function/Sub examples
-   - ByVal/ByRef parameters
-   - Cdecl calling convention
-   - Lib and Alias keywords
-
-4. **examples/test_comprehensive_vb6.vg**
-   - Complete feature demonstration
-   - All keywords and features tested
-   - Comprehensive summary report
+The historical `examples/test_*.vg` paths previously listed here no longer exist.
+Current fixtures in `test_proj/test_suite/` include `test_class_basic.vg`,
+`test_random_record_io.vg`, `test_declare_ffi.vg`, `test_interface_block.vg`,
+`test_withevents.vg` and `test_raise_event.vg`.
 
 ---
 
 ## COMPILATION STATUS
 
-✅ **Build Successful**: All files compile without errors
-✅ **No Warnings**: Clean compilation
-✅ **Linking Complete**: Shared library generated successfully
+Build results are specific to a revision and platform. Run the current build and tests rather than assuming this historical summary describes their status.
 
 ---
 
 ## FEATURE COMPLETENESS
 
 ### ✅ Fully Operational
-- Class module parsing
-- Property procedure parsing
-- Visibility modifiers (Public/Private/Friend)
-- Implements statement recognition
-- WithEvents declaration parsing
-- File mode keywords (Binary/Random/Access/Lock/Shared)
-- Declare statement parsing with FFI metadata
-- ByVal/ByRef parameter tracking
-- Cdecl calling convention
+
+Individual class creation, event declaration and invocation, interface, file I/O and FFI paths have
+regression tests. The event fixture checks invocation without a crash, not delivery to a receiver. This is not a blanket claim of complete VB6 compatibility.
+Examples include `test_class_basic.vg`, `test_raise_event.vg`,
+`test_interface_block.vg`, `test_random_record_io.vg` and `test_declare_ffi.vg`
+in `test_proj/test_suite/`.
 
 ### ⚙️ Runtime Framework in Place
-- Class instantiation infrastructure
-- Object member access framework
-- Property accessor infrastructure
-- Method invocation framework
-- FFI library loading (dlopen)
-- Function pointer resolution (dlsym)
+
+- `New`, class methods and property procedures have runtime support; verify the
+  particular form of property or class behavior needed by an application.
+- `Event`/`RaiseEvent` and explicit signal connections are supported. The
+  `WithEvents` fixture checks declaration and assignment, not automatic event
+  subscription.
+- `Declare` invokes native functions; the Linux `strlen` fixture exercises one
+  ByVal string case. It does not establish support for all FFI signatures.
+- Same-file `Implements` checks supported method names and warns about missing
+  methods; cross-file checks are more limited.
 
 ### 📋 Ready for Enhancement
-- Property Get/Let/Set runtime execution
-- Full FFI type marshaling (requires libffi)
-- File locking enforcement (platform-specific)
-- Event subscription and firing
-- Interface verification for Implements
+
+- Enforced platform file locking; current `Put`/`Get` record handling uses
+  128-byte offsets, not arbitrary `Len=` sizes.
+- `Declare` array parameters and `Event` array parameter semantics, among the
+  deferred items in [Known Issues](../KNOWN_ISSUES.md).
 
 ---
 
 ## NEXT STEPS (Optional Enhancements)
 
-1. **Complete New Operator**
-   - Integrate instantiate_class() with expression evaluation
-   - Enable `Set obj = New ClassName` syntax
-
-2. **Property Runtime**
-   - Full Property Get/Let/Set execution
-   - Indexed property support
-   - Property accessor interception
-
-3. **FFI Type Marshaling**
-   - Integrate libffi for proper parameter passing
-   - Type conversion (VB6 types → C types)
-   - Return value conversion
-
-4. **File Locking**
-   - Platform-specific locking (flock on Linux)
-   - Lock mode enforcement
-   - Shared access validation
-
-5. **Event System**
-   - Event handler registration
-   - RaiseEvent implementation
-   - WithEvents object event binding
+Consult [Known Issues](../KNOWN_ISSUES.md) for the current open list and test
+specific compatibility requirements against the current runtime.
 
 ---
 
 ## SUMMARY
 
-This implementation provides **complete parsing and infrastructure** for all advanced VB6 features:
-- **Class modules** with full OOP support
-- **Property procedures** for encapsulation
-- **Friend/Implements/WithEvents** for advanced OOP
-- **Binary/Random file modes** for low-level I/O
-- **Declare/FFI** for external library calls
-
-All features are **fully parsed**, **AST nodes created**, **runtime infrastructure in place**, and **ready for execution**. The implementation represents a major advancement in VB6 compatibility for VisualGasic.
+VisualGasic provides tested subsets of VB6-style classes, properties, events,
+file I/O and native declarations. See the fixtures and limitations above before
+assuming a particular VB6 program or external signature is supported.
 
 ---
 
@@ -869,13 +822,13 @@ Print "Year 1 DDB: $" & FormatNumber(DDB(cost, salvage, life, 1), 2)
 
 ### C {#index-c}
 
-- **CLASS MODULES** — [1. CLASS MODULES](#1-class-modules-fully-implemented)
-- **COM-STYLE OBJECT CLASSES** — [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes-fully-implemented-v2100)
+- **CLASS MODULES** — [1. CLASS MODULES](#1-class-modules)
+- **COM-STYLE OBJECT CLASSES** — [7. COM-STYLE OBJECT CLASSES](#7-com-style-object-classes)
 - **Core Infrastructure** — [Core Infrastructure](#core-infrastructure)
 
 ### D {#index-d}
 
-- **DECLARE/FFI INFRASTRUCTURE** — [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure-fully-implemented)
+- **DECLARE/FFI INFRASTRUCTURE** — [5. DECLARE/FFI INFRASTRUCTURE](#5-declareffi-infrastructure)
 - **DeclareStatement Enhancements** — [DeclareStatement Enhancements](#declarestatement-enhancements)
 - **Depreciation Functions** — [Depreciation Functions](#depreciation-functions)
 
@@ -888,8 +841,8 @@ Print "Year 1 DDB: $" & FormatNumber(DDB(cost, salvage, life, 1), 2)
 
 ### F {#index-f}
 
-- **FILE I/O BYTECODE OPCODES** — [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes-fully-implemented-v2100)
-- **FILE MODE KEYWORDS** — [4. FILE MODE KEYWORDS](#4-file-mode-keywords-fully-implemented)
+- **FILE I/O BYTECODE OPCODES** — [10. FILE I/O BYTECODE OPCODES](#10-file-io-bytecode-opcodes)
+- **FILE MODE KEYWORDS** — [4. FILE MODE KEYWORDS](#4-file-mode-keywords)
 - **Files Added** — [Files Added](#files-added)
 - **FINANCIAL FUNCTIONS** — [12. FINANCIAL FUNCTIONS](#12-financial-functions)
 - **Fixed-Length Strings** — [Fixed-Length Strings](#fixed-length-strings)
@@ -898,7 +851,7 @@ Print "Year 1 DDB: $" & FormatNumber(DDB(cost, salvage, life, 1), 2)
 
 ### G {#index-g}
 
-- **GoSub/Return** — [9. GoSub/Return](#9-gosubreturn-fully-implemented-v2100)
+- **GoSub/Return** — [9. GoSub/Return](#9-gosubreturn)
 
 ### I {#index-i}
 
@@ -919,13 +872,13 @@ Print "Year 1 DDB: $" & FormatNumber(DDB(cost, salvage, life, 1), 2)
 
 ### O {#index-o}
 
-- **OOP KEYWORDS** — [3. OOP KEYWORDS](#3-oop-keywords-fully-implemented)
+- **OOP KEYWORDS** — [3. OOP KEYWORDS](#3-oop-keywords)
 - **Optional Enhancements** — [NEXT STEPS (Optional Enhancements)](#next-steps-optional-enhancements)
 
 ### P {#index-p}
 
 - **Parsing** — [Parsing](#parsing)
-- **PROPERTY PROCEDURES** — [2. PROPERTY PROCEDURES](#2-property-procedures-fully-implemented)
+- **PROPERTY PROCEDURES** — [2. PROPERTY PROCEDURES](#2-property-procedures)
 
 ### R {#index-r}
 
@@ -947,7 +900,7 @@ Print "Year 1 DDB: $" & FormatNumber(DDB(cost, salvage, life, 1), 2)
 ### V {#index-v}
 
 - **VariableDefinition Enhancements** — [VariableDefinition Enhancements](#variabledefinition-enhancements)
-- **VB6 GLOBAL OBJECTS** — [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects-fully-implemented-v2100)
+- **VB6 GLOBAL OBJECTS** — [8. VB6 GLOBAL OBJECTS](#8-vb6-global-objects)
 - **VGCollection** — [VGCollection](#vgcollection)
 - **VGHttpRequest** — [VGHttpRequest](#vghttprequest)
 - **VGRegEx + VGRegExMatch** — [VGRegEx + VGRegExMatch](#vgregex-vgregexmatch)

@@ -1,6 +1,11 @@
 # 🎮 Step-by-Step Tutorial: Building a Pong Game in VisualGasic
 
-*Build a complete two-player Pong game — from blank project to playable game*
+*Build a two-player Pong game — from blank project to playable game*
+
+This tutorial chooses manual physics and `_Draw()` for a retro Pong example;
+neither is required by VisualGasic. For editor-painted levels, imported sprites,
+AnimationPlayer, signals, and CharacterBody2D physics in VG, see
+`demos/2D_Games/Platformer_Godot/`. Godot's native 2D editor is the default.
 
 ![Pong Demo](../screenshots/pong_demo.png)
 
@@ -12,7 +17,7 @@ A fully playable two-player Pong game with:
 - Smooth paddle movement with keyboard controls
 - Ball physics with angle-based paddle deflection
 - Score tracking (first to 11 wins)
-- Game states: Title → Playing → Paused → Game Over
+- Game states: Playing → Paused → Game Over
 - Dashed center-court line (classic 1972 aesthetic)
 - Speed ramp-up on every paddle hit
 
@@ -27,6 +32,8 @@ A fully playable two-player Pong game with:
 1. Launch **Godot 4.6.1+** and click **New Project**.
 2. Name it `Pong` and choose an empty folder.
 3. Click **Create & Edit**.
+4. Copy the release's `addons/visual_gasic/` folder into the project before
+   enabling it (see the installation guide).
 
 ### Enable the VisualGasic Plugin
 
@@ -53,15 +60,24 @@ Pong needs custom input actions. Go to **Project → Project Settings → Input 
 1. In the **Scene** dock, click **Other Node** and add a **Node2D**.
 2. Rename it to `PongGame`.
 3. Save the scene as `main.tscn`.
-4. Set it as the **Main Scene** in Project Settings → General → Run.
+4. Set it as the **Main Scene** in Project Settings → General → Application → Run.
+5. Set the project viewport width and height to 800 × 600 under **Display → Window**.
 
 ---
 
 ## Step 3 — Create the VisualGasic Script
 
-1. Select the `PongGame` node.
-2. Click **Attach Script** in the Inspector.
-3. Choose **VisualGasic**, name it `pong.vg`, click **Create**.
+1. In Godot select the `PongGame` root and click **Attach Script** (or
+   right-click → **Attach Script**).
+2. Set **Language** to **VisualGasic**, set **Path** to `res://pong.vg`, and
+   click **Create**. Paste the first code block from the next step into it;
+   append the later code blocks below it as you work through the tutorial.
+3. Save the scene. If **VisualGasic** is missing from the Language list,
+   enable the plugin and reload the project.
+
+   VisualGasic 5.8.2-beta.3 and earlier: the **Attach Script** dialog rejects
+   the `.vg` extension. Create the file in a text editor instead, then use
+   **Inspector → Script → Load...** to attach it.
 
 ---
 
@@ -70,6 +86,7 @@ Pong needs custom input actions. Go to **Project → Project Settings → Input 
 Start by declaring the constants that control the game's dimensions and physics. Constants make your game easy to tune later.
 
 ```vb
+Extends Node2D
 Attribute VB_Name = "PongGame"
 
 ' --- GAME CONSTANTS ---
@@ -88,7 +105,7 @@ Const WIN_SCORE As Integer = 11
 
 | Concept | Syntax | Purpose |
 |---------|--------|---------|
-| Module name | `Attribute VB_Name = "PongGame"` | Registers the script identity (like GDScript's `class_name`) |
+| Module attribute | `Attribute VB_Name = "PongGame"` | VB6-style module metadata |
 | Constants | `Const NAME As Type = value` | Compile-time values you can tune in one place |
 | `As Integer` | Whole numbers | Pixel dimensions |
 | `As Single` | 32-bit float | Speeds and physics values |
@@ -209,11 +226,12 @@ End Sub
 `_Process(delta)` runs every frame. It implements a simple **state machine**:
 
 ```
-Title → Playing → Paused (toggle) → Playing → Game Over → Restart
+Playing → Paused (toggle) → Playing → Game Over → Restart
 ```
 
 ```vb
 Sub _Process(delta As Single)
+    QueueRedraw()
     ' --- STATE: GAME OVER ---
     If gameOver Then
         If Input.IsActionJustPressed("ui_accept") Then
@@ -246,7 +264,7 @@ End Sub
 
 ### 🔍 Key Concepts
 
-- **`delta As Single`** — elapsed seconds since last frame (~0.016 at 60 FPS). Multiplying movement by delta makes the game **frame-rate independent**.
+- **`delta As Single`** — elapsed seconds since last frame (~0.016 at 60 FPS). Multiplying movement by delta scales movement by elapsed time; collision accuracy still depends on the update step.
 - **`Return`** exits the Sub early (equivalent to VB6's `Exit Sub`).
 - **`Input.IsActionJustPressed()`** fires once on key-down; **`Input.IsActionPressed()`** fires every frame the key is held.
 - The state machine uses early `Return` statements — the simplest game-state pattern.
@@ -334,7 +352,7 @@ Sub CheckCollisions()
     Dim paddleRight As Single = SCREEN_WIDTH - 30 - PADDLE_WIDTH
 
     ' --- Ball vs Paddle 1 (left) ---
-    If ballX <= paddleLeft + PADDLE_WIDTH Then
+    If ballVelX < 0 And ballX + BALL_SIZE >= paddleLeft And ballX <= paddleLeft + PADDLE_WIDTH Then
         If ballY + BALL_SIZE >= paddle1Y And ballY <= paddle1Y + PADDLE_HEIGHT Then
             ' Calculate WHERE on the paddle face the ball hit (0.0 to 1.0)
             Dim hitPos As Single
@@ -355,7 +373,7 @@ Sub CheckCollisions()
     End If
 
     ' --- Ball vs Paddle 2 (right) ---
-    If ballX + BALL_SIZE >= paddleRight Then
+    If ballVelX > 0 And ballX <= paddleRight + PADDLE_WIDTH And ballX + BALL_SIZE >= paddleRight Then
         If ballY + BALL_SIZE >= paddle2Y And ballY <= paddle2Y + PADDLE_HEIGHT Then
             Dim hitPos2 As Single
             hitPos2 = (ballY + BALL_SIZE/2 - paddle2Y) / PADDLE_HEIGHT
@@ -424,7 +442,8 @@ End Sub
 
 ## Step 13 — Render Everything
 
-The `_Draw()` callback renders the game every frame:
+The `_Draw()` callback renders when the canvas is invalidated. The `QueueRedraw()`
+call in `_Process` above requests another draw each frame:
 
 ```vb
 Sub _Draw()
@@ -556,7 +575,7 @@ _Draw()  ──→  Render everything:
 
 - 📱 **Build an app** → [App Development Tutorial](APP_DEVELOPMENT.md)
 - 🚀 **Explore more demos** → `demos/2D_Games/` (Space Shooter, Breakout, Snake, and more)
-- 🧰 **Use the Visual Gasic IDE** → build UIs with drag-and-drop instead of custom drawing
+- 🧰 **Use Godot's 2D editor and VG Toolbox** → build UIs with nodes instead of custom drawing
 - 📚 **Advanced game dev** → [Modern Features Guide](../guides/MODERN_FEATURES.md) (async/await, classes, generics)
 - 🏎 **Benchmark your game** → [Performance Guide](../manual/performance.md)
 
@@ -570,9 +589,9 @@ The full Pong source (386 lines with extensive comments) is available at:
 To run the finished demo:
 ```bash
 cd demos/2D_Games/Pong
-godot --path . -s main.tscn
+godot --path .
 ```
 
 ---
 
-*Tutorial written for VisualGasic v3.2.0 Beta 1*
+*For VisualGasic 5.8.2 Beta 3 and Godot 4.6.1+.*

@@ -1,19 +1,19 @@
 # VisualGasic Builtin Functions Reference
 
-Quick reference for all builtin functions and features (122+).
+Quick reference for selected builtin functions, statements, and features. For additional APIs see the linked references.
 
 
 ## Table of Contents
 
 - [String Functions (5)](#string-functions-5)
-- [Array Functions (15)](#array-functions-15)
+- [Array Functions (13)](#array-functions-13)
   - [Array Manipulation](#array-manipulation)
   - [Array Search](#array-search)
   - [Array Transform](#array-transform)
   - [Array Generation](#array-generation)
 - [Signal Functions](#signal-functions)
 - [Autoload Globals](#autoload-globals)
-- [Dictionary Functions (5)](#dictionary-functions-5)
+- [Dictionary Functions (6)](#dictionary-functions-6)
 - [Type Checking Functions (6)](#type-checking-functions-6)
 - [JSON Functions (2)](#json-functions-2)
 - [File System Functions (5)](#file-system-functions-5)
@@ -112,12 +112,12 @@ PadRight("42", 5, "0")        ' "42000"
 
 ---
 
-## Array Functions (15)
+## Array Functions (13)
 
 ### Array Manipulation
 ```vb
-Push(array, value)              ' Add element to end: Push([1,2], 3) → [1,2,3]
-Pop(array)                      ' Remove and return last element
+Push(array, value)              ' Return a copy with value appended; original is unchanged
+Pop(array)                      ' Return last element without removing it; Nothing if empty
 Slice(array, start, end)        ' Get subarray: Slice([1,2,3,4,5], 1, 3) → [2,3]
 RemoveAt(array, index)          ' Remove at index (neg. from end); returns the array
                                 ' Assign back: a = RemoveAt(a, i)
@@ -150,7 +150,7 @@ Zip(array1, array2)             ' Combine arrays: Zip([1,2], ["a","b"]) → [[1,
 ```vb
 Dim arr = [1, 2, 3, 4, 5]
 Dim arr2 = Push(arr, 6)         ' [1,2,3,4,5,6]
-Dim last = Pop(arr2)            ' 6
+Dim last = Pop(arr2)            ' 6; arr2 is unchanged
 Dim sub = Slice(arr, 1, 3)      ' [2,3]
 Dim trimmed = RemoveAt(arr, 1)  ' [1,3,4,5]
 Dim idx = IndexOf(arr, 3)       ' 2
@@ -190,7 +190,7 @@ GameState.score = GameState.score + 100
 
 ---
 
-## Dictionary Functions (5)
+## Dictionary Functions (6)
 
 ```vb
 Keys(dictionary)                ' Get array of all keys
@@ -198,7 +198,7 @@ Values(dictionary)              ' Get array of all values
 HasKey(dictionary, key)         ' Check if key exists: HasKey(dict, "name") → True
 Merge(dict1, dict2)             ' Combine dictionaries (dict2 overwrites dict1)
 Remove(dictionary, key)         ' Remove key from dictionary
-Clear(dictionary)               ' Remove all keys
+DictClear(dictionary)           ' Return an empty dictionary; assign the result back
 ```
 
 **Examples:**
@@ -235,7 +235,7 @@ IsString("hello")              ' True
 IsNumber(42)                   ' True
 IsNull(Null)                   ' True
 TypeName([1,2,3])              ' "Array"
-TypeName(42)                   ' "Int"
+TypeName(42)                   ' "Integer"
 ```
 
 ---
@@ -245,14 +245,13 @@ TypeName(42)                   ' "Int"
 ```vb
 JsonParse(json_string)                          ' Parse JSON string to Dictionary/Array
 JsonStringify(value)                            ' Convert value to JSON string
-JsonStringify(value, indent)                    ' Pretty-print with indent
-JsonStringify(value, indent, sort_keys, full)   ' Full control
+JsonStringify(value, pretty)                    ' True: indent with tabs; False: compact
 ```
 
 **Examples:**
 ```vb
 ' Parse JSON
-Dim json = '{"name":"Bob","age":25}'
+Dim json = "{""name"":""Bob"",""age"":25}"
 Dim data = JsonParse(json)
 Print data["name"]              ' "Bob"
 
@@ -262,7 +261,7 @@ Dim str = JsonStringify(person)
 Print str                       ' {"name":"Alice","age":30}
 
 ' Pretty-print with indent
-Dim pretty = JsonStringify(person, "  ")
+Dim pretty = JsonStringify(person, True)
 ```
 
 ---
@@ -431,10 +430,10 @@ Beep                              ' System beep (prints "[BEEP]" to console)
 ```vb
 Dim black = QBColor(0)             ' 0x000000
 Dim white = QBColor(15)            ' 0xFFFFFF
-Dim red = QBColor(4)               ' 0xAA0000
+Dim red = QBColor(4)               ' 0x800000
 Dim path = Environ("PATH")         ' OS PATH variable
 Dim home = Environ("HOME")         ' Home directory
-Beep                               ' Audible alert
+Beep                               ' Prints [BEEP] in the console
 ```
 
 ---
@@ -669,31 +668,20 @@ These were already implemented and still work:
 
 ### Utility
 - `SetProp(obj, property, value)` - Set object property dynamically
-- `AddChild(child)` - Add node as child of current form/script owner
+- `CreateNode(className)` - Instantiate a registered, instantiable Godot class; returns `Nothing` if unavailable
+- `AddChild(child)` - Add an unparented node as child of the script owner
+- `Load(path)` - Load a Godot resource; returns `Nothing` on failure
+- `LoadPicture(path)` - Load a texture resource; an unprefixed path is relative to `res://`
+- `GetAxis(negativeAction, positiveAction)` - Read an input axis as a number
 
 ---
 
 ## Complete Function Count
 
-- **String**: 5 new + 13 existing = **18 total**
-- **Array**: 15 new + 2 existing = **17 total**
-- **Dictionary**: 5 new = **5 total**
-- **Type Checking**: 6 new = **6 total**
-- **JSON**: 2 new = **2 total**
-- **File System**: 5 new + 5 new + 6 existing = **16 total**
-- **Functional**: 6 new = **6 total**
-- **Date/Time**: 3 + 1 (Timer) = **4 total**
-- **System/Environment**: 3 new = **3 total**
-- **Debugging**: 1 new (Stop statement) = **1 total**
-- **Math**: 0 new + 11 existing = **11 total**
-- **Vector**: 12 (Vec2, Vec3, VAdd, VSub, VMul, VDot, VCross, VLen, VNormalize, VDistance, VLerp, SetProp) = **12 total**
-- **Utility**: 2 new (SetProp, AddChild) = **2 total**
-- **VB6 Global Objects**: App, Screen, Err = **3 virtual objects**
-- **COM-Style Objects**: VGCollection, VGRegEx, VGHttpRequest, VGTimer = **4 classes**
-- **File I/O Opcodes**: Print#, Write#, Input#, Line Input# = **4 statements**
-- **GoSub/Return**: GoSub, Return = **2 flow-control statements**
-
-**Grand Total**: 57 new functions + 52 existing + 13 additional features = **122 builtins & features!**
+This page describes a selection, not an exhaustive count. Functions, methods,
+statements, constructors and aliases use different dispatch paths; a single
+"builtin count" would conflate them. See the [command reference](commands.md)
+and [Godot-specific reference](GODOT_FUNCTIONS_REFERENCE.md) for additional APIs.
 
 ### Financial Functions
 - `Pmt(rate, nper, pv[, fv][, type])` — Periodic payment for a loan/annuity
@@ -753,7 +741,7 @@ End If
 ```vb
 ' Save/load data as JSON
 Dim settings = {"theme": "dark", "fontSize": 14}
-WriteAllText("settings.json", JsonStringify(settings, "  "))
+WriteAllText("settings.json", JsonStringify(settings, True))
 
 ' Later...
 Dim loaded = JsonParse(ReadAllText("settings.json"))
@@ -784,10 +772,10 @@ Count("Hello")         ' → 5
 ```
 
 ### Spc(n) and Tab(n)
-`Spc(n)` returns n spaces. `Tab(n)` returns spaces to fill to column n.
+`Spc(n)` and `Tab(n)` each return n spaces; `Tab` does not track the current print column.
 ```vb
 Print "A"; Spc(5); "B"    ' → A     B
-Print "A"; Tab(10); "B"   ' → A         B
+Print "A"; Tab(10); "B"   ' → A          B
 ```
 
 ### Bitwise Functions
@@ -797,7 +785,7 @@ Print "A"; Tab(10); "B"   ' → A         B
 `Ceiling(n)` — round up. `Floor(n)` — round down. `Atan2(y,x)` — arc tangent of y/x.
 
 ### Array Utilities
-- `Array.Copy(arr)` — deep copy
+- `Array.Copy(arr)` — shallow copy (nested arrays and objects remain shared)
 - `Array.Fill(size, value)` — create filled array
 - `Array.Shuffle(arr)` — randomize in place
 - `Array.Transpose(matrix)` — transpose 2D array
@@ -860,7 +848,7 @@ Raises error if condition is False.
 ### Native Image Drawing Commands
 
 These builtins perform pixel-level drawing operations **entirely in native C++**,
-making them orders of magnitude faster than equivalent VG script loops.
+without a VG-level pixel loop.
 All operate directly on an `Image` object — call `UpdateTexture` afterwards
 to push changes to screen.
 
@@ -1081,16 +1069,17 @@ canvasDirty = True    ' Flag texture for UpdateTexture in _Draw
 
 ### Symbols
 
-- **15** — [Array Functions (15)](#array-functions-15)
+- **15** — [Array Functions (13)](#array-functions-13)
 - **2** — [JSON Functions (2)](#json-functions-2)
-- **5** — [String Functions (5)](#string-functions-5) · [Dictionary Functions (5)](#dictionary-functions-5) · [File System Functions (5)](#file-system-functions-5)
+- **5** — [String Functions (5)](#string-functions-5) · [File System Functions (5)](#file-system-functions-5)
+- **6** — [Dictionary Functions (6)](#dictionary-functions-6)
 - **6** — [Type Checking Functions (6)](#type-checking-functions-6) · [Functional Programming Functions (6)](#functional-programming-functions-6)
 
 ### A
 
 - **All** — [All: Check If All Match](#all-check-if-all-match)
 - **Any** — [Any: Check If Any Match](#any-check-if-any-match)
-- **Array Functions** — [Array Functions (15)](#array-functions-15) · [Array Functions](#array-functions)
+- **Array Functions** — [Array Functions (13)](#array-functions-13) · [Array Functions](#array-functions)
 - **Array Generation** — [Array Generation](#array-generation)
 - **Array Manipulation** — [Array Manipulation](#array-manipulation)
 - **Array Processing** — [Array Processing](#array-processing)
@@ -1114,7 +1103,7 @@ canvasDirty = True    ' Flag texture for UpdateTexture in _Draw
 
 - **Date/Time Functions (4)** — [Date/Time Functions (4)](#datetime-functions-4)
 - **Debugging Statements (1)** — [Debugging Statements (1)](#debugging-statements-1)
-- **Dictionary Functions** — [Dictionary Functions (5)](#dictionary-functions-5)
+- **Dictionary Functions** — [Dictionary Functions (6)](#dictionary-functions-6)
 - **Dictionary Usage** — [Dictionary Usage](#dictionary-usage)
 - **DrawImageCircle** — [DrawImageCircle](#drawimagecircle)
 - **DrawImageEllipse** — [DrawImageEllipse](#drawimageellipse)

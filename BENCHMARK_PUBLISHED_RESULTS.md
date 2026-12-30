@@ -20,7 +20,7 @@ scripts/run_compile_benchmarks.sh        | tee demo/benchmarks/compile/bench_out
 scripts/benchmark_regression_check.sh      # fails if VG loses to GD (5% slack)
 ```
 
-**Native JIT:** off by default. These runners do not set `VG_JIT`. Optional Tier 2/3 (`VG_JIT=2` / `VG_JIT=3`, Linux/macOS only) is documented in [docs/manual/performance.md](docs/manual/performance.md#native-jit-optional-off-by-default).
+**Native JIT:** these runners do not set `VG_JIT`, so they measure the default configuration. On x86-64 that includes the Tier 2 native JIT (on by default since 5.6.0); functions it does not compile run on the bytecode VM. Set `VG_JIT=0` for a bytecode-only comparison. See [docs/manual/performance.md](docs/manual/performance.md#native-jit-x86-64-on-by-default).
 
 ### Benchmark tiers
 

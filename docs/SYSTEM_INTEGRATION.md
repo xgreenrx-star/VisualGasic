@@ -1,6 +1,6 @@
 # VisualGasic System Integration Reference
 
-Complete reference for system-level integration features.  
+Reference for system-level integration features.
 VisualGasic includes C#-class integration: native FFI, ODBC databases, cryptography,
 XML, ZIP, async threading, and package management.  
 System-level programming includes: system info, OS signals, file permissions,
@@ -507,6 +507,10 @@ Next i
 | `.CompletedCount` | Property |
 | `.Progress` | Property — 0.0 to 1.0 |
 
+### Threading Safety
+
+Worker scopes are copies. Mutations made only in a worker are not guaranteed to replace parent scope variables; read a task's `Result` for worker output. Do not call node accessors, `Print`, or other scene-tree APIs from worker threads; Godot's scene tree is not thread-safe in worker threads.
+
 ---
 
 ## 7. Package Manager
@@ -605,11 +609,9 @@ All system classes now work on **Linux**, **macOS**, and **Windows**:
 | `VGProcess` | fork/exec/pipe | CreateProcess/CreatePipe |
 | `VGSocket` | POSIX sockets | WinSock2 |
 | `VGFileWatcher` | inotify / kqueue | FindFirstChangeNotification |
-| `VGSysTray` | (stub — desktop-specific) | Shell_NotifyIcon + HWND_MESSAGE |
+| `VGSysTray` | Not implemented as a cross-platform API in this table | Windows `Shell_NotifyIcon` binding exists; status may be desktop/build-specific |
 
-These classes are available in current VisualGasic releases.
-The Windows and macOS backends are complete, so the same VG code
-runs on all three platforms without changes.
+Several classes have platform implementations in the current source tree. Availability and behavior differ by build and platform; use platform smoke tests rather than assuming source availability means identical runtime support.
 
 ```vb
 ' Process — same code, all platforms
@@ -725,7 +727,7 @@ Print "Locale: " & sys.GetLocale()
 | `GetAllEnv()` | Dictionary | All env vars |
 | `GetLocale()` / `GetLanguage()` / `GetTimezone()` | String | Locale info |
 | `GetTimezoneOffset()` | int | UTC offset (seconds) |
-| `GetSystemInfo()` | Dictionary | Everything in one call |
+| `GetSystemInfo()` | Dictionary | Bundled system snapshot |
 
 ### Platform Notes
 
@@ -995,7 +997,7 @@ The multitask runtime now uses real OS threads instead of serial execution stubs
 - Foreground tasks are joined; background tasks are detached
 
 ```vb
-' Real parallel execution across all CPU cores
+' Partitioned real parallel execution across available worker cores
 Parallel For i = 0 To 999
     ProcessItem(i)
 Next
@@ -1104,13 +1106,13 @@ bufResult = bridge.PyProcessBuffer(jsonMod, "dumps", buffer)
 
 - **Tier A (v6 baseline):** Launches `python_worker.py` as a child process.
   Protocol: length‑prefixed frames over stdin/stdout.
-  - **Default:** JSON payload (compatible with all existing demos).
-  - **Typed msgpack (C2, default on for new projects):** When `vg/python/use_typed_protocol = true` in Project Settings, payloads use msgpack so `Variant::INT` and `Variant::FLOAT` survive the wire. Needed for integer-arg Python APIs such as `range(0, 5)` without `CInt()` workarounds. Framing is unchanged (4-byte little-endian length + payload).
+  - **Default for new projects:** Typed msgpack. `vg/python/use_typed_protocol = true` preserves `Variant::INT` and `Variant::FLOAT` across the wire, so integer-argument Python APIs such as `range(0, 5)` receive integers without `CInt()` workarounds.
+  - **Existing projects:** Projects that already saved `vg/python/use_typed_protocol = false` keep JSON. Set the option back to `true` to use typed msgpack. Framing is unchanged (4-byte little-endian length + payload).
 - **Tier B (planned Phase 6):** Embedded CPython — requires `python=1` build flag.
 
 ### Typed protocol (C2)
 
-**Project → Project Settings → Vg → Python → Use Typed Protocol** (`vg/python/use_typed_protocol`, default `true` for new projects).
+**Project → Project Settings → Vg → Python → Use Typed Protocol** (`vg/python/use_typed_protocol`, default `true` for new projects; existing projects that saved `false` remain on JSON).
 
 ```ini
 # project.godot
@@ -1120,9 +1122,9 @@ python/use_typed_protocol=true
 
 When enabled, the C++ facade and worker use msgpack instead of JSON for call arguments and return values. Integer literals in `Array(0, 5)` arrive in Python as `int`, not `float`. Regression test: `test_proj/test_suite/test_py_msgpack_typed.vg`.
 
-**When to enable:** numpy/scipy calls that require integer shape arguments (`range`, `zeros`, `eye`, `linspace` count), or any bridge workload where int/float distinction matters.
+**Why it is the default:** NumPy/SciPy calls and other Python APIs may require integer shape arguments (`range`, `zeros`, `eye`, `linspace` count), and typed msgpack preserves that `int`/`float` distinction.
 
-**When to leave off:** Legacy demos, minimal dependencies (msgpack is bundled in the worker), or when JSON debuggability is preferred.
+**Legacy JSON mode:** Set `vg/python/use_typed_protocol=false` only for an existing project that intentionally depends on JSON behavior or debugging. Existing projects that already saved `false` retain that setting.
 
 ### Large float grids (binary lane)
 

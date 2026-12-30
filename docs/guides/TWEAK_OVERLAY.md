@@ -1,6 +1,6 @@
 # Tweak Overlay — Live Runtime Editing
 
-**Current version:** 5.2.0-Beta2  ·  **Godot target:** 4.5 / 4.6
+**Feature origin:** introduced in v5.2.0-beta.2 · **Current engine support:** see the [Installation Guide](INSTALLATION.md)
 
 The Tweak Overlay is a HUD that lives **inside your running game**. It
 lets you select on-screen elements — nodes, controls, `VectorCanvas`
@@ -34,8 +34,8 @@ with adapters in
 
 ## Quick Start
 
-1. Run any VG project that uses `vg.Draw*` calls or has tweak-aware
-   nodes (most do — the canvas adapter is automatic).
+1. Run a VG project with supported tweak targets, such as registered nodes or
+   queued `vg.Draw*` commands (availability depends on the project).
 2. Press `Ctrl+Shift+T` to summon the overlay.
 3. Pick a target from the **Target:** dropdown (or click directly on
    one in the viewport — selection mode toggle on the toolbar).

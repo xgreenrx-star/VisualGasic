@@ -18,7 +18,7 @@ Array helpers:
 - `UBound(arr)`, `LBound(arr)`
 
 Math helpers (some handled in `call_builtin_expr_evaluated` — they expect already-evaluated args):
-- `Sin`, `Cos`, `Tan`, `Log`, `Exp`, `Atn`, `Sqr`, `Abs`, `Sgn`, `Int`, `Rnd` (fast inline LCG — ~5× faster than Godot wrapper), `Round`, `RandRange` (uses fast LCG), `Lerp`, `Clamp`, `CInt`, `CDbl`, `CBool`
+- `Sin`, `Cos`, `Tan`, `Log`, `Exp`, `Atn`, `Sqr`, `Abs`, `Sgn`, `Int`, `Rnd`, `Round`, `RandRange`, `Lerp`, `Clamp`, `CInt`, `CDbl`, `CBool`
 
 File/dir helpers (delegate to `VisualGasicInstance` wrappers):
 - `LOF(fileHandle)`, `Loc(fileHandle)`, `EOF(fileHandle)`, `FreeFile([range])`, `FileLen(path)`, `Dir(...)`, `Randomize()`
@@ -81,7 +81,7 @@ Image & Texture builtins:
 Native Image drawing builtins:
 
 These builtins perform pixel-level drawing entirely in **native C++**, making
-them orders of magnitude faster than script-level loops. All operate on an
+them native operations rather than VG-level pixel loops. All operate on an
 `Image` object — call `UpdateTexture` afterwards to display changes.
 
 - **`DrawImageLine(image, x1, y1, x2, y2, color[, width])`** — Draws a line
@@ -130,7 +130,7 @@ them orders of magnitude faster than script-level loops. All operate on an
 
 Bitwise operations on 64-bit integers. All functions truncate floats to `Int64`
 before operating. These are implemented directly in C++ via `call_builtin_expr_evaluated()`,
-so they're orders of magnitude faster than VG-level loops.
+with the behavior and supported names listed below.
 
 | Function | Aliases | Args | Description |
 |----------|---------|------|-------------|
@@ -138,47 +138,24 @@ so they're orders of magnitude faster than VG-level loops.
 | `BitOr(a, b)` | — | 2 | Bitwise OR: `a Or b` |
 | `BitXor(a, b)` | — | 2 | Bitwise XOR: `a Xor b` |
 | `BitNot(a)` | — | 1 | Bitwise NOT: `Not a` |
-| `BitClr(val, bit...)` | — | 2+ | Clear (zero) specified bits: `val And (Not (1 << bit))` |
-| `BitSet(val, bit...)` | — | 2+ | Set specified bits: `val Or (1 << bit)` |
-| `BitTst(val, bit)` | — | 2 | Test a single bit → Boolean |
-| `BitGet(val, bit)` | — | 2 | Get a single bit → 0 or 1 |
-| `LeftShift(val, n)` | `Shl` | 2 | Logical left shift by n bits (0..63) |
-| `RightShift(val, n)` | `Shr` | 2 | Logical right shift by n bits (0..63) |
-| `RotateLeft(val, n)` | `Rol` | 2 | Rotate left by n bits (64-bit) |
-| `RotateRight(val, n)` | `Ror` | 2 | Rotate right by n bits (64-bit) |
-| `Swap(val)` | — | 1 | Swap high/low 32-bit halves |
-| `NumBits(val)` | — | 1 | Population count (number of set bits) |
+| `BitClr(val, bit)` | — | 2 | Clear one bit |
+| `BitSet(val, bit)` | — | 2 | Set one bit |
+| `BitTst(val, bit)` | — | 2 | Test one bit; returns Boolean |
+| `BitShiftLeft(val, bits)` | — | 2 | Shift left |
+| `BitShiftRight(val, bits)` | — | 2 | Shift right |
 
-**Examples:**
+Use nonnegative values and bit indices or shift counts in the range 0–62; do not rely on signed overflow.
+
 ```vb
-' Basic bitwise ops
-Dim a As Long = &HFF00
-Dim b As Long = &H0FF0
-Print BitAnd(a, b)       ' → &H0F00
-Print BitOr(a, b)        ' → &HFFF0
-Print BitXor(a, b)       ' → &HF0F0
-Print BitNot(a)          ' → &HFFFFFFFFFF00FF (64-bit)
-
-' Bit-level manipulation
 Dim flags As Long = 0
-flags = BitSet(flags, 0, 2, 4)         ' set bits 0, 2, 4
-Print BitTst(flags, 2)                  ' → True
-Print BitGet(flags, 1)                  ' → 0
-flags = BitClr(flags, 0)               ' clear bit 0
-
-' Shifts and rotates
-Print LeftShift(1, 8)                   ' → 256
-Print Shl(1, 8)                         ' alias → 256
-Print RightShift(&HFF00, 8)            ' → &HFF
-Print RotateLeft(&H8000000000000001, 1) ' → &H0000000000000003
-
-' Utility
-Print Swap(&HAABBCCDD)                 ' → &HCCDDAABB (swap halves)
-Print NumBits(&H0F)                    ' → 4 (binary: 1111)
+flags = BitSet(flags, 0)
+flags = BitSet(flags, 2)
+Print BitTst(flags, 2)         ' True
+flags = BitClr(flags, 0)
+Print BitShiftLeft(1, 8)       ' 256
 ```
 
-
-### MemoryBuffer — Zero-Overhead Byte Access
+### MemoryBuffer — Byte Access
 
 The `MemoryBuffer` type provides direct byte-level read/write access to a raw byte buffer stored as a `PackedByteArray`. When you declare `Dim buf As New MemoryBuffer(size)`, the compiler emits specialized opcodes (`OP_BUF_ALLOC`, `OP_BUF_READ8`, `OP_BUF_WRITE8`, etc.) that bypass the Variant dispatch overhead of generic array access.
 
@@ -279,7 +256,7 @@ samples per second with zero VG script-loop overhead.
 | `SoundGen.Available(handle)` | 1 | Integer | Number of stereo frames (pairs of samples) that can be pushed without blocking. Call each `_Process()` and push this many. |
 | `SoundGen.PushMono(handle, sample)` | 2 | — | Pushes one mono sample (Single) as left=right stereo frame. Call inside a loop: `For i = 0 To SoundGen.Available(h) - 1` |
 | `SoundGen.PushStereo(handle, left, right)` | 3 | — | Pushes one stereo frame (two Singles). |
-| `SoundGen.PushMonoBuffer(handle, samples)` | 2 | — | Push an entire `PackedFloat32Array` as mono frames. Pushes `min(samples.size, available)` frames — ~100× faster than calling PushMono N times. |
+| `SoundGen.PushMonoBuffer(handle, samples)` | 2 | — | Push an entire `PackedFloat32Array` as mono frames. Pushes `min(samples.size, available)` frames in one call. |
 | `SoundGen.PushStereoBuffer(handle, samples)` | 2 | — | Push interleaved `PackedFloat32Array [L0,R0, L1,R1, ...]` as stereo frames. Pushes `min(samples.size/2, available)` frames. |
 
 #### FillVoices — 3-Voice Synthesizer

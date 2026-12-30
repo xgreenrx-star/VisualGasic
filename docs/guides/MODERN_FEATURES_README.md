@@ -2,7 +2,7 @@
 
 ## 🎉 New Modern Syntax Features!
 
-VisualGasic now includes **13 fully implemented** modern language features that make your code more concise, safer, and easier to read - while maintaining backward compatibility with supported VB6 syntax!
+VisualGasic includes a range of modern syntax features. Support varies by feature and context; this page distinguishes examples from supported behavior, and does not imply full VB6 compatibility.
 
 ## Quick Examples
 
@@ -30,7 +30,7 @@ person("age") = 30
 Dim person = {"name": "John", "age": 30}
 ```
 
-### Null-Coalescing Operator (??) ✅
+### Null-Coalescing Operator (??) ⚠️ AST fallback
 ```vb
 ' Old way
 If IsNull(value) Then
@@ -42,6 +42,8 @@ End If
 ' New way
 result = value ?? "default"
 ```
+
+The runtime probe passes, but the default bytecode compiler currently reports `Unsupported binary op ??` and falls back to AST execution.
 
 ### Elvis Operator (?.) ✅
 ```vb
@@ -56,28 +58,26 @@ End If
 value = obj?.Property?.Value
 ```
 
-### Range Operator (..) ✅
+### Range Operator (..) ❌ Not currently supported
 ```vb
-' Old way
-For i = 1 To 10
-    arr(i-1) = i
+' Use a For...Next loop; `Dim arr = 1..10` currently fails to parse.
+Dim arr(9) As Integer
+Dim i As Integer
+For i = 0 To 9
+    arr(i) = i + 1
 Next
-
-' New way
-Dim arr = 1..10
 ```
 
-### Using Statement ✅
-```vb
-' Old way - manual cleanup
-Dim file = FileAccess.Open("data.txt")
-Dim data = file.GetAsText()
-file.Close()  ' Easy to forget!
+### Resource cleanup
+`Using … End Using` is not supported. Close a resource explicitly with the appropriate API method:
 
-' New way - automatic cleanup
-Using file = FileAccess.Open("data.txt")
-    Dim data = file.GetAsText()
-End Using  ' Auto-closed
+```vb
+Dim file = FileAccess.Open("data.txt", FileAccess.READ)
+If Not IsNull(file) Then
+    Dim content = file.GetAsText()
+    Print content
+    file.Close()
+End If
 ```
 
 ### String Interpolation ✅
@@ -148,9 +148,8 @@ p.Greet()  ' "Hello, I'm Alice"
 📚 **Comprehensive Guides Available:**
 
 - **[MODERN_FEATURES.md](MODERN_FEATURES.md)** - Complete feature documentation with examples
-- **[MODERN_SYNTAX_QUICK_REF.md](MODERN_SYNTAX_QUICK_REF.md)** - Quick syntax reference card
+- **[MODERN_SYNTAX_QUICK_REF.md](../reference/MODERN_SYNTAX_QUICK_REF.md)** - Quick syntax reference card
 - **[MIGRATION_GUIDE.md](MIGRATION_GUIDE.md)** - Step-by-step migration from VB6 to modern syntax
-- **[MODERNIZATION_SUMMARY.md](MODERNIZATION_SUMMARY.md)** - Implementation details and status
 
 ## Try It Now
 
@@ -161,7 +160,7 @@ Run the example files to see the features in action:
 examples/test_modern_features.vg
 
 # Working examples you can run
-examples/test_modern_working.bas
+../../tests/test_modern_features.vg
 ```
 
 ## Feature Status
@@ -170,10 +169,10 @@ examples/test_modern_working.bas
 |---------|--------|---------------|
 | Array Literals `[...]` | ✅ Complete | [Details](MODERN_FEATURES.md#8-array-literals) |
 | Dictionary Literals `{...}` | ✅ Complete | [Details](MODERN_FEATURES.md#9-dictionary-literals) |
-| Null-Coalescing `??` | ✅ Complete | [Details](MODERN_FEATURES.md#2-null-coalescing-operator-) |
+| Null-Coalescing `??` | ⚠️ AST fallback | [Details](MODERN_FEATURES.md#2-null-coalescing-operator-) |
 | Elvis Operator `?.` | ✅ Complete | [Details](MODERN_FEATURES.md#3-elvis-operator-) |
-| Range Operator `..` | ✅ Complete | [Details](MODERN_FEATURES.md#5-range-operator-) |
-| Using Statement | ✅ Complete | [Details](MODERN_FEATURES.md#7-using-statement) |
+| Range Operator `..` | ❌ Not currently supported | [Details](MODERN_FEATURES.md#5-range-operator-not-currently-supported) |
+| Using Statement | ❌ Not supported | [Details](MODERN_FEATURES.md#7-using-statement) |
 | String Interpolation | ✅ Complete | [Details](MODERN_FEATURES.md#1-string-interpolation) |
 | Lambda Expressions | ✅ Complete | [Details](MODERN_FEATURES.md#4-lambda-expressions) |
 | Block Lambdas | ✅ Complete | [Details](MODERN_FEATURES.md#4b-block-lambdas-multi-statement-bodies) |
@@ -184,22 +183,22 @@ examples/test_modern_working.bas
 
 ## Why Use Modern Features?
 
-✅ **Less Code** - Array/dict literals reduce boilerplate by 70%  
-✅ **Safer** - Null-safe operators prevent crashes  
+✅ **Concise Syntax** - Literals can reduce boilerplate for supported cases.
+✅ **Null-aware** - Null operators simplify selected checks but do not prevent every runtime error.
 ✅ **Clearer** - Intent is obvious at a glance  
 ✅ **Modern** - Industry-standard syntax patterns  
-✅ **Compatible** - Works alongside all your existing VB6 code
+✅ **Incremental** - Port and test selected code; not all VB6 code is compatible
 
 ## Getting Started
 
-1. **Read the quick reference** - [MODERN_SYNTAX_QUICK_REF.md](MODERN_SYNTAX_QUICK_REF.md)
-2. **Try the examples** - `examples/test_modern_working.vg`
+1. **Read the quick reference** - [MODERN_SYNTAX_QUICK_REF.md](../reference/MODERN_SYNTAX_QUICK_REF.md)
+2. **Try the examples** - `../../tests/test_modern_features.vg`
 3. **Start small** - Replace one array or dict at a time
 4. **Follow the migration guide** - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md)
 
 ## Backward Compatibility
 
-✅ **Backward compatible with supported VB6 features**
+✅ **Compatibility is limited to supported syntax and behavior; test existing code after porting**
 - All existing VisualGasic code works unchanged
 - Modern features are purely additive
 - Mix traditional and modern syntax freely

@@ -13,7 +13,7 @@ Official plugins:
 
 ## Table of Contents
 
-1. [Architecture Overview](#architecture-overview)
+1. [Directory Layout](#directory-layout)
 2. [Directory Layout](#directory-layout)
 3. [Plugin Configuration (plugin.cfg)](#plugin-configuration)
 4. [The Plugin Base Class](#the-plugin-base-class)

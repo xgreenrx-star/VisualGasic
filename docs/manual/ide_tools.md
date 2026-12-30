@@ -60,7 +60,9 @@ To use Visual Gasic's experimental embedded 2D/3D viewports instead:
 **Project → Project Settings → Vg → Scene Editors → Simple 2d 3d** (`vg/scene_editors/simple_2d_3d`)
 
 This is separate from sub-plugins such as **Vg 3d** under **Vg → Plugins** — those
-load optional VG IDE modules, not the main 2D/3D viewport routing.
+load optional VG IDE modules, not the main 2D/3D viewport routing. Experimental
+plugins such as UI Forms also require `vg/enable_experimental_plugins` in
+addition to their `vg/plugins/<id>` checkbox.
 
 ### Floating VG Code Editor (Script tab)
 
@@ -705,7 +707,7 @@ In‑editor AI assistant with a VisualGasic‑aware system prompt. Supports **lo
 5. Tokens stream in real time — click **Stop** anytime to abort.
 6. History: `↑/↓` in the input recalls previous prompts. The panel keeps the last 3 exchanges as conversation context so you can say "refactor that" or "show me an example".
 
-**System prompt**: every request is prefixed with a VG‑aware preamble covering VB6 syntax, auto‑wired events, virtual callbacks (`_Ready`, `_Process`, `_PhysicsProcess`, `_Input`), VB6 property aliases, and `ConnectSignal`. See `SYSTEM_PROMPT` in [vg_ai_help.gd](../../addons/visual_gasic/vg_ai_help.gd) for the full text.
+**System prompt**: every request is prefixed with a VG‑aware preamble covering VB6 syntax, auto‑wired events, virtual callbacks (`_Ready`, `_Process`, `_PhysicsProcess`, `_Input`), VB6 property aliases, and the `Connect` / `Disconnect` signal APIs. See `SYSTEM_PROMPT` in [vg_ai_help.gd](../../addons/visual_gasic/vg_ai_help.gd) for the full text.
 
 **Privacy**: when using Ollama everything stays on your machine. Cloud providers send the prompt (plus the last N exchanges and any selected code) to the respective API; don't paste secrets.
 

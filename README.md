@@ -1,13 +1,13 @@
-# VisualGasic — Game systems and tools on Godot, with a power layer GDScript doesn't ship.
+# VisualGasic — A second scripting language for Godot
 
 [![CI](https://github.com/xgreenrx-star/VisualGasic/actions/workflows/ci.yml/badge.svg)](https://github.com/xgreenrx-star/VisualGasic/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-5.8.2--beta.3-blue.svg)](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green.svg)](LICENSE)
 [![Godot](https://img.shields.io/badge/Godot-4.6.1_baseline-purple.svg)](docs/compatibility/GODOT_4_7_2.md)
 
-> **Keep GDScript for engine glue. Use Visual Gasic for game rules, UI-heavy flows, and in-editor tools** — with features GDScript doesn’t ship, JIT-backed performance, and **Vibe Code** (Narcea + your choice of model).
+> Write `.vg` scripts for Godot nodes and use them with Godot scenes, imported resources, editor-authored levels, and the rest of the normal Godot project workflow. VisualGasic also provides VB-style event handlers and optional classic BASIC conveniences.
 >
-> Plain `Sub` / `If` / `Dim` control flow; VB6-*compatible* where porting helps. C++ GDExtension with Godot 4.6.1 as the tested cross-platform baseline.
+> VisualGasic is a C++ GDExtension. It is inspired by VB6 syntax, but it is not a VB6 implementation and does not promise complete VB6 compatibility.
 
 **Storefront positioning:** [docs/POSITIONING.md](docs/POSITIONING.md)
 
@@ -15,48 +15,13 @@
 
 **v6 release readiness:** [Release gates and evidence requirements](docs/release/RELEASE_PROCESS.md#v6-release-gates) distinguish automated checks from manual platform, installation, upgrade and export sign-off.
 
-## 🧭 The thesis (audit + AI — optional deep read)
+## Design and runtime
 
-In 2026, working programmers spend more time **reviewing AI-generated code** than writing original code from scratch. The bottleneck has moved from authoring to **auditing**. Almost no language in mainstream use was designed for auditing.
+VisualGasic is one of Godot's scripting options, not a replacement for the Godot editor or its scene/resource model. Attach `.vg` scripts to nodes, author scenes in Godot, import the same textures and other assets as usual, and use Godot nodes and APIs from VisualGasic. The [Godot-authored platformer sample](samples/demos/2D_Games/Platformer_Godot/) demonstrates this workflow with editor-painted tiles, imported sprites, animation, physics bodies, and scene signal connections.
 
-**BASIC was.** It is the only mainstream syntax family ever explicitly engineered for code-reading at a glance. Verbose blocks (`End Sub`, `End If`, `End Class`) are harder to mis-nest. Explicit type annotations (`Dim x As Integer`) carry more signal per token than `let x = 0`. There are no operator overloads, no implicit constructors, no hidden destructors. **What you see is what runs.**
+VisualGasic adds explicit block syntax, familiar VB-style handlers, a bytecode runtime, and editor panels. Legacy Form Designer and standalone-shell functionality is experimental; it is not required for normal Godot projects. Feature status and known limitations are tracked in [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md), [docs/ROADMAP.md](ROADMAP.md), and the release notes.
 
-It also turns out that LLMs *write* this kind of language with fewer bugs than they write Python or C++. Verbose, redundant syntax is easier for the model to get right at every closing token. So the AI era delivers a double win: **humans audit BASIC faster, and AI writes BASIC more correctly.** Those compound.
-
-The historical reason BASIC lost the popularity contest was tooling, not language — and we have solved tooling. Older compute microbenchmarks and canvas draw rows are in [Performance](#-performance) below. They are not a claim that every game is faster than GDScript. A full Backlight City build measured in October 2026 still used about **2.7×** the instructions of the GDScript port, down from about 5× earlier that month.
-
-### The next decade — and why BASIC wins it
-
-The trajectory of the next ten years is already visible. Three things are happening at once:
-
-1. **Authoring cost collapses to zero.** A junior model in 2026 emits more code per dollar than a senior engineer wrote in a year. By 2030 the marginal cost of a draft is rounding error. Whatever's still scarce, it isn't typing.
-2. **Auditing cost holds, then rises.** Models hallucinate APIs, smuggle in subtle off-by-ones, and confidently produce plausible-but-wrong code. The harder the model works to look right, the harder it gets to spot when it's wrong. Review time per line stays roughly constant; review pressure per project goes up.
-3. **Liability shifts to the human reviewer.** Every regulated industry — finance, medicine, aviation, public sector — already requires a named human to sign off on shipped code. That human's job is auditing, not authoring. Their effective hourly rate is set by how fast they can verify a unit of AI output.
-
-In that world, the value of a programming language is dominated by a single metric: **time-to-confidence per line of unfamiliar AI-generated code.** Every property a 1995 language designer optimized for — terseness, cleverness, expressiveness, "fits in a tweet" — is now actively hostile to that metric.
-
-**Four properties make a language good for the auditor, and BASIC has all four:**
-
-1. **Block boundaries are spelled out.** `If ... End If`, `For ... Next i`, `Sub Foo() ... End Sub`. Closing tokens name themselves. There are no silent indent changes that flip an entire block's meaning — which, when the AI emits a stray space, is the bug you spend an afternoon finding.
-2. **Types are declared at point of use.** `Dim playerHealth As Single = 100.0`. No scrolling to find out what something is. The auditor has the answer in their eye line.
-3. **Semantics are local.** No metaclasses. No decorators that rewrite the function below them. No `__getattr__` that turns `obj.foo` into a network call. What you read is what runs.
-4. **There is one obvious way.** No list comprehension *and* `map()` *and* generator expression *and* loop. One construct per concept. Verbose. Unmissable.
-
-Modern mainstream languages have explicitly rejected every one of those properties — for good reasons, when the writer was a human. Those reasons are gone.
-
-### Why VisualGasic, specifically
-
-BASIC the syntax family is the right answer; **VisualGasic is a serious 2026 implementation of it.** The defects of historical BASIC dialects were tooling defects, not language defects, and they have been fixed:
-
-- **Performance.** Bytecode VM + optimizer + grid-loop fusion for hot `_Draw` paths. Older published rows are in the tables below. A full city build measured in October 2026 was still about 2.7× GDScript's instruction count. Regression gate: `scripts/benchmark_regression_check.sh`.
-- **Type safety.** `Dim ... As ...` is enforced, not decorative. Generics, optionals, unions, and a strict mode are first-class. The auditor sees a type and knows the runtime will hold the line.
-- **A real IDE.** VB6-style Form Designer + Code Editor + Debugger + Profiler + Object Browser + Immediate Window, plus a Vibe Code panel that runs locally against Ollama or against frontier models with your own key.
-- **A real ecosystem.** A package manager (`vg pkg`), a plugin SDK with capability-based routing, a multi-module import system, ECS, GPU, FFI, and a 14-demo gallery in the box.
-- **Receipts, not promises.** Every claim above is backed by a benchmark or a test in this repo. The AI-correctness numbers (next section down) are reproducible from `bench/ai_correctness/` on your own model in fifteen minutes.
-
-**Examples for major features are in the [corpus](corpus/README.md):** [Hello World](corpus/01_basics/01_hello_world.vg) · [Classes & Inheritance](corpus/06_classes/01_class_basics.vg) · [State Machines](corpus/09_state_machines/01_traffic_light.vg) · [Godot Integration](corpus/10_godot_integration/01_event_handler_button.vg). The corpus is **80 examples**: the original 58, including the 14 previously failing fixtures, plus 22 commented lessons. This is not exhaustive command coverage; see the corpus guide for gaps.
-
-If the next decade really is auditor-bound, then the language that wins is the one that minimizes time-to-confidence per line. That language already exists, and it has had its tooling problem solved. **It's this one.**
+Published microbenchmark results and their workload limits are listed in [BENCHMARK_PUBLISHED_RESULTS.md](BENCHMARK_PUBLISHED_RESULTS.md). They describe those measured cases, not a general claim that every project or game is faster than GDScript.
 
 ➡ **Read the full argument: [Why the AI Era Needs BASIC Again](docs/manifesto.md)**
 
@@ -64,7 +29,7 @@ If the next decade really is auditor-bound, then the language that wins is the o
 
 VG is a public beta. Current release: **v5.8.2-beta.3** ([notes](RELEASE_NOTES_v5.8.2-beta.3.md)) — fixes for list lookups by node name and for `Label.new()` beside a variable named `label`.
 
-The language, JIT compiler, and debugger work. The Form Designer is experimental Alpha, not the default editor. Here is the explicit priority list:
+VisualGasic is in beta. The normal workflow is Godot's editor with the VisualGasic language integration and panels. The legacy Form Designer and standalone shell are experimental Alpha. See the [known issues](docs/KNOWN_ISSUES.md) and [roadmap](ROADMAP.md) for current scope.
 
 **Fixing now:**
 - Brotato cold import can abort in `realloc` while reimporting Kenney fonts. Classified on Linux Godot 4.7.2 (stripped binary, worker thread, no VG frames). Not an editor-leak cleanup.
@@ -88,7 +53,7 @@ The language, JIT compiler, and debugger work. The Form Designer is experimental
 **Recently shipped (5.6.0-beta1):**
 - **Windows x64 native JIT** — Tier 2/3 first public ship; feedback wanted (`VG_JIT=0` to disable)
 - **Vector Crypt** — procedural neon 3D showcase (`samples/apps/vector_crypt/`) · [YouTube](https://youtu.be/ntpOTNflE_M)
-- **QB/classic speed** — faster 32-bit draw, LINE/PAINT fidelity
+- **QB/classic drawing** — 32-bit drawing paths and LINE/PAINT behavior for classic-style projects
 - **Interface / Implements** · IDE step-into polish · vector `BuildDepthMesh`
 
 **Previous (5.5.0-beta3):** QB ABC showcase · Elite Wire Slice · classic pixel canvas ([notes](RELEASE_NOTES_v5.5.0-beta3.md))
@@ -96,14 +61,14 @@ The language, JIT compiler, and debugger work. The Form Designer is experimental
 **Previous (5.5.0-beta2):** Narcea Live Debug Capture · `samples/` layout · Brotato3D · gameplay benchmark rows ([details](BENCHMARK_PUBLISHED_RESULTS.md))
 
 **Carried forward:**
-- **12/12 compute + 9/9 draw** — Tier A release gate still faster than GDScript
+- **12/12 compute + 9/9 draw** — the published Tier A microbenchmarks are faster than GDScript on those measured workloads; not a whole-game claim
 - **Buffer type**, **Let** block scope, Narcea Tier A/B (5.4.x)
 - **VG Beta Showcase** — `samples/showcases/vg_beta_showcase/` · [YouTube](https://youtu.be/FUw8zgbn_tU)
 
 **Shipping next:**
-- **20 proven working examples** — every file in the repo compiles and runs correctly, no exceptions
+- **Verified runnable examples** — continue validating focused samples and documenting the tested engine versions; not every repository project is certified
 - **UI Forms** (experimental) — WYSIWYG form editing in Godot's 2D viewport; floating control picker → ghost placement → single-click to place → double-click to auto-wire and insert a VG event stub; all handlers live in `Form1.vg` like VB6; ships behind the `vg/enable_experimental_plugins` project setting
-- **Code Navigator upgrade** — extend the existing Object/Event dropdown bar to surface every script on every node in the open scene; select a node, the right dropdown fills with its procedures; no scene-tree hunting
+- **Code Navigator upgrade** — make VG scripts attached to scene nodes easier to find while keeping Godot's scene tree and script editor available
 - **AI Transport Compaction** — reversible codec that reduces AI prompt/response token usage 15–60% at the provider boundary; source files unchanged
 - **Installer polish** — if install fails, nobody sees the rest
 
@@ -112,7 +77,7 @@ Form Designer extraction to a standalone plugin, full IDE plugin architecture re
 
 > 🚀 **v5.8.2-beta.3 — Public beta** (on the road to **VG6** stable). [Downloads and installers](https://github.com/xgreenrx-star/VisualGasic/releases/tag/v5.8.2-beta.3) · [Release notes](RELEASE_NOTES_v5.8.2-beta.3.md) · [Ash Meridian Part 1](samples/games/ash_meridian_part1/README.md) · [Crystal Caverns](samples/showcases/crystal_caverns/README.md) · [Changelog](CHANGELOG.md) · 📚 [Documentation Hub](docs/DOCS.md). Back up projects before upgrading; known limitations remain documented.
 >
-> 📚 **Docs from the main page:** every guide, reference, and tutorial is one click away from [`docs/DOCS.md`](docs/DOCS.md). Quick jumps: [Getting Started](docs/guides/GET_STARTED.md) · [Installation](docs/guides/INSTALLATION.md) · [Language Reference](docs/VisualGasic_Language_Reference.md) · [Built-in Functions](docs/reference/BUILTIN_FUNCTIONS_REFERENCE.md) · [Custom Controls](docs/guides/CUSTOM_CONTROLS.md) · [Plugin SDK](addons/visual_gasic/PLUGIN_SDK.md).
+> 📚 **Documentation hub:** [`docs/DOCS.md`](docs/DOCS.md) links to guides, references, and tutorials. Quick jumps: [Getting Started](docs/guides/GET_STARTED.md) · [Installation](docs/guides/INSTALLATION.md) · [Language Reference](docs/VisualGasic_Language_Reference.md) · [Built-in Functions](docs/reference/BUILTIN_FUNCTIONS_REFERENCE.md) · [Custom Controls](docs/guides/CUSTOM_CONTROLS.md) · [Plugin SDK](addons/visual_gasic/PLUGIN_SDK.md).
 
 ## Support VisualGasic
 
@@ -144,18 +109,13 @@ cd VisualGasic && ./scripts/bootstrap_install.sh
 
 **Detailed setup, troubleshooting, and uninstall:** [`docs/guides/INSTALLATION.md`](docs/guides/INSTALLATION.md). **All previous releases:** [GitHub Releases](https://github.com/xgreenrx-star/VisualGasic/releases).
 
-## ⚡ What VisualGasic actually is
+## ⚡ What VisualGasic provides
 
-- **🎮 Game systems on Godot.** AGCK, Working Nodes, demos — flagship proof is shipped games and tools, not syntax nostalgia.
-- **⚙️ Power layer.** Try/Catch, overloading, packages, ECS, system HTTP — [inventory vs GDScript](docs/guides/VG_ADVANTAGES_OVER_GDSCRIPT.md).
-- **📝 Plain control flow.** Explicit blocks and handler names for logic you can test; strong fit for **vibe coding** without claiming “easiest language” for every newcomer.
-- **🤖 Vibe Code in the IDE.** Narcea, Ollama/cloud providers, voice mode, Explain-Last-Error, Cursor handoff — accelerator, not the product headline.
-- **🎮 A real game maker.** 8 AGCK templates, 14 playable demos in the box, full 3D pipeline, sprite/animation/audio editors, one-click Make EXE. Or describe a game in plain English and let AGCK generate a runnable VG project from a template.
-- **🚀 Native-class speed.** Bytecode VM with loop fusion and native draw opcodes. **12/12 compute** and **9/9 canvas `_draw` benchmarks faster than GDScript** (Aug 2026). Full tables: [BENCHMARK_PUBLISHED_RESULTS.md](BENCHMARK_PUBLISHED_RESULTS.md).
-- **🧰 The IDE you actually want.** Code Editor + Immediate Window + Object Browser + Debugger + Profiler, all docked, all themed. Plus a plugin SDK with a process-wide signal bus and capability-based editor routing. Form Designer exists but has known bugs — the **UI Forms** replacement (2D viewport-based WYSIWYG) is in active development.
-- **📥 One-shot installers for Linux & Windows.** AppImage on Linux, signed-style `.exe` on Windows — both bundle Godot 4.6.1 and land you directly in the VG IDE. macOS `.dmg` is the last platform still in progress and needs a tester. See the [Download & install](#-download--install) section above.
-- **🚪 VG Welcome launcher.** `./vg-ide` (Linux/macOS) and `.\vg-ide.ps1` (Windows) skip Godot's Project Manager and open a VG-branded picker with thumbnails, tag filtering, and an "Ask Narcea to Make a Project" entry that scaffolds a project from a chat prompt. `--last` / `-Last` jumps straight into the most-recent project. From inside the IDE, **File → Exit to VG Welcome** rounds back to the picker.
-- **🆓 Free & open source.** GPL-3.0. Real source, no opaque blobs — even AGCK's output is plain `.vg` files you can edit, audit, and version-control.
+- **Godot integration:** `.vg` scripts, editor panels, access to Godot nodes/resources, and examples using editor-authored scenes and imported assets.
+- **VB-style language features:** explicit blocks, event-handler naming conventions, and selected classic syntax. Compatibility is partial; see [VB6 import policy](docs/guides/IMPORTING_VB6.md).
+- **Development tools:** code editing, debugging, an Immediate Window, and optional Vibe Code assistance. Experimental tools are identified separately in the docs.
+- **Install choices:** Asset Library/addon ZIP, command-line installer, and platform installers. The Windows installer is unsigned; macOS setup is a launcher ZIP, not a notarized DMG. See [Download & install](#-download--install).
+- **Source and license:** GPL-3.0; see [LICENSE](LICENSE).
 
 ### ⚡ Performance
 
@@ -210,14 +170,9 @@ From [`engine_lab/benchmarks/draw/`](engine_lab/benchmarks/draw/) via `scripts/r
 
 ### 🤖 AI correctness — does the thesis hold up?
 
-Speed alone doesn't prove the thesis. The claim is that **VG syntax is easier
-for an AI to get right on the first try**, because verbose closing tokens
-(`End Sub`, `End If`) and explicit type annotations leave the model fewer
-ways to silently mis-nest or mis-type a block. To test that, we built a
-language-agnostic harness: same prompts, same model, same temperature, four
-languages, measure first-attempt parse-success.
+Speed alone doesn't prove the thesis. The table below reports first-attempt parse/compile outcomes for the fixed 25-prompt benchmark set, using the listed model and language checkers. It measures those generated samples only; parse success is not a measure of runtime correctness or a guarantee about other prompts or models. See the [benchmark report](bench/ai_correctness/REPORT.md) for methods and raw results.
 
-Three runs across two models:
+Three recorded runs:
 
 | Model               | VG    | GDScript | Python | C#  | TypeScript | N  |
 |---------------------|------:|---------:|-------:|----:|-----------:|---:|
@@ -227,72 +182,34 @@ Three runs across two models:
 
 Three things to notice:
 
-1. **VG is the only language that never fails**, across all models tested.
-   Python matched it on Sonnet but that is cherry-picked; the 7B local model
-   drops 32 points on GDScript but none on VG.
-2. **C# fails 20% of the time on Sonnet 4.6.** The errors are structural:
-   the model mixed class bodies and top-level statements (CS8803), or
-   assumed Windows Forms availability. These are Godot-context failures —
-   exactly the scenario VG is designed for.
-3. **The smaller the model, the larger VG's relative advantage.** Terse,
-   indent-sensitive syntaxes punish weaker models. Verbose block-bounded
-   syntaxes don't.
+1. The VG checker accepted all 25 outputs in each of these recorded runs; this is a result for the benchmark set, not a general success rate.
+2. The report records 24/25 for GDScript and 20/25 for C# in the Sonnet 4.6 run.
+3. Results vary by model and language. The benchmark does not establish that VG is generally more correct or that its syntax caused the differences.
 
 The harness, prompts, raw model outputs, and per-attempt JSON are all in
 [`bench/ai_correctness/`](bench/ai_correctness/REPORT.md) — re-run on your
 own model with `python bench/ai_correctness/scripts/run_bench.py`.
 
-> **VisualGasic is not a VB6 clone.** It draws inspiration from VB6's approachable syntax and ease of learning, while introducing modern features that go well beyond what VB6 ever offered. VG is VB6-*compatible* where it makes sense — you can port VB6 projects and feel at home immediately — but the language is designed to look forwards, not backwards.
+> **VisualGasic is not a VB6 implementation.** It supports selected VB-style syntax and built-ins, but VB6 projects are not automatically compatible; porting requires adapting code and UI to Godot. See the [migration guide](docs/guides/MIGRATION_GUIDE.md) and [VB6 import policy](docs/guides/IMPORTING_VB6.md).
 
 ## 🚀 **Key Features**
 
-### **Event-Driven Programming** *(Unique to VisualGasic)*
-- **Automatic event binding** — Name a Sub `btnSave_Click()` and it's wired automatically. No manual `connect()` calls.
-- **Timer events** — `Sub tmrSpawn_Timer()` fires automatically. No signal boilerplate.
-- **Godot signal integration** — `Sub Player_AreaEntered(area)` just works by naming convention.
-- **Visual Gasic IDE events** — Double-click any control → event handler Sub is created and connected.
-- No other Godot language offers this workflow. GDScript, C++, and C# all require explicit signal wiring.
+### **Godot project workflow**
+- Attach `.vg` scripts to Godot nodes and author `.tscn` scenes in Godot's editor.
+- Use imported textures and other Godot resources, scene-tree nodes, physics bodies, animations, and signals.
+- Keep GDScript, C#, and VisualGasic scripts in the same project where that fits your workflow.
+- The legacy VG Form Designer and standalone shell are experimental Alpha; they are optional.
 
-### **Core Language**
-- **Clean, Familiar Syntax** — Inspired by VB6's simplicity; VB6-compatible where it counts, modern where it matters
-- **Classes & Objects** - `Class...End Class`, `New`, `Property Get/Let/Set`, `Class_Initialize`
-- **Class Inheritance** - `Inherits`, `MyBase`, `MustOverride`, `Overrides`, multi-level chains
-- **Lambda Expressions** - `Lambda`, `Fn`, `Function`, `Sub` with optional `=>` arrow
-- **Block Lambdas** - Multi-statement `Function(x) ... Return ... End Function`
-- **Functional Programming** - `Map`, `Filter`, `Reduce`, `Any`, `All`, `Find`
-- **Null Safety** - `??` null-coalescing and `?.` optional access
-- **Erase Statement** - Clear/reset arrays with `Erase arr`
-- **ReDim Preserve** - Resize arrays while keeping existing data
-- **Try/Catch/Finally** - Structured exception handling
-- **Select Case** - Multi-value, range, and comparison matching
-- **For Each** - Collection iteration for arrays and dictionaries
-- **Advanced Type System** - Generics, optional types, union types, type inference
-- **Pattern Matching** - VB.NET-style Select Match with destructuring
-- **Multitasking** - Native async/await, parallel processing, task coordination
+### **Language and runtime**
+- VB-style declarations and explicit blocks (`Dim`, `Sub`, `If ... End If`), with partial VB6 syntax compatibility.
+- Arrays, dictionaries, classes, lambdas, common built-ins, and structured error handling; consult the language reference and known issues for per-feature limits.
+- Statement-form `Await` is supported in ordinary procedures, but it does not return a task result and some advanced contexts remain incomplete.
+- C++ GDExtension with a bytecode VM and optional JIT paths; see the benchmark document for measured workloads and platform limits.
 
-### **High-Performance Computing**
-- **GPU Acceleration** - SIMD vector operations and compute shaders
-- **Parallel Processing** - Automatic GPU/CPU fallback for optimal performance
-- **Memory Optimization** - Efficient memory management and leak detection
-- **JIT Compilation** - 5-tier JIT stack (Tier 0 interpreter → 0.5 loop → 1 AST → 2 function body x86-64 → 3 call graph) with function inlining
-
-### **Professional Development Tools**
-- **IntelliSense** - Code completion with 80+ functions, 62+ VB6 property completions, snippets, and Godot types
-- **Interactive REPL** - Live coding with variable inspection and session management
-- **Language Server Protocol** - Intelligent IDE integration with completion and diagnostics
-- **Advanced Debugger** - Conditional breakpoint expressions, Stop statement, call stack, watch window, time-travel debugging
-- **Code Editor** - Multi-caret editing, line manipulation (move/duplicate/delete/join/sort), Ctrl+Click Go To Definition, Go to Matching Block, Surround With refactoring, expand/shrink selection, code minimap, code regions, word wrap toggle, show whitespace, highlight current line, smooth scrolling, line length guideline, drag & drop text, overtype mode
-- **Code Linting** - Static analysis with 10 issue codes (VG001-VG010)
-- **Snippet Manager** - 40+ built-in snippets with custom snippet support
-- **Theme Support** - 8 built-in themes with full IDE chrome theming + Custom Theme Editor
-- **Visual Gasic IDE** — Code editor, debugger, profiler, immediate window, object browser, and form tooling. Note: the Form Designer C++ control has known bugs and is being replaced by **UI Forms** (new WYSIWYG plugin in active development — see [Where we're headed](#%EF%B8%8F-where-were-headed)).
-- **Full Property Wiring** - 62+ VB6 runtime property aliases with O(1) StringName HashMap dispatch, including Font, Colors, Border sub-resources, and `_Change` event firing on programmatic SET
-- **Game UI Controls** - 7 Tier 1 animated controls: DialogPanel, InventoryGrid, StatBar, HUDCounter, CooldownButton, NotificationToast, GameMenu
-- **IDE bottom strip (VG Panels)** — Immediate Window (REPL), Output (Debug.Print + lifecycle), **Errors** (compile diagnostics for `.vg` in Godot Script or VG Code Editor). System log: use Godot’s **Output** dock (System Console tab removed in v6).
-- **Database Controls** - VGRecordset (ADODB.Recordset API), Data/DBGrid/DBCombo toolbox controls, SQL queries at design time
-- **Package Manager** - `vg pkg` CLI, `vg.json` manifests, GitHub-backed registry; drop packages into `vg_packages/` (GUI Package Browser panel mothballed unless experimental IDE)
-- **Multi-Module Compilation** - Cross-file `Import` with project-wide symbol tables and circular import detection
-- **Visual Form Debugger (experimental)** - Controls Inspector at breakpoints — legacy IDE only (`vg/enable_experimental_plugins`); **Profiler** same flag
+### **Editor integration**
+- Godot Script / 2D / 3D editor integration, VG panels, code completion, debugger, Immediate Window, and Vibe Code assistant.
+- VB-style handler-name auto-wiring is an option alongside ordinary Godot signal connections.
+- Legacy Form Designer, VG Profiler, and other experimental panels are opt-in and have separate limitations.
 
 ### **VB6-Style Visual Gasic IDE**
 
@@ -320,11 +237,11 @@ own model with `python bench/ai_correctness/scripts/run_bench.py`.
 
 *Command Help panel: VB6-style keyword reference · Index Map for quick lookup · Cream-themed classic look*
 
-### **Beta7 — Bracket Indexing & CI Regression Gate**
+### **Editor and scripting examples**
 
 ![Narcea menu form with End and ChangeScene](docs/screenshots/beta6_narcea_menu_form_end_command.png)
 
-*Narcea-generated hybrid project: Exit button calls `End`, Start loads a game scene via `ChangeScene` — both verified in the Beta7 reference gate.*
+*Example of a menu scene that changes to a separate game scene. This is one project structure; Godot scenes and assets can also be authored directly in the editor.*
 
 ![AI Provider API Keys](docs/screenshots/beta6_narcea_ai_provider_keys.png)
 
@@ -511,22 +428,19 @@ Sub PerformVectorMath()
 End Sub
 ```
 
-### **Interactive Development**
+### **CLI**
 ```bash
-# Start REPL for live coding
-vg repl
-
-# Package management
-vg pkg install MathLibrary@^2.1.0
-vg pkg publish MyAwesomeLib
-
-# Advanced debugging
-vg debug --time-travel MyProject.vg
+vg help
+vg new MyGame
+vg install
+vg pkg install PackageName
 ```
+
+The CLI command list is available with `vg help`; package publishing and a `vg repl` command are not part of this CLI.
 
 ## 🎮 **Demo Projects (Included in Release)**
 
-VisualGasic ships with **13 playable demo projects** — open any of them in Godot and hit F5:
+The repository includes game and application samples. Their setup and run requirements are documented per project; the Godot-authored platformer is a direct example of the standard scene-and-assets workflow:
 
 | Demo | Type | Description |
 |------|------|-------------|
@@ -548,10 +462,10 @@ See [samples/demos/](samples/demos/) for source code (legacy symlink: [demos/](d
 
 ## 📖 **Documentation**
 
-> 📚 **[Documentation Hub](docs/DOCS.md)** — Master index linking to every doc file with descriptions.
+> 📚 **[Documentation Hub](docs/DOCS.md)** — Topic-based guide to key docs and references.
 
 ### **Core Documentation**
-- [**Built-in Functions Reference**](docs/reference/BUILTIN_FUNCTIONS_REFERENCE.md) - Complete API documentation (108 functions)
+- [**Built-in Functions Reference**](docs/reference/BUILTIN_FUNCTIONS_REFERENCE.md) - Built-in functions and statements
 - [**VB6 Features**](docs/reference/VB6_FEATURES_IMPLEMENTATION.md) - VB6 compatibility reference
 - [**Godot Functions**](docs/reference/GODOT_FUNCTIONS_REFERENCE.md) - Godot integration API
 
@@ -590,7 +504,7 @@ See [samples/demos/](samples/demos/) for source code (legacy symlink: [demos/](d
 - **Archetype-based ECS** - Memory-efficient entity storage
 - **GPU Computing** - Automatic fallback to CPU when needed
 - **JIT Compilation** - Runtime optimization for hot code paths
-- **Bytecode Optimizer** - 9-pass peephole optimizer with computed-goto threaded dispatch (~20% faster VM)
+- **Bytecode Optimizer** - peephole optimization and computed-goto dispatch; performance depends on workload (see published benchmark results)
 - **Memory Profiling** - Built-in leak detection and analysis
 
 ## 🧪 **Testing & Bytecode Regression**
@@ -640,41 +554,17 @@ VisualGasic welcomes contributions! Please see our [Contributing Guide](CONTRIBU
 
 > See [CHANGELOG.md](CHANGELOG.md) and the [v5.8.2-beta.3 release notes](RELEASE_NOTES_v5.8.2-beta.3.md) for the latest changes.
 
-**Completion Status**:
-- ✅ **Core Language** - 95% (VB6 compatibility — see [Known Issues](docs/KNOWN_ISSUES.md) for edge cases)
-- ✅ **Advanced Types** - 100% (Generics, optionals, unions)
-- ⚠️ **Multitasking** - Experimental (Task.RunAsync works; Parallel For/Task.Run bytecode not yet compiled)
-- ✅ **GPU Computing** - 100% (19 methods: vector math, reduction, element-wise ops; CPU fallback)
-- ✅ **System Integration** - 100% (FFI, ODBC, Crypto, XML, ZIP, Tasks, Packages)
-- ✅ **System Programming** - 100% (VGSystem, Signals, Permissions, Memory, IPC, Android Bridge)
-- ✅ **Development Tools** - 100% (REPL, LSP, debugger, linter, snippet browser, theme picker)
-- ✅ **Bytecode Optimizer** - 100% (9-pass peephole optimizer)
-- ✅ **ECS Integration** - 100% (18 methods: entities, Dictionary components, queries, serialization)
-- ✅ **Visual Gasic IDE** - 100% (C++ WYSIWYG editor, 40+ controls, VB6 properties, live preview)
-- ✅ **3D Game Development** - 100% (Asset import, 3D properties inspector, input mapping, environment presets, animation editor, Make EXE export)
-- ✅ **Form Templates** - 100% (23 templates: VB6, Game, Platform, Custom)
-- ✅ **Game Demos** - 100% (14 demos: Pong, Snake, Space Shooter, Galactic Defender, Calculator, Piano, and more)
-- ✅ **Documentation** - 100% (Comprehensive guides and references)
-- ✅ **Performance** - 12/12 compute + 9/9 draw benchmarks faster than GDScript (Aug 2026) — CI regression gate
-- ✅ **Database Controls** - 100% (VGRecordset, Data/DBGrid/DBCombo, 13 tests pass)
-- ✅ **Package Manager** - 100% (vg pkg CLI, vg.json, GitHub registry, GUI browser, 11 tests pass)
-- ✅ **JIT Compilation** - 100% (5-tier stack: Tier 0→0.5→1→2→3, call graph compilation, 10 tests pass)
-- ✅ **Multi-Module** - 100% (Cross-file Import, project-wide symbols, circular import detection)
-- ✅ **macOS Universal** - 100% (x86_64 + arm64 fat binary, CI workflow)
-- ✅ **Cross-Platform Installer** - 100% (install.sh, install.ps1, install.py, vg CLI)
-- ✅ **Pre-Built Binaries** - 100% (Linux x86_64, Windows x86_64, macOS Universal)
-- ✅ **IDE Project Creation** - 100% (File → New Project from within VG IDE)
+**Feature status:** VisualGasic is beta software. Support varies by language construct, editor tool, and platform; it is not complete VB6 compatibility or a promise that every Godot API is covered. Check [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md), [ROADMAP.md](ROADMAP.md), and the current [release notes](RELEASE_NOTES_v5.8.2-beta.3.md) for scope and known limitations.
 
-> **Note:** See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) for a complete list
+> **Note:** See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) for the current list
 > of confirmed engine bugs and workarounds.
 
 ### 🚧 Coming Soon
 
 See [ROADMAP.md](ROADMAP.md) for the full development roadmap:
-- **Stable Release (v6.0)** — still the goal for early 2027. The current public beta is `v5.8.2-beta.3`.
-- **macOS `.dmg` graphical installer** — an unsigned universal setup ZIP ships with beta.4; a notarized `.dmg` does not
-- **Asset Library** — the listing exists; each beta still needs its own moderator update
-- **WebAssembly Validation** - Verify HTML5 export compatibility
+- **Stable Release (v6.0)** — see [ROADMAP.md](ROADMAP.md) for current goals; the current public beta is `v5.8.2-beta.3`.
+- **macOS installer** — the current release provides an unsigned universal setup ZIP, not a notarized `.dmg`.
+- **Web export** — check the platform support and known-issues docs before relying on a particular export target.
 
 ## 📄 **License**
 
@@ -741,4 +631,4 @@ Press **Ctrl+R** on any variable in the script editor:
 - `:wp remove [var]` - Remove data breakpoint
 - `:wp` - List active data breakpoints
 
-See [Immediate Window Documentation](docs/IMMEDIATE_WINDOW.md) for complete guide.
+See [Immediate Window Documentation](docs/IMMEDIATE_WINDOW.md) for commands, scope, and examples.

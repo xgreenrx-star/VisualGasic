@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visual Gasic | Game systems on Godot</title>
-  <meta name="description" content="Visual Gasic 5.8.2-beta.3 — VB6-style .vg on Godot 4.6+. Published VM/JIT benchmarks and live-race results, including GDScript wins, with reproducible methodology.">
+  <meta name="description" content="Visual Gasic 5.8.2-beta.3 is a second scripting language for Godot 4.6.1+. Explore its editor workflow, selected VB-inspired syntax, and published benchmark results.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,14 +12,14 @@
     <header class="hero">
       <div class="hero-copy">
         <p class="eyebrow">Narcean Technologies | Visual Gasic</p>
-        <h1>Game systems on Godot &mdash; with a power layer GDScript doesn't ship.</h1>
-        <p class="tagline-strip">Keep GDScript for glue. Use VG for rules, UI, and tools.</p>
+        <h1>A second scripting language for Godot projects.</h1>
+        <p class="tagline-strip">Use Visual Gasic alongside GDScript, C#, and Godot's normal scene and resource workflow.</p>
         <p class="lede">
-          Visual Gasic is a C++ GDExtension language for Godot 4.6+: plain <code>Sub</code> / <code>If</code> / <code>Dim</code> control flow
-          and an in-editor <strong>Vibe Code</strong> panel (Narcea + Ollama or your API keys).
-          Older microbenchmarks are not the whole speed story. A full city build in October 2026 still used about 2.7&times; the instructions of the GDScript port.
+          Visual Gasic is a C++ GDExtension language for Godot 4.6.1+ with VB-inspired <code>Sub</code> / <code>If</code> / <code>Dim</code> control flow
+          and optional in-editor <strong>Vibe Code</strong> assistance. Use Godot's scene, resource, import, and editor workflows with VG scripts.
+          Performance claims below are tied to the published workloads and their methodology.
         </p>
-        <p class="roadmap-strip">v5.8.2-beta.3 is a <strong>bug-fix update</strong>. It fixes list lookups by node name and <code>Label.new()</code> beside a variable named <code>label</code>. Performance figures below are from the <a href="#live-race-results">5.8.0 live races (including VG losses)</a>. Replace the whole addon to upgrade. Stable v6.0 remains the goal for early 2027; this is not stable v6.</p>
+        <p class="roadmap-strip">v5.8.2-beta.3 is a <strong>bug-fix update</strong>. It fixes list lookups by node name and <code>Label.new()</code> beside a variable named <code>label</code>. Performance figures below are from the <a href="#live-race-results">5.8.0 live races (including VG losses)</a>. Replace the whole addon to upgrade. A future stable release remains a roadmap goal; this is a public beta.</p>
         <div class="hero-actions">
           <a class="button primary" href="#downloads">Get Visual Gasic</a>
           <a class="button secondary" href="https://github.com/xgreenrx-star/VisualGasic/tree/main/samples/games/ash_meridian_part1">Try Ash Meridian</a>
@@ -46,8 +46,8 @@
             <li>✅ <strong>v5.6.0-beta1</strong> — Windows x64 JIT first ship · <a href="https://youtu.be/ntpOTNflE_M">Vector Crypt</a></li>
             <li>✅ <strong>v5.4.0-beta2</strong> — Buffer type, Let block scope, Narcea Tier A/B</li>
             <li>✅ <strong><a href="https://github.com/xgreenrx-star/VisualGasic/tree/main/samples/showcases/vg_beta_showcase">VG Beta Showcase</a></strong> — <a href="https://youtu.be/FUw8zgbn_tU">watch on YouTube</a> or open <code>samples/showcases/vg_beta_showcase/</code> and press F5</li>
-            <li>Public beta. Releases remain occasional. Stable v6.0 is still the goal for early 2027.</li>
-            <li>✅ Full Godot 4.6 IDE integration with autocomplete and Code Navigator</li>
+            <li>Public beta. Releases remain occasional. A future stable release remains a roadmap goal; no schedule is promised here.</li>
+            <li>✅ Godot 4.6.1+ editor integration for VisualGasic scripts, panels, and navigation</li>
             <li>🔄 UI Forms experimental (Godot-native form editing); legacy Form Designer behind experimental toggle</li>
             <li>📦 Installers, offline bundles, and Asset Library zip for v5.8.2-beta.3</li>
         </ul>
@@ -72,9 +72,9 @@
             are separate downloads.
           </p>
           <p>
-            Visual Gasic is an active public beta. Core language features, the JIT compiler, and the debugger are working
-            and proven across 50+ validated examples. UI Forms is modernizing the form designer experience. Install today and
-            write real Godot projects with code you can read and trust.
+            Visual Gasic is an active public beta. Language, runtime, and editor support vary by feature and platform; consult the
+            release notes and known-issues guide before choosing a workflow. Godot scenes, imported assets, and other scripts can remain
+            part of the same project.
           </p>
         </div>
         <div class="download-grid">
@@ -147,14 +147,14 @@
 
       <section id="quickstart" class="section">
         <p class="section-kicker">Get Started in 15 Minutes</p>
-        <h2>Three paths: forms, 2D games, or AI-assisted development</h2>
+        <h2>Godot workflows, with optional UI Forms and AI assistance</h2>
         <p>
-          New to Visual Gasic? Pick your path and jump in. All three come with working code examples and step-by-step instructions.
+          New to Visual Gasic? Start with a Godot project and choose the guide that fits your task. UI Forms and AI assistance are optional.
         </p>
         <div class="manual-grid">
           <a class="card link-card accent-cyan" href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/getting_started/QUICK_START.md#1-forms-your-first-hello-world">
             <strong>💻 Your First Form</strong>
-            <span>Build a "Hello World" contact form in 5 minutes. Learn event handlers, controls, and no-boilerplate form wiring.</span>
+            <span>Explore the experimental form workflow, controls, and event-handler conventions.</span>
           </a>
           <a class="card link-card accent-gold" href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/getting_started/QUICK_START.md#2-2d-step-by-step-to-a-platformer">
             <strong>🎮 2D Platformer</strong>
@@ -174,7 +174,7 @@
 
       <section id="manuals" class="section">
         <p class="section-kicker">Manuals</p>
-        <h2>Manuals and references for people who still expect real documentation</h2>
+        <h2>Documentation and references</h2>
         <div class="manual-grid">
           <a class="card link-card" href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/DOCS.md">
             <strong>Documentation Hub</strong>
@@ -186,7 +186,7 @@
           </a>
           <a class="card link-card" href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/VisualGasic_Language_Reference.md">
             <strong>Language Reference</strong>
-            <span>The full syntax and API reference.</span>
+            <span>Language syntax and API reference.</span>
           </a>
           <a class="card link-card" href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/reference/BUILTIN_FUNCTIONS_REFERENCE.md">
             <strong>Built-in Functions</strong>
@@ -198,7 +198,7 @@
           </a>
           <a class="card link-card" href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/manual/performance.md">
             <strong>Performance / JIT Guide</strong>
-            <span>x86-64 JIT (Linux + Windows), fast-call path, and published microbenchmarks vs GDScript.</span>
+            <span>JIT status and benchmark results for named workloads; results are not whole-game guarantees.</span>
           </a>
         </div>
       </section>
@@ -209,7 +209,7 @@
         <p>
           VG is a public beta. Current release: <strong>v5.8.2-beta.3</strong> — fixes for list lookups by node name and for <code>Label.new()</code> beside a variable named <code>label</code>.
           Releases remain occasional.
-          Stable v6.0 is still the goal for early 2027. Earlier: Windows x64 native JIT, depth mesh,
+          A future stable release remains a roadmap goal; no schedule is promised here. Earlier: Windows x64 native JIT, depth mesh,
           Vector Crypt, Crystal Caverns, 12/12 + 9/9 vs GDScript, Beta Showcase tour.
         </p>
         <div class="manual-grid">
@@ -231,8 +231,8 @@
           <article class="card link-card accent-cyan">
             <strong>✅ Shipped — full-speed benchmarks</strong>
             <span>
-              12/12 compute + 9/9 draw vs GDScript, including FunctionCall inlining (~60× faster on hot helpers).
-              CI regression gate blocks speed slips before they ship.
+              In the published August 2026 Tier A snapshot, Visual Gasic was faster on all 12 compute microbenchmarks and all 9 canvas-draw workloads.
+              The CI gate covers the tracked benchmark suites; these results do not predict whole-game performance.
             </span>
           </article>
           <article class="card link-card accent-cyan">
@@ -250,10 +250,9 @@
             </span>
           </article>
           <article class="card link-card accent-gold">
-            <strong>20 proven working examples</strong>
+            <strong>Verified runnable examples</strong>
             <span>
-              Every example in the repo must compile and run correctly. Currently the corpus has unproven files.
-              The cleanup pass produces 20 examples that work, period — the proof points that make VG credible to a newcomer.
+              Continue validating focused samples and documenting their tested Godot versions. Do not treat every repository example as a certified project.
             </span>
           </article>
           <article class="card link-card">
@@ -267,16 +266,13 @@
           <article class="card link-card">
             <strong>Code Navigator upgrade</strong>
             <span>
-              Extend the existing VB6-style Object/Event dropdown bar to surface every script attached to any node
-              in the open scene. Select a node, the right dropdown fills with its procedures — VG Sub or GDScript func.
-              No hunting through the scene tree to open a child node's script.
+              Extend the existing Object/Event navigation to make VG scripts on scene nodes easier to find. Select a node to inspect its available procedures; Godot's scene tree and script editor remain available.
             </span>
           </article>
           <article class="card link-card">
             <strong>AI Transport Compaction</strong>
             <span>
-              Reversible codec that reduces AI prompt and response token usage 15&ndash;60% at the provider boundary.
-              Source files are never changed. Pays for itself immediately in API costs.
+              An optional provider-boundary compaction experiment. Measure token use and inspect generated output before relying on it; it does not change source files.
             </span>
           </article>
         </div>
@@ -291,8 +287,7 @@
             Godot integration, docs, examples, testing, and the AI tooling costs required to move the project forward quickly.
           </p>
           <p>
-            If you want Visual Gasic to reach a polished v6.0 faster, funding is the most direct lever. Support goes toward
-            Windows JIT validation, UI Forms, expanding examples, docs, and reducing release drag.
+            Support helps fund compiler work, Windows JIT validation, UI Forms, examples, documentation, testing, and release work. It does not imply a release schedule.
           </p>
         </div>
         <div class="download-grid">
@@ -324,7 +319,7 @@
         </div>
         <div class="argument-stack">
           <article class="card argument-card">
-            <h3>Readable control flow beats punctuation-heavy code</h3>
+            <h3>Explicit block syntax is one readability option</h3>
             <p>
               In Visual Gasic, blocks end with explicit markers like End If and End Sub. That is old-school on purpose.
               It gives the language the same immediate legibility that made classic BASIC approachable, while also giving
@@ -334,12 +329,11 @@
           <article class="card argument-card">
             <h3>Auditing AI output should feel like proofreading, not archaeology</h3>
             <p>
-              C++ is powerful, but power is not the same thing as inspectability. The practical question in the AI era is what a human
-              can verify fast after the model emits its first draft. BASIC-style code narrows the audit surface: fewer symbolic traps,
-              fewer ownership hazards, less build-system noise, and less chance that one tiny character hides a real bug.
+              A practical question in AI-assisted development is how easily a developer can inspect generated code. Explicit block markers can
+              make control flow easier for some readers to scan. This is a readability preference, not evidence that code is safer or bug-free.
             </p>
             <p style="font-size: 0.95em; margin-top: 0.75em; opacity: 0.9;">
-              <em>Benchmarked with Claude Sonnet 4.6 on 25 tasks: Visual Gasic compiled on every first attempt &mdash; 25/25 (100%). C# failed 5 times (80%). GDScript failed once (96%). The explicit block markers that make VG readable are the same reason AI gets it right first try.</em>
+              <em>Benchmarked with Claude Sonnet 4.6 on 25 tasks: Visual Gasic compiled on every first attempt &mdash; 25/25 (100%). C# failed 5 times (80%). GDScript failed once (96%). The benchmark measures parser acceptance on this fixed task set; it does not test why the languages differed.</em>
             </p>
             <div style="margin-top: 1.5em; background-color: #f5f5f5; border-radius: 6px; overflow-x: auto;">
               <strong style="display: block; padding: 0.75em 1em 0.4em; font-size: 0.875em;">Same logic. Three languages. Which would you rather audit?</strong>
@@ -388,12 +382,11 @@ End Sub</pre>
             </p>
           </article>
           <article class="card argument-card accent-cyan">
-            <h3>The AI benchmark result is the whole thesis in numbers</h3>
+            <h3>A bounded AI checker-acceptance result</h3>
             <p>
-              In the published AI correctness benchmark, Claude Sonnet 4.6 hit 25/25 (100%) on Visual Gasic, 24/25 on GDScript, and 20/25 (80%) on C#.
-              An earlier run with Claude Sonnet 4.5 matched the same VG result, while local qwen2.5-coder:7b also hit 25/25 on Visual Gasic
-              while dropping to 17/25 on GDScript. The pattern is consistent across models: AI writes first-draft VG that parses,
-              every time. That is the whole thesis in numbers.
+              On the fixed 25-task set, the recorded Claude Sonnet 4.6 run had 25 VG outputs, 24 GDScript outputs, and 20 C# outputs accepted by their language checkers.
+              Other recorded model runs are listed in the report. This measures first-attempt checker acceptance for those prompts only; it is not a
+              runtime-correctness result, a general success rate, or evidence that syntax caused the differences.
             </p>
             <div style="margin-top: 1.25em;" aria-label="AI parse-success rate by language">
               <div style="font-size: 0.8em; opacity: 0.7; margin-bottom: 0.5em;">First-attempt parse success &mdash; Claude Sonnet 4.6 &mdash; 25 tasks</div>
@@ -430,58 +423,52 @@ End Sub</pre>
 
       <section id="gdscript" class="section">
         <p class="section-kicker">For GDScript Developers</p>
-        <h2>Coming from GDScript? Here's what Godot's own team said no to.</h2>
+        <h2>Coming from GDScript? Compare syntax and feature status.</h2>
         <p>
-          GDScript developers ask for exception handling, method overloading, abstract classes, namespaces, and generics
-          on GitHub and Reddit every year. Godot's core team consistently rejects or delays these requests &mdash; not
-          because they're bad ideas, but because GDScript is designed to stay lightweight engine glue, not a
-          general-purpose language. Visual Gasic is a separate GDExtension with its own compiler and runtime, so it isn't
-          bound by that constraint. Below is what we ship that Godot's team has publicly turned down.
+          GDScript is Godot's built-in scripting language. Visual Gasic is an optional GDExtension with VB-inspired syntax and its own runtime.
+          The languages have different syntax and feature sets, and can coexist in one project. Check the current release notes and language
+          references for Visual Gasic support; roadmap items are not shipped features.
         </p>
         <div class="manual-grid">
           <article class="card link-card accent-cyan">
             <strong>Try / Catch / Finally &mdash; Shipped v5.0</strong>
-            <span>Godot's philosophy: functions return error codes, no exceptions. VG ships full structured exception handling with typed catch clauses and guaranteed cleanup blocks.</span>
+            <span><code>Try</code> / <code>Catch ex</code> / <code>Finally</code> with <code>Throw</code>, alongside classic <code>On Error</code>. One <code>Catch</code> block per <code>Try</code>; read <code>ex.Number</code> and <code>ex.Description</code>.</span>
           </article>
           <article class="card link-card accent-cyan">
             <strong>Method Overloading &mdash; Shipped v3.7</strong>
-            <span>Godot's ClassDB/Variant architecture can't support it. VG dispatches by argument count automatically &mdash; <code>Spawn()</code>, <code>Spawn(pos)</code>, <code>Spawn(pos, type, count)</code> all coexist.</span>
+            <span>Several <code>Sub</code> or <code>Function</code> declarations can share a name when their parameter counts differ, so <code>Spawn()</code>, <code>Spawn(pos)</code> and <code>Spawn(pos, type, count)</code> can coexist.</span>
           </article>
           <article class="card link-card accent-cyan">
             <strong>Interface / Implements &mdash; Shipped v5.7.0-beta.2</strong>
-            <span>Godot relies on <code>has_method()</code> duck-typing. VG now parses <code>Interface … End Interface</code> with same-file <code>Implements</code> checks. Abstract <code>MustOverride</code> / <code>MustInherit</code> remain on the v6.x roadmap.</span>
+            <span><code>Interface</code> / <code>End Interface</code> declarations with <code>Implements</code> checks in the same file. Missing members produce a warning, not a runtime error.</span>
           </article>
           <article class="card link-card accent-gold">
-            <strong>Namespaces &mdash; Shipping v6.5</strong>
-            <span>Godot's global class name cache makes this a "highly volatile rewrite." VG adds real <code>Namespace ... End Namespace</code> blocks with qualified imports.</span>
+            <strong>Namespaces &mdash; Planned</strong>
+            <span><code>Namespace ... End Namespace</code> is on the roadmap and is not in the current release.</span>
           </article>
           <article class="card link-card accent-gold">
-            <strong>Generics for Custom Types &mdash; Shipping v6.5</strong>
-            <span>Godot 4 only added arrays of built-in types. VG supports <code>Array(Of Enemy)</code>, <code>Dictionary(Of K, V)</code> with real compile-time type checking.</span>
+            <strong>Generics &mdash; Partial</strong>
+            <span><code>Collection(Of T)</code> checks element types today. <code>Array(Of T)</code> is accepted as a declaration; type checks for custom classes and <code>Dictionary(Of K, V)</code> are planned.</span>
           </article>
           <article class="card link-card accent-gold">
-            <strong>Set &amp; Tuple Collections &mdash; Shipping v6.1</strong>
-            <span>No native Set in GDScript &mdash; devs hack it with Dictionary keys. VG ships <code>Set(Of T)</code> and <code>Tuple(Of T1, T2, ...)</code> with unpacking.</span>
+            <strong>Set &amp; Tuple Collections &mdash; Planned</strong>
+            <span><code>Set(Of T)</code> and <code>Tuple(Of T1, T2, ...)</code> are on the roadmap and are not in the current release.</span>
           </article>
         </div>
         <p style="margin-top: 1.5em;">
-          We're selective, not comprehensive. Some Godot-requested features &mdash; multiple inheritance, macros, manual
-          garbage-collection control, AOT-to-native compilation &mdash; we reviewed and deliberately skipped, for the
-          same readability and predictability reasons VG exists in the first place. C-style ternaries (<code>x ? y : z</code>)
-          are one we skipped on purpose too &mdash; but not without a replacement: VG's <code>IIf(cond, true, false)</code> is
-          short-circuit, evaluating only the matching branch, so it's actually safer than a C-style ternary <em>or</em>
-          classic VB6's <code>IIf</code> (which evaluates both sides and can crash on a bad branch even when the condition
-          skips it).
+          Visual Gasic has its own language design and feature scope. C-style ternaries such as <code>x ? y : z</code> differ from Visual Gasic's
+          <code>IIf(cond, true, false)</code>; do not infer safety <em>or</em> compatibility from syntax. Compare behavior with classic VB6 <code>IIf</code>
+          only after checking the language reference and testing code with side effects.
         </p>
         <div class="meta-links">
-          <a href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/guides/VG_ADVANTAGES_OVER_GDSCRIPT.md">Full GDScript Comparison (19 Categories)</a>
+          <a href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/guides/VG_ADVANTAGES_OVER_GDSCRIPT.md">Selected GDScript comparisons</a>
           <a href="https://github.com/xgreenrx-star/VisualGasic/blob/main/docs/COMPETITIVE_ADVANTAGES.md">Why We Ship These (and Skip Others)</a>
         </div>
       </section>
 
       <section id="speed" class="section">
         <p class="section-kicker">Speed Tests</p>
-        <h2>Readable does not have to mean slow</h2>
+        <h2>Published microbenchmarks and live workload races</h2>
         <div class="card" id="live-race-results">
           <h3>Live race results: wins and remaining gaps</h3>
           <p>18 Nov 2026 &middot; Godot 4.7.2 &middot; Linux x86-64 &middot; one pinned CPU core &middot; headless, no script debugger &middot; work size 500.</p>
@@ -510,40 +497,40 @@ End Sub</pre>
         </div>
         <h3>Historical compute and draw snapshot &mdash; August 2026</h3>
         <p>
-          Visual Gasic is built to be inspectable, but it is not a toy interpreter. The published suites show it beating GDScript on
-          <strong>12 compute microbenchmarks</strong> and <strong>9 canvas draw workloads</strong> (Aug 2026). C++ still wins some
-          tight numeric loops; VG wins high-level ops, fused <code>_Draw</code> grids, and mixed draw batches.
+          In the published August 2026 snapshot, Visual Gasic was faster than GDScript on the <strong>12 named compute microbenchmarks</strong>
+          and <strong>9 named canvas-draw workloads</strong>. Other suites show different results, including cases where GDScript is faster;
+          these measurements are not whole-game FPS predictions. The draw suite includes fused <code>_Draw</code> grid workloads.
         </p>
         <div class="stats-row">
           <div class="card stat-card">
             <strong>12 / 12</strong>
-            <span>Compute benchmarks faster than GDScript (Aug 2026)</span>
+            <span>Named compute microbenchmarks faster in this snapshot (Aug 2026)</span>
           </div>
           <div class="card stat-card">
             <strong>9 / 9</strong>
-            <span>Draw benchmarks faster than GDScript (Aug 2026)</span>
+            <span>Named draw workloads faster in this snapshot (Aug 2026)</span>
           </div>
           <div class="card stat-card">
             <strong>139×</strong>
-            <span>Faster than GDScript on arithmetic</span>
+            <span>Arithmetic microbenchmark vs GDScript</span>
           </div>
           <div class="card stat-card">
             <strong>5.4×</strong>
-            <span>Faster on vector canvas batch draw</span>
+            <span>Vector canvas draw microbenchmark vs GDScript</span>
           </div>
         </div>
         <div class="chart-grid">
           <figure class="card image-card">
             <img src="assets/benchmark-branching.svg" alt="Benchmark chart for branching performance">
-            <figcaption>Branching: Visual Gasic effectively ties C++ and crushes GDScript.</figcaption>
+            <figcaption>Branching microbenchmark: VG 152 µs, C++ 85 µs, GDScript 10,354 µs in the published snapshot.</figcaption>
           </figure>
           <figure class="card image-card">
             <img src="assets/benchmark-stringconcat.svg" alt="Benchmark chart for string concatenation performance">
-            <figcaption>StringConcat: Visual Gasic leads both C++ and GDScript.</figcaption>
+            <figcaption>StringConcat microbenchmark: VG 140 µs, C++ 717 µs, GDScript 7,257 µs in the published snapshot.</figcaption>
           </figure>
           <figure class="card image-card">
             <img src="assets/benchmark-interop.svg" alt="Benchmark chart for interop performance">
-            <figcaption>Interop: the bridge path is dramatically faster than both GDScript and the comparison C++ path.</figcaption>
+            <figcaption>Interop microbenchmark: the published harness reports VG 267 µs, C++ 9,940 µs, and GDScript 11,260 µs; consult the methodology before generalizing.</figcaption>
           </figure>
         </div>
         <div class="meta-links">
@@ -587,7 +574,7 @@ End Sub</pre>
           </article>
           <article class="card media-card">
             <h3>Demoscene Video (earlier demo)</h3>
-            <p>A 5-minute procedural demoscene written in one Visual Gasic file. Pure retro attitude, but also a serious proof that the language can drive non-trivial graphics work.</p>
+            <p>This earlier demo was intentionally written as one Visual Gasic file. Other samples use normal Godot project, scene, and asset workflows.</p>
             <a href="https://youtu.be/H1fGWK1kxcA">Watch on YouTube</a>
           </article>
           <article class="card media-card">
@@ -597,7 +584,7 @@ End Sub</pre>
           </article>
           <article class="card media-card">
             <h3>Demoscene Source Code</h3>
-            <p>The full demo project and the single demo.vg file, for anyone who wants to verify exactly how the effect stack was built.</p>
+            <p>Inspect this demo project and its demo.vg source; this is one example, not a required project structure.</p>
             <a href="https://github.com/xgreenrx-star/VisualGasic/tree/main/samples/showcases/demoscene_intro">Open project source</a>
             <a href="https://github.com/xgreenrx-star/VisualGasic/blob/main/samples/showcases/demoscene_intro/demo.vg">Open demo.vg</a>
           </article>

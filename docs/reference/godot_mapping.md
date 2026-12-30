@@ -44,4 +44,6 @@ Signals are mapped to subroutines using the format `_On_NodeName_SignalName`.
 *   **Signal**: `pressed`
 *   **Subroutine**: `Sub _On_Button1_Pressed()`
 
-Ensure the Node Name in the scene tree matches the name in your subroutine.
+When relying on a generated or convention-based handler, ensure its name matches the connection. Signals can also be connected in Godot's editor or explicitly with `Connect(source, signal, handler)`.
+
+VisualGasic scripts can use Godot's native scene editor, imported assets, TileMapLayer, AnimationPlayer, and scene-tree APIs. The optional DATA and drawing commands are alternatives, not requirements; see [Platformer_Godot](../../demos/2D_Games/Platformer_Godot/) for an editor-built example.

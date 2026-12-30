@@ -7,7 +7,7 @@
 | Surface | Status |
 |--------|--------|
 | Godot **Script** editor + `.vg` tabs | **Supported** — autocomplete, Code Navigator, native Enter/indent, dual-buffer sync |
-| **UI Forms** (2D viewport placement) | **Experimental** — opt-in via `vg/plugins/ui_forms` |
+| **UI Forms** (2D viewport placement) | **Experimental** — enable both `vg/enable_experimental_plugins` and `vg/plugins/ui_forms` |
 | Floating **VG Help**, **Properties**, **Toolbox**, **Vibe Code** panels | **Supported** on Godot 2D/3D/Script screens |
 | **Visual Gasic IDE** main screen + legacy **Form Designer** plugin | **Alpha** — `vg/enable_experimental_plugins` |
 

@@ -15,7 +15,11 @@ Both produce a living, breathing form. Approach A is easier and integrates with 
 
 **Time:** ~15 minutes per approach
 
-**Prerequisites:** Godot 4.6.1+, VisualGasic installed and enabled. Familiarity with the Visual Gasic IDE (see the [Calculator Tutorial](calculator_form_designer.md) first).
+**Prerequisites:** Godot 4.6.1+, VisualGasic installed and enabled. Approach A's
+legacy form canvas is experimental Alpha and requires
+`vg/enable_experimental_plugins = true`; see [IDE status](../manual/VG_IDE_ALPHA.md)
+and the [Calculator Tutorial](calculator_form_designer.md). You can also use
+the custom scene directly in Godot's native 2D editor without the legacy shell.
 
 ---
 
@@ -26,15 +30,16 @@ This follows the same pipeline as the built-in WobblyButton example. You create 
 ### Step 1 — Create the Custom Controls Folder
 
 1. In Godot's **FileSystem** dock, right-click the `res://` root folder.
-2. Click **New Folder** and name it `custom_controls`.
+2. Choose **Create New → Folder...** and name it `custom_controls`.
 
-> This is the conventional location for user-created controls. The WobblyButton example already lives here if you've used it before.
+> This is a convenient location for your own controls. The bundled
+> WobblyButton example is under `addons/visual_gasic/prototypes/`.
 
 ---
 
 ### Step 2 — Create the WobblyPanel Script
 
-1. Right-click the `custom_controls` folder → **New Script**.
+1. Right-click the `custom_controls` folder → **Create New → Script...**.
 2. Set the script name to `WobblyPanel.gd`.
 3. Set **Inherits** to `Panel`.
 4. Click **Create** and paste the following:
@@ -102,7 +107,7 @@ func _on_mouse_exited() -> void:
 
 **Key points:**
 - `@tool` — makes the wobble visible in the editor, not just at runtime
-- `MOUSE_FILTER_PASS` — the panel receives hover events but lets clicks through to child controls
+- `MOUSE_FILTER_PASS` — the panel receives mouse events and propagates unhandled events to ancestors; it does not pass clicks to siblings behind it
 - `always_animate` — when `true`, a gentle wobble runs even without hover
 - `pivot_offset = size / 2.0` — rotates around the center, not the top-left corner
 
@@ -118,7 +123,8 @@ func _on_mouse_exited() -> void:
    - **Anchors Preset** → **Custom** (leave offsets at 0, 0, 200, 150)
 5. Save the scene as `res://custom_controls/WobblyPanel.tscn`.
 
-The resulting `.tscn` file should look like:
+The scene is equivalent to the following `.tscn`; Godot may omit properties
+whose values match their defaults when saving:
 
 ```
 [gd_scene load_steps=2 format=3]
@@ -145,18 +151,14 @@ hover_tint = Color(0.9, 0.95, 1, 1)
 
 Now make it appear in the Toolbox.
 
-1. In the Visual Gasic IDE, go to **Project → Components** (or right-click the Toolbox and choose **Components…**).
-2. Click the **Add** button.
-3. Fill in:
-   - **Name:** `WobblyPanel`
-   - **Scene:** `res://custom_controls/WobblyPanel.tscn`
-   - **Icon:** `Panel` *(this is the Godot editor icon name used as a placeholder — VisualGasic will display a custom WobblyPanel SVG icon instead if one exists in `vb6_toolbox_icons.gd`, or a generic gear ⚙ fallback otherwise)*
-   - **Class:** `Panel`
-   - **Category:** `2D`
-   - **Description:** `Animated panel that wobbles and breathes — use as a form background`
-4. Click **OK**.
-5. Make sure the checkbox next to **WobblyPanel** is checked (enabled).
-6. Click **OK** to close the Components dialog.
+1. In the legacy IDE, go to **Project → Components** (or right-click the
+   Toolbox and choose **Components…**). The supported workspace also exposes
+   **Project → VGasic Tools → Visual Gasic Components...**.
+2. Click **Browse...** and select `res://custom_controls/WobblyPanel.tscn`.
+3. In **Add Custom Component**, enter the name `WobblyPanel` and a description,
+   then click **Add**. The scene and default class, category and icon are set
+   by the dialog; there are no separate fields for them.
+4. Ensure the new component is checked and click **OK**.
 
 The **WobblyPanel** tool now appears at the bottom of the Toolbox. Hover over it to see the tooltip you entered in the Description field.
 
@@ -173,7 +175,8 @@ The **WobblyPanel** tool now appears at the bottom of the Toolbox. Hover over it
    - **wobble_speed** — try `4.0` for faster wobble
    - **always_animate** — set to `false` if you only want wobble on hover
 
-6. Place other controls (Buttons, Labels, etc.) **on top of** the WobblyPanel — they'll ride along with the wobble since they're siblings in the form.
+6. To make other controls rotate and scale with the panel, make them children
+   of WobblyPanel in the Godot scene tree. Siblings do not inherit its transform.
 
 7. Press **F5** to run. The form background gently wobbles and pulses, and wobbles harder when you move the mouse over it.
 
@@ -205,7 +208,7 @@ This approach uses a GPU shader applied to the form's built-in `_FormBackground`
 ### Step 1 — Create the Shader
 
 1. In Godot's FileSystem dock, create the `custom_controls` folder (if it doesn't exist).
-2. Right-click → **New Resource** → choose **Shader** → save as `res://custom_controls/wobble_form.gdshader`.
+2. Right-click the folder → **Create New → Resource...** → choose **Shader** and save it as `res://custom_controls/wobble_form.gdshader`.
 3. Paste the following:
 
 ```glsl
@@ -232,7 +235,7 @@ void vertex() {
 }
 ```
 
-This displaces every vertex of the Panel in a sine-wave pattern, creating a smooth ripple across the entire form.
+This displaces the panel mesh vertices. A normal panel has only a few vertices, so it deforms its outline rather than producing a smooth per-pixel ripple; use a subdivided mesh or a fragment shader for finer distortion.
 
 ---
 
@@ -246,7 +249,7 @@ This displaces every vertex of the Panel in a sine-wave pattern, creating a smoo
 
 ### Step 3 — Attach the Shader to _FormBackground
 
-1. Switch back to the Godot editor (click the **2D** tab or the **↩ Godot Editor** button).
+1. In the legacy IDE, choose **File → Exit to Godot Editor**.
 2. In the **Scene** dock, open your form's `.tscn` (e.g., `Form1.tscn`).
 3. Expand the scene tree and select the `_FormBackground` node (it's a `Panel` child of the root `Window`).
 4. In the **Inspector**, scroll to **CanvasItem → Material**.
@@ -264,9 +267,9 @@ This displaces every vertex of the Panel in a sine-wave pattern, creating a smoo
 
 ### Step 4 — Run It
 
-Press **F5**. The form background (and all controls on it) ripple with a smooth wave animation.
+Press **F5**. The form background deforms as its vertices move.
 
-**Note:** The shader affects the `_FormBackground` Panel and all of its visual content. Controls that are children of the form `Window` (not the panel) won't be affected. In the standard form layout, all user controls are siblings of `_FormBackground`, so only the background panel itself wobbles.
+**Note:** The material affects the `_FormBackground` panel itself; child CanvasItems use their own materials unless configured to use their parent material. Controls that are siblings of the panel are unaffected. In the standard form layout, all user controls are siblings of `_FormBackground`, so only the background panel itself wobbles.
 
 ---
 
@@ -307,9 +310,10 @@ VisualGasic resolves tooltips in this order:
 
 1. Open **Project → Components** in the Visual Gasic IDE.
 2. Find your control in the list.
-3. Click **Add** (or edit the `custom_components.cfg` file directly).
-4. Update the **Description** field.
-5. Click **OK** — the tooltip updates immediately.
+3. To change the description, edit `custom_components.cfg` directly or remove
+   and re-add the component with **Browse...**. The dialog does not have an
+   edit button.
+4. Reload the plugin or restart Godot after editing the config directly.
 
 ### Editing custom_components.cfg Directly
 
@@ -337,7 +341,7 @@ Edit the `"description"` value to change the tooltip. The change takes effect af
 
 By default, every custom control gets a **gear icon** (⚙) in the Toolbox — a generic fallback that clearly marks it as a custom component rather than a built-in control.
 
-VisualGasic also ships with specific icons for the bundled custom controls (WobblyButton, WobblyPanel). If you create your own controls and want a distinctive icon, you can add one.
+VisualGasic includes icon entries for WobblyButton and WobblyPanel. If you create your own controls and want a distinctive icon, you can add one.
 
 ### How icon resolution works
 
@@ -385,7 +389,7 @@ After adding the SVG, reload the plugin (Project → Project Settings → Plugin
 | **Language** | GDScript | GLSL (shader language) |
 | **Toolbox integration** | ✅ Drag from Toolbox | ❌ Manual attachment in Inspector |
 | **Per-instance properties** | ✅ Via Properties panel | ✅ Via ShaderMaterial in Inspector |
-| **Works in editor** | ✅ (`@tool` script) | ✅ (shaders always run) |
+| **Works in editor** | ✅ (`@tool` script) | ✅ (when rendered in the editor) |
 | **Custom tooltip** | ✅ Description field | N/A (no toolbox entry) |
 | **Performance** | CPU (GDScript `_process`) | GPU (vertex shader) |
 | **Best for** | Reusable animated panels | Full-form visual effects |
@@ -407,7 +411,7 @@ After adding the SVG, reload the plugin (Project → Project Settings → Plugin
 
 ## Next Steps
 
-- **Try the WobblyButton** — the included example in `custom_controls/WobblyButton.gd` shows hover glow and pulse on a Button
+- **Try the WobblyButton** — the included example in `addons/visual_gasic/prototypes/WobblyButton.gd` shows hover glow and pulse on a Button
 - **Combine both approaches** — put a WobblyPanel on a form AND apply a shader to `_FormBackground` for layered effects
 - **Create more custom controls** — animated text boxes, gradient frames, or particle-emitting panels
 - **Share your controls** — just send the `.gd` + `.tscn` files; the recipient registers them through Components

@@ -1,45 +1,39 @@
-# Visual Gasic — public positioning (v6.0)
+# Visual Gasic — public positioning (v5.8.2-beta.3)
 
-This doc is the **source of truth** for how we describe VG outside the repo. It supersedes older hero copy that led with “AI auditing” or “BASIC for the AI era” alone.
+## Description
 
-## Hero (one sentence)
+VisualGasic is a second scripting language for Godot. `.vg` scripts attach to Godot nodes and can be used in projects authored with Godot's scene, resource, import, and editor workflows. The language uses VB-inspired syntax and provides optional event-handler naming conventions, editor panels, and classic BASIC features.
 
-**Visual Gasic is a second language for Godot: game rules, UI, and tools—with power GDScript doesn’t ship, on plain `Sub` / `If` / `Dim` control flow.**
+## Audience
 
-## Who it’s for
+- Godot developers evaluating another language for game logic, UI, or editor tools.
+- VB6/VBA developers who want to port selected logic to Godot; existing VB6 projects are not automatically compatible.
+- Developers using code assistants who want to inspect and test generated code in Godot.
 
-- Godot developers who keep **GDScript for glue** and want **structure + performance + IDE depth** for gameplay, UI, and companion tools.
-- Teams shipping **games plus in-engine tools** (editors, dashboards, HTTP-backed panels) without splitting to C#.
-- People who **vibe code** with Narcea or external assistants—but **verify** against docs, tests, and the running game.
+## Product scope
 
-We do **not** claim VG is the easiest first language vs GDScript for the median YouTube-tutorial learner. We claim **measurable wins on specific tasks** (see [Proof](#proof-we-owe-the-audience)).
+1. **Godot-first workflow** — Godot's editor and scene/resource model remain available. The [Godot-authored platformer sample](../samples/demos/2D_Games/Platformer_Godot/) demonstrates editor-painted tiles, imported textures, animation, physics, and scene signals.
+2. **VB-inspired language** — explicit blocks and familiar syntax are supported selectively. Check [known issues](KNOWN_ISSUES.md) and the [migration guide](guides/MIGRATION_GUIDE.md); there is no claim of complete VB6 compatibility.
+3. **Runtime and tools** — bytecode execution, editor integration, debugging, and selected optional tools. The legacy Form Designer and standalone shell are experimental Alpha.
+4. **Measured performance** — benchmark claims must name the workload and refer to [published results](../BENCHMARK_PUBLISHED_RESULTS.md). Microbenchmark results are not whole-game guarantees.
+5. **Vibe Code** — Narcea and external providers are optional development assistance; output still needs review and runtime testing.
 
-## Pillars (order matters)
+## Wording
 
-1. **Game systems on Godot** — AGCK, Working Nodes, demos, benchmarks, 2D/3D pipeline. Games are the flagship proof.
-2. **Power layer** — Features Godot rejected for GDScript (Try/Catch, overloading, packages, threading story, ECS, JIT path). See [COMPETITIVE_ADVANTAGES.md](COMPETITIVE_ADVANTAGES.md).
-3. **Plain control flow** — Not “retro BASIC”; **explicit blocks and handler names** for logic you can review and test. VB6 *compatibility* is a migration path, not the brand.
-4. **Vibe Code (in-editor)** — Narcea + providers + Cursor handoff. **Accelerator**, not the product name. Panel tab: **Vibe Code** (`Ctrl+Shift+N`).
+| Prefer | Avoid |
+|--------|-------|
+| Second scripting language for Godot | Replaces GDScript / all Godot APIs |
+| Godot editor, scenes, nodes, and imported assets | One-file or code-only games as a VG requirement |
+| Selected VB6-compatible syntax | 100% VB6 compatible / drop-in VB6 replacement |
+| Benchmark results for named workloads | Universal speed or correctness claims |
+| Experimental Alpha for legacy Form Designer | Production-ready or default IDE claims |
 
-## Words to use / avoid
+## Evidence to link
 
-| Prefer | Avoid as hero |
-|--------|----------------|
-| Game systems, Godot, tools + games | “Another scripting language” |
-| Second language alongside GDScript | “Replace GDScript” |
-| Plain / explicit control flow | “Readable” (subjective) |
-| Vibe Code, Narcea | “AI Pair” (old name; renamed) |
-| Proof, benchmarks, test suite | “AI era needs BASIC” alone |
-| Future-facing (web beta, packages) | Retro nostalgia |
-
-## Proof we owe the audience
-
-Ship and link:
-
-- Side-by-side **GDScript vs VG** mini-projects (UI click → handler, HTTP fetch, simple loop game).
-- Published **benchmarks** (already: 12/12 compute, 9/9 draw).
-- **Regression tests** (`.vg` suite) as quality signal.
-- **Two demos minimum on every landing refresh:** one game, one tool (e.g. hex editor, Climatist POC).
+- [Published performance results](../BENCHMARK_PUBLISHED_RESULTS.md)
+- [Godot-authored platformer sample](../samples/demos/2D_Games/Platformer_Godot/)
+- [Known issues](KNOWN_ISSUES.md)
+- [Release notes](../RELEASE_NOTES_v5.8.2-beta.3.md)
 
 ## Related docs
 

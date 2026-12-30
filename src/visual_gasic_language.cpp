@@ -4195,6 +4195,7 @@ PackedStringArray VisualGasicLanguage::_get_code_region_tags() const {
 
 PackedStringArray VisualGasicLanguage::_get_recognized_extensions() const {
     PackedStringArray exts;
+    exts.push_back("vg");
     exts.push_back("bas");
     return exts;
 }

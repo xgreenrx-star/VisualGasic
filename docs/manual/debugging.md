@@ -50,7 +50,7 @@ There are several ways to run your project:
 | **Debug → Start** | — | Run the project's main scene |
 | **Debug → Start Current** | — | Run the currently open scene |
 | **▶ Preview** (toolbar) | F5 | Preview the current form |
-| **Preview+Debug** (toolbar) | Shift+F5 | Preview with Immediate Window connected |
+| **Preview + Debug** (toolbar) | Shift+Ctrl+F5 | Preview with the debugger attached |
 | **▶ Run Project** (toolbar) | Ctrl+F5 | Run the main scene |
 | **Debug → Break** | Pause | Pause execution at the next statement |
 | **Debug → Stop** | — | Stop the running scene |
@@ -320,7 +320,7 @@ While a debug session is active, **Narcea** can attach **local-only** context (v
 | Step | Action |
 |------|--------|
 | 1 | **Project Settings → Vg → Narcea** — turn on **Live debug capture** (`vg/narcea/live_debug_capture`) |
-| 2 | Start the game with debugging (F5 / Preview+Debug) |
+| 2 | Start the game with debugging (F5 / Preview + Debug) |
 | 3 | **Vibe Code** — enable **Live debug capture (this run)** (consent dialog on first use) |
 | 4 | Break or trigger capture — use **Explain screen**, **Refresh snapshot**, or MCP `narcea_live_*` tools |
 
