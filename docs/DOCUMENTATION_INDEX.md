@@ -7,7 +7,7 @@
 ## Getting Started
 
 - [QUICK_START.md](getting_started/QUICK_START.md) - Godot editor workflows for UI, 2D games, and optional Narcea assistance
-- [GET_STARTED.md](guides/GET_STARTED.md) - Installers (v5.8.2-beta.3), first script, learning paths
+- [GET_STARTED.md](guides/GET_STARTED.md) - Installers (v5.8.2-beta.4), first script, learning paths
 - [Introduction](getting_started/introduction.md) - What is VisualGasic? Why use it?
 - [Installation](getting_started/installation.md) - Install scripts, manual setup, `vg` CLI
 - [Nodes and Scenes](getting_started/nodes_and_scenes.md) - Godot's building blocks
@@ -237,7 +237,8 @@
 
 ### Release Notes
 - [CHANGELOG.md](../CHANGELOG.md) - Release history
-- [RELEASE_NOTES_v5.8.2-beta.3.md](../RELEASE_NOTES_v5.8.2-beta.3.md) - Current public beta; list-lookup and Godot object-construction fixes
+- [RELEASE_NOTES_v5.8.2-beta.4.md](../RELEASE_NOTES_v5.8.2-beta.4.md) - Current public beta; exception, lambda capture, GoSub and Collection fixes
+- [RELEASE_NOTES_v5.8.2-beta.3.md](../RELEASE_NOTES_v5.8.2-beta.3.md) - list-lookup and Godot object-construction fixes
 - [RELEASE_NOTES_v5.8.2-beta.2.md](../RELEASE_NOTES_v5.8.2-beta.2.md) - `GoTo`/`Finally`, array parameters, and integer-array behavior
 - [RELEASE_NOTES_v5.8.2-beta.1.md](../RELEASE_NOTES_v5.8.2-beta.1.md) - Semantic-fuzzer fixes
 - [RELEASE_NOTES_v5.8.1-beta.1.md](../RELEASE_NOTES_v5.8.1-beta.1.md) - Runtime correctness fixes

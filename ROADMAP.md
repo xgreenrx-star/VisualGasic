@@ -1,7 +1,7 @@
 # Visual Gasic Development Roadmap
 
 **Last Updated**: December 9, 2026<br>
-**Current Version**: **5.8.2-beta.3** — see [`CHANGELOG.md`](CHANGELOG.md) and [`RELEASE_NOTES_v5.8.2-beta.3.md`](RELEASE_NOTES_v5.8.2-beta.3.md)
+**Current Version**: **5.8.2-beta.4** — see [`CHANGELOG.md`](CHANGELOG.md) and [`RELEASE_NOTES_v5.8.2-beta.4.md`](RELEASE_NOTES_v5.8.2-beta.4.md)
 **Current Scope**: Godot IDE integration through stable v6.0 (early 2027)  
 **Next Cut**: bug-fix betas / path to **6.0.0-rc1** — see [`RELEASE_SCHEDULE.md`](RELEASE_SCHEDULE.md) and [`docs/VERSIONING.md`](docs/VERSIONING.md)
 

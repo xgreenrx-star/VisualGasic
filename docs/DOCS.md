@@ -271,14 +271,15 @@ Internal docs for contributors and maintainers.
 | Document | Description |
 |----------|-------------|
 | [README](../README.md) | Project overview, feature list, screenshots, and quick start |
-| [Changelog](../CHANGELOG.md) | Full change log in Keep a Changelog format (latest: v5.8.2-beta.3) |
+| [Changelog](../CHANGELOG.md) | Full change log in Keep a Changelog format (latest: v5.8.2-beta.4) |
 | [Roadmap](../ROADMAP.md) | Development roadmap and feature timeline |
 | [Security Policy](../SECURITY.md) | Security policy and vulnerability reporting |
 | [License](../LICENSE) | GPL-3.0
 
 | Version | File | Highlights |
 |---------|------|------------|
-| **v5.8.2-beta.3** | [RELEASE_NOTES_v5.8.2-beta.3.md](../RELEASE_NOTES_v5.8.2-beta.3.md) | **Current public beta** — Fixes list lookups for node names, and `Label.new()` beside a variable named `label`. |
+| **v5.8.2-beta.4** | [RELEASE_NOTES_v5.8.2-beta.4.md](../RELEASE_NOTES_v5.8.2-beta.4.md) | **Current public beta** — `ex.Message`, `Throw` and rethrow, lambda capture, `GoSub`, `Array.Add`, `For Each` over a `Collection`, `TAU`, and Attach Script for `.vg` files. |
+| **v5.8.2-beta.3** | [RELEASE_NOTES_v5.8.2-beta.3.md](../RELEASE_NOTES_v5.8.2-beta.3.md) | Fixes list lookups for node names, and `Label.new()` beside a variable named `label`. |
 | **v5.8.2-beta.2** | [RELEASE_NOTES_v5.8.2-beta.2.md](../RELEASE_NOTES_v5.8.2-beta.2.md) | `GoTo` runs exited `Finally`; array parameters stay in the signature; integer-array stores match the AST interpreter. |
 | **v5.8.1-beta.1** | [RELEASE_NOTES_v5.8.1-beta.1.md](../RELEASE_NOTES_v5.8.1-beta.1.md) | Semantic-fuzzer correctness fixes: `Try`/`Finally` exits on bytecode, constant `AndAlso`/`OrElse`, single argument and ByRef subscript evaluation, `Case -N`, negative Integer literals. |
 | **v5.8.0-beta.1** | [RELEASE_NOTES_v5.8.0-beta.1.md](../RELEASE_NOTES_v5.8.0-beta.1.md) | VM gap ≤ GDScript on quiet-pair microbench, `vg_speed_race` demo, JIT `AndAlso`/`OrElse` safe decline, AST/`Len`/mixed Variant parity, missing Dictionary key → `Nothing`. |
