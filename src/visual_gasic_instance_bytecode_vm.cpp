@@ -2,6 +2,8 @@
 // Bytecode VM execution — extracted from visual_gasic_instance.cpp
 // ============================================================================
 #include "visual_gasic_instance.h"
+#include "vg_engine_builtins.h"
+#include "visual_gasic_collection.h"
 #include "visual_gasic_godot_ctors.h"
 #include "visual_gasic_instance_internal.h"
 #include "vg_variant_fast.h"
@@ -2849,10 +2851,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
             try_handler_stack.resize(try_handler_stack.size() - 1);
             sync_try_depth();
             // Build exception dictionary (matches OP_THROW behavior)
-            Dictionary ex;
-            ex["Description"] = error_state.message;
-            ex["Number"] = error_state.code;
-            ex["Source"] = String("VisualGasic");
+            Dictionary ex = vg_make_exception(error_state.message, error_state.code);
             // Unwind VM stack to handler's saved depth
             while ((int)vm.stack.size() > handler.stack_depth) {
                 vm.stack.pop_back();
@@ -4459,6 +4458,11 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 if (class_registry.has(class_name)) {
                     Variant result = instantiate_class(class_name, args_arr);
                     push_value(result);
+                    break;
+                }
+                if (class_name.nocasecmp_to("Exception") == 0) {
+                    String ex_msg = arg_count > 0 ? String(args_arr[0]) : String("Application error");
+                    push_value(vg_make_exception(ex_msg, 5));
                     break;
                 }
 
@@ -12393,6 +12397,12 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
 						chars[i] = String::chr(text[i]);
 					}
 					top = chars;
+				} else if (vgfast::vtype(top) == Variant::OBJECT) {
+					// Collection iterates its items in order.
+					VGCollection *vg_coll = Object::cast_to<VGCollection>((Object *)top);
+					if (vg_coll) {
+						top = vg_coll->to_array();
+					}
 				}
                 VG_BREAK;
             }
@@ -12466,8 +12476,15 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 if (!ensure_stack(2)) { success = false; goto cleanup; }
                 Variant msg_v = pop_value();
                 Variant code_v = pop_value();
-                String msg = (String)msg_v;
-                int err_code = (int)code_v;
+                String msg;
+                int err_code;
+                if (msg_v.get_type() == Variant::NIL) {
+                    // Throw <operand> without a separate message (Throw "text", Throw New Exception(...)).
+                    vg_exception_from_operand(code_v, msg, err_code);
+                } else {
+                    msg = (String)msg_v;
+                    err_code = (int)code_v;
+                }
                 
                 // Always update the Err object (VB6 Err.Raise contract)
                 raise_error(msg, err_code);

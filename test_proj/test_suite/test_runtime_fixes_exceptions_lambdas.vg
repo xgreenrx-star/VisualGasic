@@ -1,0 +1,116 @@
+' Exception objects, lambda capture, GoSub, Array.Add, For Each over a
+' Collection and the TAU constant. Each check prints the same PASS line in
+' the bytecode VM and in the AST interpreter (VG_FORCE_AST=1).
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal want As Variant, ByVal got As Variant)
+	If "[" & got & "]" = "[" & want & "]" Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label & " want [" & want & "] got [" & got & "]"
+	End If
+End Sub
+
+Function MakeAdder(ByVal n As Integer)
+	Dim offset As Integer = n
+	Return Function(x) x + offset
+End Function
+
+Sub _Ready()
+	' ── Catch exposes Message / Description / Number ──────────────────
+	Try
+		Dim z As Integer = 0
+		Dim q = 1 / z
+	Catch ex
+		Check "runtime error Message", "Division by zero", ex.Message
+		Check "runtime error Description", "Division by zero", ex.Description
+		Check "runtime error Number", 11, ex.Number
+	End Try
+
+	Try
+		Throw "custom message"
+	Catch ex
+		Check "Throw string Message", "custom message", ex.Message
+		Check "Throw string Number", 5, ex.Number
+	End Try
+
+	Try
+		Throw New Exception("from object")
+	Catch ex
+		Check "Throw New Exception Message", "from object", ex.Message
+		Check "Throw New Exception Number", 5, ex.Number
+	End Try
+
+	Try
+		Err.Raise 1001, "src", "raised"
+	Catch ex
+		Check "Err.Raise Number", 1001, ex.Number
+		Check "Err.Raise Message", "raised", ex.Message
+	End Try
+
+	Dim made = New Exception("hello")
+	Check "New Exception value", "hello", made.Message
+
+	Try
+		Try
+			Throw "inner"
+		Catch ex
+			Throw
+		End Try
+	Catch outer
+		Check "bare Throw rethrows Message", "inner", outer.Message
+		Check "bare Throw rethrows Number", 5, outer.Number
+	End Try
+
+	' ── Lambdas capture enclosing locals by value ─────────────────────
+	Dim add10 = MakeAdder(10)
+	Check "returned lambda capture", 15, add10(5)
+	Dim prefix As String = "item-"
+	Dim fmt = Function(s) prefix & s
+	Check "expression lambda capture", "item-a", fmt("a")
+	Dim scale As Integer = 2
+	Dim blk = Function(x)
+		Dim t = x * scale
+		Return t + 1
+	End Function
+	Check "block lambda capture", 9, blk(4)
+
+	' ── GoSub / Return inside a Sub ──────────────────────────────────
+	Dim k As Integer = 0
+	GoSub Bump
+	GoSub Bump
+	GoSub Bump
+	Check "GoSub returns to caller", 3, k
+
+	' ── Array.Add appends ────────────────────────────────────────────
+	Dim arr = Array()
+	arr.Add 1
+	arr.Add 2
+	arr.Add 3
+	Check "Array.Add count", 3, arr.Count
+	Check "Array.Add last", 3, arr(2)
+
+	' ── For Each over a Collection ───────────────────────────────────
+	Dim c As New Collection
+	c.Add 10, "ten"
+	c.Add 20, "twenty"
+	Dim total As Integer = 0
+	For Each v In c
+		total = total + v
+	Next
+	Check "For Each Collection", 30, total
+	Dim emptyc As New Collection
+	Dim cnt As Integer = 0
+	For Each v In emptyc
+		cnt = cnt + 1
+	Next
+	Check "For Each empty Collection", 0, cnt
+
+	' ── TAU ──────────────────────────────────────────────────────────
+	Check "TAU", "6.283", Format(TAU, "0.000")
+	Check "TAU is 2 * PI", True, Abs(TAU - 2 * PI) < 0.0000001
+	Exit Sub
+Bump:
+	k = k + 1
+	Return
+End Sub

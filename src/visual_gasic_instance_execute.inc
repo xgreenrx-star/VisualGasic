@@ -551,6 +551,10 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                  variables[s->index_variable_name] = Variant();
              }
 
+             if (col.get_type() == Variant::OBJECT) {
+                 VGCollection *vg_coll = Object::cast_to<VGCollection>((Object *)col);
+                 if (vg_coll) col = vg_coll->to_array();
+             }
              // Packed arrays iterate like Arrays — the bytecode VM and the
              // Await continuation already accept them; the tiers must agree.
              if (col.get_type() != Variant::ARRAY && col.get_type() != Variant::DICTIONARY &&
@@ -2676,10 +2680,13 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
         case STMT_RAISE: {
              RaiseStatement* s = (RaiseStatement*)stmt;
              Variant v_code = evaluate_expression(s->error_code);
-             int code = (int)v_code;
-             String msg = "Application error";
+             int code = 0;
+             String msg;
              if (s->message) {
+                 code = (int)v_code;
                  msg = (String)evaluate_expression(s->message);
+             } else {
+                 vg_exception_from_operand(v_code, msg, code);
              }
              raise_error(msg, code);
              break;
@@ -2776,10 +2783,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
             if (!vg_goto_pending() && s->has_catch && error_state.has_error && error_state.mode == ErrorState::NONE) {
                  // Check if we need to capture the exception in a variable
                  if (!s->catch_var_name.is_empty()) {
-                      Dictionary ex;
-                      ex["Description"] = error_state.message;
-                      ex["Number"] = error_state.code;
-                      ex["Source"] = "VisualGasic"; 
+                      Dictionary ex = vg_make_exception(error_state.message, error_state.code);
 					  // Catch declares its variable, even with Option Explicit.
 					  variables[s->catch_var_name] = ex;
                  }
@@ -2848,15 +2852,10 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
         }
         case STMT_GOSUB: {
              GoSubStatement* s = (GoSubStatement*)stmt;
-             if (current_sub && current_sub->label_map.has(s->label_name)) {
-                 // Push current position as return address
-                 // jump_target is the index into the body array
-                 // We need to save where we are and jump
-                 // The outer execution loop uses jump_target to set i
-                 gosub_return_stack.push_back(jump_target + 1); // save next stmt index (will be set by outer loop)
-                 jump_target = (int)current_sub->label_map[s->label_name] - 1;
-             } else {
-                 raise_error("Label not found: " + s->label_name);
+             // Return resumes at the top-level statement after the one holding this GoSub.
+             const int return_index = ast_stmt_index + 1;
+             if (vg_begin_ast_goto(s->label_name, true)) {
+                 gosub_return_stack.push_back(return_index);
              }
              break;
         }

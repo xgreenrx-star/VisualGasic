@@ -620,6 +620,7 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     // calling a sibling/cross-object method) must not clobber the caller's
     // in-progress GoTo/GoSub state.
     int prev_jump = jump_target;
+    int prev_stmt_index = ast_stmt_index;
     int prev_resume_land = resume_land;
     struct VgGotoCallGuard {
         VisualGasicInstance *self;
@@ -656,6 +657,7 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     for (int i = 0; i < method->statements.size(); i++) {
         jump_target = -1;
         if (!vg_goto_adjust(method->statements, i)) break;
+        ast_stmt_index = i;
         execute_statement(method->statements[i]);
         if (vg_goto_pending()) {
             if (!vg_goto_adjust(method->statements, i)) break;
@@ -715,6 +717,7 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     }
 
     jump_target = prev_jump;
+    ast_stmt_index = prev_stmt_index;
     resume_land = prev_resume_land;
     
     // Get return value for functions

@@ -1,6 +1,7 @@
 #include "vg_engine_builtins.h"
 
 #include <godot_cpp/core/math.hpp>
+#include <godot_cpp/core/object.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 
 using namespace godot;
@@ -35,6 +36,7 @@ static Vector<BuiltinEntry> &builtin_entries() {
 	// Same values the AST evaluator returns for bare PI / Math_TAU.
 	// Bytecode was allocating them as empty locals, so -PI negated Nothing.
 	add_float("PI", Math_PI);
+	add_float("TAU", Math_TAU);
 	add_float("Math_TAU", Math_TAU);
 
 	// VB6-style key aliases (mirrors VisualGasicInstance::builtin_constants).
@@ -208,4 +210,65 @@ bool vg_try_engine_builtin_constant(const String &p_name, Variant &r_out) {
 		return true;
 	}
 	return false;
+}
+
+Dictionary vg_make_exception(const String &p_message, int p_number) {
+	Dictionary ex;
+	ex["Message"] = p_message;
+	ex["Description"] = p_message;
+	ex["Number"] = p_number;
+	ex["Source"] = String("VisualGasic");
+	return ex;
+}
+
+void vg_exception_from_operand(const Variant &p_operand, String &r_message, int &r_number) {
+	// VB.NET reports Err.Number 5 for a thrown exception without a VB error number.
+	r_message = String("Application error");
+	r_number = 5;
+	switch (p_operand.get_type()) {
+		case Variant::NIL:
+			return;
+		case Variant::STRING:
+		case Variant::STRING_NAME:
+			r_message = String(p_operand);
+			return;
+		case Variant::INT:
+		case Variant::FLOAT:
+		case Variant::BOOL:
+			r_number = (int)p_operand;
+			return;
+		case Variant::DICTIONARY: {
+			Dictionary d = p_operand;
+			if (d.has("Message") && !String(d["Message"]).is_empty()) {
+				r_message = String(d["Message"]);
+			} else if (d.has("Description") && !String(d["Description"]).is_empty()) {
+				r_message = String(d["Description"]);
+			}
+			if (d.has("Number")) {
+				r_number = (int)d["Number"];
+			}
+			return;
+		}
+		case Variant::OBJECT: {
+			Object *obj = p_operand;
+			if (!obj) {
+				return;
+			}
+			Variant m = obj->get("Message");
+			if (m.get_type() == Variant::NIL || String(m).is_empty()) {
+				m = obj->get("Description");
+			}
+			if (m.get_type() != Variant::NIL && !String(m).is_empty()) {
+				r_message = String(m);
+			}
+			Variant n = obj->get("Number");
+			if (n.get_type() == Variant::INT || n.get_type() == Variant::FLOAT) {
+				r_number = (int)n;
+			}
+			return;
+		}
+		default:
+			r_message = String(p_operand);
+			return;
+	}
 }

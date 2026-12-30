@@ -987,14 +987,14 @@ End Sub
 
 **Key points:**
 - `Try` wraps code that might raise an exception
-- `Catch` handles exceptions (optionally typed, defaults to all)
+- `Catch` handles every error raised in the `Try` block. Use one `Catch` clause per `Try`; an `As` type is accepted but does not filter
+- The caught value exposes `ex.Message`, `ex.Description` and `ex.Number`
 - `Finally` runs regardless of success or failure — use for cleanup
 - `Try`/`Finally` with no `Catch` still runs `Finally`, then the error propagates to the caller
-- Multiple `Catch` blocks handle different exception types
-- Nested `Try/Catch` blocks are allowed for granular error handling
-- `Throw` re-raises the current exception or throws a new one
+- Nested `Try/Catch` blocks are allowed for granular error handling; to branch on the kind of error, test `ex.Number` inside the one `Catch`
+- `Throw "text"` or `Throw New Exception("text")` raises a new error (number 5); a bare `Throw` inside `Catch` re-raises the current one
 
-**For comprehensive examples of nested handlers, multiple catch blocks, and defensive patterns, see** [corpus/01_basics/07_exception_patterns.vg](../corpus/01_basics/07_exception_patterns.vg).
+**For comprehensive examples of nested handlers and defensive patterns, see** [corpus/01_basics/07_exception_patterns.vg](../corpus/01_basics/07_exception_patterns.vg).
 
 ---
 
@@ -8776,6 +8776,15 @@ Reads a JavaScript value by path (e.g. "window.location.href"). Shortcut for JS.
 
 Creates an anonymous function (closure) that can be stored in a variable or passed as an argument. `Fn(params)` is shorthand for `Lambda(params)`. A `Lambda` can be used as a `Connect` handler, either inline or stored in a variable.
 
+A lambda can read module-level variables and the parameters and locals of the procedure that creates it, including after that procedure returns. Locals are captured by value when the lambda is created: later assignments to the outer local are not seen by the lambda, and assignments inside the lambda do not change the outer local.
+
+    Function MakeAdder(n As Integer)
+        Return Fn(x) x + n
+    End Function
+
+    Dim add10 = MakeAdder(10)
+    Print add10(5)  ' 15
+
 **Example**
 
     Dim double As Function = Lambda(x) x * 2
@@ -13323,12 +13332,13 @@ Part of the If statement. Follows the condition and precedes the code to execute
 
 **Syntax**
 
-    Throw exceptionObject
     Throw "error message"
+    Throw New Exception("error message")
+    Throw
 
 **Description**
 
-Raises an exception. Can throw a string message or an Exception object.
+Raises an exception. `Throw "text"` and `Throw New Exception("text")` raise error number 5 with that text as `Message` / `Description`. An object or Dictionary with `Message`, `Description` or `Number` members supplies those values. A bare `Throw` inside a `Catch` block re-raises the error being handled (the values in `Err.Number` / `Err.Description`). To raise a specific error number, use `Err.Raise number, source, description`.
 
 **Example**
 
@@ -13448,6 +13458,8 @@ Boolean literal representing a true/on state.
 **Description**
 
 Structured exception handling. Code in Try is protected; if an error occurs, execution jumps to Catch. Finally always executes.
+
+A `Try` block takes one `Catch` clause, which receives every error; an `As` type on it is accepted but not used for filtering. The caught value exposes `Message`, `Description` (the same text) and `Number`, and `Err.Number` / `Err.Description` hold the same values inside the `Catch` block.
 
 **Example**
 

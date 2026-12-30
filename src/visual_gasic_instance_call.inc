@@ -263,6 +263,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
     // Save Context
     SubDefinition* prev_sub = current_sub;
     int prev_jump = jump_target;
+    int prev_stmt_index = ast_stmt_index;
     struct VgGotoCallGuard {
         VisualGasicInstance *self;
         bool active;
@@ -868,6 +869,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
         for (int i = 0; i < func->statements.size(); i++) {
             jump_target = -1;
             if (!vg_goto_adjust(func->statements, i)) break;
+            ast_stmt_index = i;
             execute_statement(func->statements[i]);
             if (vg_goto_pending()) {
                 if (!vg_goto_adjust(func->statements, i)) break;
@@ -979,6 +981,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
     // Restore
     current_sub = prev_sub;
     jump_target = prev_jump;
+    ast_stmt_index = prev_stmt_index;
     // VB6-style error propagation: if there's an unhandled runtime error
     // (mode == NONE means no On Error handler caught it), propagate it to
     // the caller so its own On Error handler gets a chance.  If no handler
@@ -3462,8 +3465,18 @@ Variant VisualGasicInstance::invoke_lambda(const Dictionary& lambda_dict, const 
     LambdaNode* lam = (LambdaNode*)(uint64_t)lambda_dict["__vg_ast_ptr"];
     if (!lam) return Variant();
 
-    // Save and bind parameters
+    // Save and bind captured locals, then parameters
     HashMap<String, Variant> saved_vars;
+    Array capture_names;
+    if (lambda_dict.has("__vg_captures")) {
+        Dictionary captures = lambda_dict["__vg_captures"];
+        capture_names = captures.keys();
+        for (int i = 0; i < capture_names.size(); i++) {
+            String cname = capture_names[i];
+            if (variables.has(cname)) saved_vars[cname] = variables[cname];
+            variables[cname] = captures[capture_names[i]];
+        }
+    }
     Array param_names = lambda_dict["__vg_params"];
     for (int i = 0; i < param_names.size(); i++) {
         String pname = param_names[i];
@@ -3520,6 +3533,14 @@ Variant VisualGasicInstance::invoke_lambda(const Dictionary& lambda_dict, const 
             variables[pname] = saved_vars[pname];
         } else {
             variables.erase(pname);
+        }
+    }
+    for (int i = 0; i < capture_names.size(); i++) {
+        String cname = capture_names[i];
+        if (saved_vars.has(cname)) {
+            variables[cname] = saved_vars[cname];
+        } else {
+            variables.erase(cname);
         }
     }
     return lambda_result;

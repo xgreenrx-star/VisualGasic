@@ -1,4 +1,6 @@
 #include "visual_gasic_instance.h"
+#include "vg_engine_builtins.h"
+#include "visual_gasic_collection.h"
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/scene_tree_timer.hpp>
@@ -538,9 +540,7 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 			}
 			if (frame.phase == 1 && !vg_goto_pending() && error_state.has_error && error_state.mode == ErrorState::NONE) {
 				if (!s->catch_var_name.is_empty()) {
-					Dictionary exception;
-					exception["Description"] = error_state.message; exception["Number"] = error_state.code;
-					exception["Source"] = "VisualGasic";
+					Dictionary exception = vg_make_exception(error_state.message, error_state.code);
 					variables[s->catch_var_name] = exception;
 				}
 				error_state.has_error = false;
@@ -617,6 +617,10 @@ void VisualGasicInstance::run_ast_coroutine(AstCoroutine &coroutine) {
 			auto *s = static_cast<ForEachStatement *>(control);
 			if (frame.phase == 0) {
 				Variant collection = evaluate_expression(s->collection);
+				if (collection.get_type() == Variant::OBJECT) {
+					VGCollection *vg_coll = Object::cast_to<VGCollection>((Object *)collection);
+					if (vg_coll) collection = vg_coll->to_array();
+				}
 				if (collection.get_type() == Variant::ARRAY || Variant::can_convert(collection.get_type(), Variant::ARRAY)) frame.items = collection;
 				else if (collection.get_type() == Variant::DICTIONARY) frame.items = Dictionary(collection).keys();
 				else if (collection.get_type() == Variant::STRING) {

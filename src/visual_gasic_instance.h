@@ -849,6 +849,7 @@ private:
         return b && *b;
     }
     int jump_target;
+    int ast_stmt_index = -1; // top-level statement running in the current Sub (GoSub return point)
     // AST GoTo. A pending jump unwinds statement lists until the label's
     // list, running Finally for each Try/Catch frame it leaves.
     bool goto_active = false;

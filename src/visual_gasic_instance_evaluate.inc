@@ -119,6 +119,10 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
             }
             return instantiate_class(n->class_name, args_arr);
         }
+        if (n->class_name.nocasecmp_to("Exception") == 0) {
+            String ex_msg = n->args.size() > 0 ? String(evaluate_expression(n->args[0])) : String("Application error");
+            return vg_make_exception(ex_msg, 5);
+        }
 
         // VB6-friendly aliases for system classes (v2.9.0)
         {
@@ -261,6 +265,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         }
         // PI and E as standalone constants
         if (name.nocasecmp_to("PI") == 0) return Math_PI;
+        if (name.nocasecmp_to("TAU") == 0 && !variables.has(name)) return Math_TAU;
         if (name.nocasecmp_to("E") == 0 && !variables.has("E") && !variables.has("e")) return Math_E;
         
         if (name.nocasecmp_to("FreeFile") == 0) {
@@ -1083,6 +1088,17 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         }
         lambda_obj["__vg_params"] = param_names;
         lambda_obj["__vg_ast_ptr"] = (uint64_t)lam;
+        // Snapshot the enclosing procedure's locals so the lambda still sees
+        // them after that procedure returns (matches the bytecode compiler).
+        if (current_sub && current_sub->name != "__lambda") {
+            const Vector<String> &sub_locals = get_ast_await_info(current_sub).locals;
+            Dictionary captures;
+            for (const String &lname : sub_locals) {
+                if (lname == current_sub->name || param_names.has(lname) || captures.has(lname)) continue;
+                if (variables.has(lname)) captures[lname] = variables[lname];
+            }
+            if (!captures.is_empty()) lambda_obj["__vg_captures"] = captures;
+        }
         return lambda_obj;
     }
 

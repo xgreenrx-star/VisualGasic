@@ -6694,8 +6694,27 @@ TryStatement* VisualGasicParser::parse_try() {
 }
 
 RaiseStatement* VisualGasicParser::parse_raise() {
+    bool is_throw = String(peek().value).nocasecmp_to("throw") == 0;
     advance(); // Eat Raise
     RaiseStatement* s = static_cast<RaiseStatement*>(register_node(new RaiseStatement()));
+
+    // Bare `Throw` re-raises the error held in Err (the one being handled in a Catch).
+    if (is_throw && (check(VisualGasicTokenizer::TOKEN_NEWLINE) || check(VisualGasicTokenizer::TOKEN_EOF) ||
+            check(VisualGasicTokenizer::TOKEN_COLON))) {
+        VariableNode* err_number_base = new VariableNode();
+        err_number_base->name = "Err";
+        MemberAccessNode* err_number = new MemberAccessNode();
+        err_number->base_object = err_number_base;
+        err_number->member_name = "Number";
+        VariableNode* err_desc_base = new VariableNode();
+        err_desc_base->name = "Err";
+        MemberAccessNode* err_desc = new MemberAccessNode();
+        err_desc->base_object = err_desc_base;
+        err_desc->member_name = "Description";
+        s->error_code = err_number;
+        s->message = err_desc;
+        return s;
+    }
     
     {
         ExpressionNode* _tmp = parse_expression();

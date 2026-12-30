@@ -45,6 +45,7 @@
 #include "vg_connect.h"
 #include "vg_autoloads.h"
 #include "vg_engine_builtins.h"
+#include "visual_gasic_collection.h"
 #include "visual_gasic_debugger.h"
 #include "visual_gasic_profiler.h"
 #include "visual_gasic_timer.h"

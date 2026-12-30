@@ -3449,7 +3449,7 @@ End Sub
 | `randf_range(a, b)`    | `RandfRange(a, b)`     |
 | `sin(x)` / `cos(x)`    | `Sin(x)` / `Cos(x)`    |
 | `PI`                   | `PI`                   |
-| `TAU`                  | `2 * PI` (`TAU` is not defined) |
+| `TAU`                  | `TAU`                  |
 | `is_zero_approx(x)`    | `is_zero_approx(x)`    |
 | `move_toward(a, b, d)` | `MoveToward(a, b, d)`  |
 | `exp(x)`               | `exp(x)`               |
@@ -3550,7 +3550,7 @@ GetNode("AnimationPlayer").speed_scale = 0.0
 | **For loop**       | `for i in range(n):`                  | `For i = 0 To n - 1`                         |
 | **For each**       | `for item in array:`                  | `For Each item In array`                     |
 | **Match/Select**   | `match value:`                        | `Select Case value`                          |
-| **Lambda**         | `func(x): return x * 2`               | `Fn(x) x * 2` (no local-variable capture)    |
+| **Lambda**         | `func(x): return x * 2`               | `Fn(x) x * 2` (captures locals by value)     |
 | **File extension** | `.gd`                                 | `.vg`                                        |
 
 
@@ -4132,7 +4132,7 @@ Nodes you create at runtime, and custom signals, still need `Connect`.
 | ----------------------- | --------------------------------------- | --------------------------- |
 | Select Case ranges      | `Case 1 To 10`                          | No range patterns           |
 | With blocks             | `With obj : .X = 1 : End With`          | ❌                           |
-| GoTo                    | `GoTo label` (`GoSub` does not work yet) | ❌                          |
+| GoTo / GoSub            | `GoTo label` / `GoSub label` ... `Return` | ❌                        |
 | On Error handling       | `On Error GoTo` / `On Error Resume Next` | ❌                          |
 | Structured exceptions   | `Try` / `Catch` / `Finally`             | ❌                           |
 | ReDim Preserve          | `ReDim Preserve arr(n)`                 | `Array.resize()`            |
@@ -4632,7 +4632,8 @@ VisualGasic supports `Try` / `Catch` / `Finally` for VG runtime errors, alongsid
 Current limitations:
 
 - A `Try` block takes **one** `Catch` clause. Multiple or typed `Catch` blocks do not work, and `As SomeException` is ignored.
-- Use `ex.Number` and `ex.Description` (or `Err.Number` / `Err.Description`); `ex.Message` is empty.
+- The caught value exposes `ex.Message`, `ex.Description` (same text) and `ex.Number`. `Err.Number` / `Err.Description` hold the same values.
+- `Throw "text"` and `Throw New Exception("text")` raise error number 5 with that message. `Err.Raise n, source, text` keeps its own number.
 - Many Godot API calls report failure through a return value instead of raising an error, so check the result.
 
 ### Basic Try/Catch
@@ -4740,9 +4741,23 @@ Sub LambdaBasics()
 End Sub
 ```
 
-> **Limitation:** lambdas do not capture local variables, and referring to a
-> module-level variable directly inside a `Filter` lambda can crash. Pass such
-> values through a named `Function` instead, as below.
+Lambdas can read the parameters and locals of the procedure that creates them,
+as well as module-level variables. Locals are captured **by value** when the
+lambda is created: later assignments to the local do not change what the
+lambda sees, and assignments inside the lambda do not change the outer local.
+
+```vb
+Function MakeAdder(n As Integer)
+    Return Fn(x) x + n
+End Function
+
+Sub CaptureExample()
+    Dim limit As Integer = 3
+    Dim big = Filter(Array(1, 2, 3, 4, 5), Fn(x) x > limit)
+    Print big.Count            ' 2
+    Print MakeAdder(10)(5)     ' 15
+End Sub
+```
 
 
 

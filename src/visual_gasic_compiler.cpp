@@ -12495,8 +12495,16 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             String key = s->name.to_lower();
             if (goto_forward_jumps.has(key)) {
                 const Vector<int> &jumps = goto_forward_jumps[key];
+                const int label_pos = current_chunk->code.size();
                 for (int i = 0; i < jumps.size(); i++) {
-                    patch_jump(jumps[i]);
+                    const int site = jumps[i];
+                    if (site > 0 && current_chunk->code[site - 1] == OP_GOSUB) {
+                        // OP_GOSUB takes an absolute target, unlike the relative OP_JUMP.
+                        current_chunk->code.write[site] = (label_pos >> 8) & 0xFF;
+                        current_chunk->code.write[site + 1] = label_pos & 0xFF;
+                    } else {
+                        patch_jump(site);
+                    }
                 }
                 goto_forward_jumps.erase(key);
             }
@@ -12625,7 +12633,8 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             if (s->msg) {
                 compile_expression(s->msg);
             } else {
-                emit_constant(String("Application error"));
+                // OP_THROW derives the message and number from the operand.
+                emit_byte(OP_NIL);
             }
             emit_byte(OP_THROW);
             break;
@@ -14191,6 +14200,46 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
             lambda_obj["__vg_params"] = param_names;
             lambda_obj["__vg_ast_ptr"] = (uint64_t)lam;
             emit_constant(Variant(lambda_obj));
+
+            // Lambda bodies run in the AST evaluator, which cannot see VM local
+            // slots. Snapshot the enclosing locals the body reads.
+            HashSet<String> saved_used = used_vars;
+            used_vars.clear();
+            collect_used_vars_expr(lam);
+            HashSet<String> body_names = used_vars;
+            used_vars = saved_used;
+            for (const String &name : body_names) {
+                used_vars.insert(name);
+            }
+            HashSet<String> param_keys;
+            for (int i = 0; i < lam->parameters.size(); i++) {
+                param_keys.insert(lam->parameters[i].name.to_lower());
+            }
+            int captured = 0;
+            for (const String &key : body_names) {
+                if (param_keys.has(key) || non_local_names.has(key)) continue;
+                int frame = 0;
+                int offset = 0;
+                if (lookup_block_local(key, frame, offset)) {
+                    emit_constant(Variant(key));
+                    emit_byte(OP_GET_BLOCK_LOCAL);
+                    emit_byte((uint8_t)frame);
+                    emit_byte((uint8_t)offset);
+                } else if (local_slots.has(key) && local_slots[key] >= 0 && local_slots[key] <= 255) {
+                    emit_constant(Variant(key));
+                    emit_bytes(OP_GET_LOCAL, (uint8_t)local_slots[key]);
+                } else {
+                    continue;
+                }
+                captured++;
+                if (captured >= 100) break;
+            }
+            if (captured > 0) {
+                int bind_idx = current_chunk->add_constant(String("__vg_bind_lambda"));
+                emit_byte(OP_CALL);
+                emit_const_index(bind_idx);
+                emit_byte((uint8_t)(1 + captured * 2));
+            }
             break;
         }
         default:

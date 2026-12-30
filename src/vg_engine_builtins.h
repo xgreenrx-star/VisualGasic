@@ -17,4 +17,9 @@ inline bool vg_has_engine_builtin_constant(const String &p_name) {
 	return vg_try_engine_builtin_constant(p_name, ignored);
 }
 
+// Exception objects: Catch variables, New Exception(msg), and Throw operands.
+Dictionary vg_make_exception(const String &p_message, int p_number);
+// Message and number for a Throw/Raise operand given without an explicit message.
+void vg_exception_from_operand(const Variant &p_operand, String &r_message, int &r_number);
+
 #endif

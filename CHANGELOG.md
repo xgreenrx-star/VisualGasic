@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Godot's **Attach Script** dialog accepts `.vg` paths. VisualGasic now reports `vg` as a recognized script extension; before, the dialog showed "Invalid extension" and new scripts had to be created outside Godot.
+- A `Catch` variable exposes `Message`, `Description` and `Number`. Before, `ex.Message` was empty.
+- `Throw "text"` and `Throw New Exception("text")` raise error 5 with that text. `New Exception(msg)` returns an exception value, and a bare `Throw` inside `Catch` re-raises the current error. Before, the thrown text did not reach `ex.Message`, and a bare `Throw` was a parse error.
+- Lambdas capture the parameters and locals of the procedure that creates them, by value, so a lambda returned from a function still sees them.
+- `GoSub` returns to the statement after the call. Before, the bytecode VM jumped to the wrong offset and the AST interpreter stopped the Sub.
+- `Array.Add` appends, like `Append` / `push_back`.
+- `For Each` over a `Collection` visits its items. Before, the loop body did not run.
+- `TAU` (2 × `PI`) is a built-in constant. A local named `tau` still shadows it.
+- Fixture: `test_runtime_fixes_exceptions_lambdas.vg`.
 
 ## [5.8.2-beta.3] - 2026-12-29
 

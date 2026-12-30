@@ -1297,6 +1297,17 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (VGGodotOwnerBuiltins::try_call(instance, p_method, p_args, r_handled, _owner_ret)) {
         return _owner_ret;
     }
+    if (p_method == "__vg_bind_lambda" && p_args.size() >= 1 && p_args[0].get_type() == Variant::DICTIONARY) {
+        // Compiler-emitted: (lambda, name1, value1, ...) -> lambda with captured locals.
+        r_handled = true;
+        Dictionary lam = ((Dictionary)p_args[0]).duplicate();
+        Dictionary captures;
+        for (int i = 1; i + 1 < p_args.size(); i += 2) {
+            captures[p_args[i]] = p_args[i + 1];
+        }
+        lam["__vg_captures"] = captures;
+        return lam;
+    }
     if (p_method.nocasecmp_to("Connect") == 0) {
         r_handled = true;
         return VisualGasicConnect::builtin_connect(instance, p_args);
@@ -8177,7 +8188,8 @@ static bool try_call_godot_variant_method(Variant &p_base, const String &p_metho
 }
 
 static bool call_array_instance_method(Array &arr, const String &p_method, const Array &p_args, Variant &r_ret) {
-    if (p_method.nocasecmp_to("append") == 0 || p_method.nocasecmp_to("push_back") == 0) {
+    if (p_method.nocasecmp_to("append") == 0 || p_method.nocasecmp_to("push_back") == 0 ||
+            p_method.nocasecmp_to("Add") == 0) {
         if (p_args.size() >= 1) {
             arr.append(p_args[0]);
         }
