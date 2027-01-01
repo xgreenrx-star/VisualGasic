@@ -521,6 +521,17 @@ public:
         }
         return (double)v;
     }
+    // VB6 CBool: "False", "No", a zero number and an empty string are False.
+    static inline bool vb_to_bool(const Variant &v) {
+        if (v.get_type() != Variant::STRING) return v.booleanize();
+        const String s = String(v).strip_edges();
+        if (s.is_empty()) return false;
+        if (s.is_valid_int()) return s.to_int() != 0;
+        if (s.is_valid_float()) return s.to_float() != 0.0;
+        int64_t radix = 0;
+        if (vb_parse_radix_string(s, radix)) return radix != 0;
+        return s.nocasecmp_to("false") != 0 && s.nocasecmp_to("no") != 0;
+    }
     static inline Variant vb_to_integer(const Variant &v) {
         switch (v.get_type()) {
             case Variant::INT: return v;

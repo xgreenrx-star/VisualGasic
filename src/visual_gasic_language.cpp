@@ -2319,7 +2319,7 @@ static const VGBuiltinDoc VG_BUILTIN_DOCS[] = {
       "[b]Syntax[/b]\nCBool(expr)\n\n"
       "[b]Description[/b]\n"
       "Converts an expression to a Boolean value. "
-      "Zero (0) and empty string convert to False; all other values convert to True.\n\n"
+      "Zero (0), empty string, \"False\", \"No\" and \"0\" convert to False; other values convert to True.\n\n"
       "[b]Example[/b]\n"
       "[codeblock lang=vgbasic]"
       "Print CBool(0)       ' False\n"
@@ -2327,6 +2327,7 @@ static const VGBuiltinDoc VG_BUILTIN_DOCS[] = {
       "Print CBool(-1)      ' True\n"
       "Print CBool(\"\")     ' False\n"
       "Print CBool(\"Yes\")  ' True\n"
+      "Print CBool(\"False\") ' False\n"
       "[/codeblock]\n"
       "[b]See Also[/b]\nCInt, CStr, IsNumeric" },
 

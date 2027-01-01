@@ -1,0 +1,53 @@
+' Test: Val reads the leading number; strings convert to Boolean like CBool
+Attribute VB_Name = "TestValCBool"
+
+Dim moduleFlag As Boolean
+
+Sub Check(label As String, ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function IsFalse(b As Boolean) As Boolean
+	IsFalse = (TypeName(b) = "Boolean") And (b = False)
+End Function
+
+Sub _Ready()
+	Check("val_prefix", Val("42 cats") = 42)
+	Check("val_decimal_prefix", Val("3.14 extra") = 3.14)
+	Check("val_signs", Val("-7px") = -7 And Val("+.5x") = 0.5)
+	Check("val_leading_space", Val("  12") = 12)
+	Check("val_exponent", Val("1e3!") = 1000 And Val("2e") = 2)
+	Check("val_second_dot", Val("1.2.3") = 1.2)
+	Check("val_radix_prefix", Val("&HFF cats") = 255 And Val("&O178") = 15 And Val("&H1F&") = 31)
+	Check("val_no_number", Val("cats 42") = 0 And Val("") = 0 And Val("-") = 0 And Val(".") = 0)
+	Check("val_full_number", Val("123.45") = 123.45)
+
+	Check("cbool_false_text", CBool("false") = False And CBool("FALSE") = False And CBool(" False ") = False)
+	Check("cbool_no_zero_empty", CBool("no") = False And CBool("0") = False And CBool("0.0") = False And CBool("") = False)
+	Check("cbool_radix_zero", CBool("&H0") = False And CBool("&H1") = True)
+	Check("cbool_true", CBool("true") And CBool("Yes") And CBool("1") And CBool(-1))
+
+	Dim text As String = "False"
+	Dim fromDim As Boolean = text
+	Check("dim_boolean", TypeName(fromDim) = "Boolean" And fromDim = False)
+	Dim assigned As Boolean
+	assigned = text
+	Check("assign_boolean", TypeName(assigned) = "Boolean" And assigned = False)
+	assigned = "yes"
+	Check("assign_true_text", TypeName(assigned) = "Boolean" And assigned = True)
+	moduleFlag = text
+	Check("module_boolean", TypeName(moduleFlag) = "Boolean" And moduleFlag = False)
+	Check("param_boolean", IsFalse(text))
+	If True Then
+		Dim inBlock As Boolean = text
+		Check("block_dim_boolean", TypeName(inBlock) = "Boolean" And inBlock = False)
+		inBlock = "true"
+		Check("block_assign_boolean", TypeName(inBlock) = "Boolean" And inBlock = True)
+	End If
+
+	Print "TEST_COMPLETE"
+End Sub

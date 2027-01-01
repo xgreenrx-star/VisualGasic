@@ -910,7 +910,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                  if (type_name == "long" || type_name == "longlong") return (int64_t)val;
                  if (type_name == "float" || type_name == "double" || type_name == "single") return (double)val;
                  if (type_name == "string") return String(val);
-                 if (type_name == "boolean" || type_name == "bool") return (bool)val;
+                 if (type_name == "boolean" || type_name == "bool") return vb_to_bool(val);
                  return val; 
              }
             if (func_name == "CInt" && call_args.size() == 1) return VisualGasicBuiltins::builtin_cint(call_args[0], this);
@@ -1772,7 +1772,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         }
         if (call->method_name.nocasecmp_to("CInt") == 0 && call_args.size() == 1) return VisualGasicBuiltins::builtin_cint(call_args[0], this);
         if (call->method_name.nocasecmp_to("CDbl") == 0 && call_args.size() == 1) return vb_to_double(call_args[0]);
-        if (call->method_name.nocasecmp_to("CBool") == 0 && call_args.size() == 1) return (bool)call_args[0];
+        if (call->method_name.nocasecmp_to("CBool") == 0 && call_args.size() == 1) return vb_to_bool(call_args[0]);
 
         // --- GAP FILLERS ---
         if (call->method_name.nocasecmp_to("Lerp") == 0 && call_args.size() == 3) {

@@ -344,7 +344,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                          if (t == "integer" || t == "long" || t == "longlong") val = vb_to_integer(val);
                          else if (t == "single" || t == "double") val = vb_to_double(val);
                          else if (t == "string") val = (String)val;
-                         else if (t == "boolean") val = (bool)val;
+                         else if (t == "boolean") val = vb_to_bool(val);
                      }
                      // Generics Phase 1: set element_type on Collection(Of T) instances
                      if (!s->generic_type_param.is_empty() && val.get_type() == Variant::OBJECT) {

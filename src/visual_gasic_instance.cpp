@@ -2494,7 +2494,7 @@ Variant VisualGasicInstance::coerce_to_type(const Variant &val, const String &ty
     } else if (tl == "string") {
         return Variant(vb_display_string(val));
     } else if (tl == "boolean" || tl == "bool") {
-        return Variant(val.booleanize());
+        return Variant(vb_to_bool(val));
     }
     return val; // unknown type, pass through
 }

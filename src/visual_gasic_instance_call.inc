@@ -571,7 +571,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                         break;
                     case 4:
                         if (st == Variant::BOOL) _fast_args.construct_copy(i, src);
-                        else _fast_args.construct_copy(i, Variant((bool)src));
+                        else _fast_args.construct_copy(i, Variant(vb_to_bool(src)));
                         break;
                     default:   // 0/6 = no coercion
                         if (st == Variant::DICTIONARY && !params_r[i].is_by_ref) _fast_args.construct_copy(i, copy_if_record(src));
@@ -588,7 +588,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                     if (t == "integer" || t == "long") val = vb_to_integer(val);
                     else if (t == "single" || t == "double") val = vb_to_double(val);
                     else if (t == "string") val = vb_display_string(val);
-                    else if (t == "boolean") val = (bool)val;
+                    else if (t == "boolean") val = vb_to_bool(val);
                 }
                 if (!param.is_by_ref) val = copy_if_record(val);
                 _fast_args.construct_move(i, std::move(val));
@@ -649,7 +649,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                         case 1: val = vb_to_integer(val); break;
                         case 2: val = vb_to_double(val);  break;
                         case 3: val = vb_display_string(val);  break;
-                        case 4: val = (bool)val;    break;
+                        case 4: val = vb_to_bool(val);  break;
                         default: break;
                     }
                 } else if (!param.type_hint.is_empty()) {
@@ -657,7 +657,7 @@ Variant VisualGasicInstance::call_internal(const String& p_method, const Variant
                     if (t == "integer" || t == "long") val = vb_to_integer(val);
                     else if (t == "single" || t == "double") val = vb_to_double(val);
                     else if (t == "string") val = vb_display_string(val);
-                    else if (t == "boolean") val = (bool)val;
+                    else if (t == "boolean") val = vb_to_bool(val);
                 }
                 if (!param.is_by_ref) val = copy_if_record(val);
                 variables[param.name] = val;
@@ -2976,7 +2976,7 @@ void VisualGasicInstance::assign_variable(const String& name, Variant val) {
              } else if (target_type == Variant::STRING) {
                  variables[name] = vb_display_string(val);
              } else if (target_type == Variant::BOOL) {
-                 variables[name] = (source_type == Variant::NIL) ? Variant(false) : Variant((bool)val);
+                 variables[name] = (source_type == Variant::NIL) ? Variant(false) : Variant(vb_to_bool(val));
              }
          } else {
              variables[name] = val;

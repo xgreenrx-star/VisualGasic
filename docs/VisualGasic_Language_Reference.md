@@ -5038,7 +5038,7 @@ Changes the current game scene to the specified .tscn file.
 
 **Description**
 
-Converts an expression to `True` or `False`. Zero (`0`), empty strings, and the string `"false"` (case-insensitive) convert to `False`. Non-zero numbers and non-empty strings convert to `True`.
+Converts an expression to `True` or `False`. Zero (`0`), empty strings, and the strings `"false"`, `"no"` and `"0"` (case-insensitive) convert to `False`. Other non-zero numbers and non-empty strings convert to `True`. Assigning a string to a variable or parameter declared `As Boolean` converts it the same way.
 
 **Example**
 
@@ -13664,7 +13664,7 @@ End Try
 
 **Description**
 
-Converts the numeric portion of a string to a number. A string in literal radix form (`&H` hex, `&O` octal, `&B` binary) converts like the matching literal, so `Val("&HFF")` is 255. `CInt`, `CLng`, `CDbl`, `CSng`, `IsNumeric` and assignment to a numeric variable accept the same strings.
+Converts the leading numeric part of a string to a number. It skips leading spaces, stops at the first character that cannot be part of the number, and returns 0 if the string does not start with one. A string in literal radix form (`&H` hex, `&O` octal, `&B` binary) converts like the matching literal, so `Val("&HFF")` is 255. `CInt`, `CLng`, `CDbl`, `CSng`, `IsNumeric` and assignment to a numeric variable accept the same strings.
 
 **Example**
 

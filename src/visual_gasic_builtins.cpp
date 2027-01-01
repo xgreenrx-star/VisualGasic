@@ -453,14 +453,38 @@ Variant builtin_csng(const Variant &v, VisualGasicInstance *instance) {
 }
 
 Variant builtin_cbool(const Variant &v) {
-    if (v.get_type() == Variant::STRING) {
-        String s = String(v).strip_edges();
-        if (s.is_empty()) return false;
-        if (s.is_valid_int()) return s.to_int() != 0;
-        if (s.is_valid_float()) return s.to_float() != 0.0;
-        return s.nocasecmp_to("false") != 0 && s.nocasecmp_to("no") != 0 && s != "0";
+    return VisualGasicInstance::vb_to_bool(v);
+}
+
+// VB6 Val: the leading number in the text, or 0 when it does not start with one.
+static double _vg_val(const String &text) {
+    const String s = text.strip_edges(true, false);
+    const int len = s.length();
+    if (len > 2 && s[0] == '&') {
+        int64_t value = 0;
+        int64_t digit = 0;
+        int end = 2;
+        while (end < len && VisualGasicInstance::vb_parse_radix_string(s.substr(0, 2) + s.substr(end, 1), digit)) end++;
+        return VisualGasicInstance::vb_parse_radix_string(s.substr(0, end), value) ? (double)value : 0.0;
     }
-    return (bool)v;
+    auto is_digit_at = [&](int i) { return i < len && s[i] >= '0' && s[i] <= '9'; };
+    auto is_sign_at = [&](int i) { return i < len && (s[i] == '+' || s[i] == '-'); };
+    int end = is_sign_at(0) ? 1 : 0;
+    int digits = 0;
+    while (is_digit_at(end)) { end++; digits++; }
+    if (end < len && s[end] == '.') {
+        end++;
+        while (is_digit_at(end)) { end++; digits++; }
+    }
+    if (digits == 0) return 0.0;
+    if (end < len && (s[end] == 'e' || s[end] == 'E')) {
+        int exponent = is_sign_at(end + 1) ? end + 2 : end + 1;
+        if (is_digit_at(exponent)) {
+            while (is_digit_at(exponent)) exponent++;
+            end = exponent;
+        }
+    }
+    return s.substr(0, end).to_float();
 }
 
 Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String &p_method, const Array &p_args, bool &r_handled);
@@ -946,7 +970,7 @@ Variant call_builtin_expr(VisualGasicInstance *instance, CallExpression *call, c
     if (name.nocasecmp_to("CBool") == 0 && args.size() == 1) { r_handled = true; return builtin_cbool(args[0]); }
     if (METHOD_IS("deg2rad") && args.size() == 1) { r_handled = true; return Math::deg_to_rad((float)(double)args[0]); }
     if (METHOD_IS("rad2deg") && args.size() == 1) { r_handled = true; return Math::rad_to_deg((float)(double)args[0]); }
-    if (name == "Val" && args.size() == 1) { r_handled = true; String s = args[0]; if (s.is_valid_float()) return s.to_float(); if (s.is_valid_int()) return s.to_int(); int64_t radix = 0; if (VisualGasicInstance::vb_parse_radix_string(s, radix)) return (double)radix; return 0.0; }
+    if (name == "Val" && args.size() == 1) { r_handled = true; return _vg_val(args[0]); }
     if (METHOD_IS("strcomp") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int mode = (args.size() >= 3) ? (int)args[2] : 0; int cmp = (mode == 1) ? s1.nocasecmp_to(s2) : s1.casecmp_to(s2); if (cmp < 0) return (int64_t)-1; if (cmp > 0) return (int64_t)1; return (int64_t)0; }
     if (METHOD_IS("instr") && args.size() >= 2) { r_handled = true; if (args.size() == 2) { String s1 = args[0]; String s2 = args[1]; int pos = s1.find(s2); if (pos==-1) return 0; return pos+1; } else { int start = (int)args[0]; String s1 = args[1]; String s2 = args[2]; if (start < 1) start = 1; if (start > s1.length()) return 0; int pos = s1.find(s2, start - 1); if (pos==-1) return 0; return pos+1; } }
     if (METHOD_IS("instrrev") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int start = (args.size() >= 3) ? (int)args[2] - 1 : s1.length() - 1; if (start < 0 || start >= s1.length()) start = s1.length() - 1; int pos = s1.rfind(s2, start); if (pos == -1) return 0; return pos + 1; }
@@ -4364,7 +4388,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (METHOD_IS("string") && args.size() == 2) { r_handled = true; int n=(int)args[0]; String char_str = String(args[1]); String s=""; if (char_str.length()>0){ String c = char_str.substr(0,1); for(int i=0;i<n;i++) s+=c;} return s; }
     if (METHOD_IS("str") && args.size() == 1) { r_handled = true; return variant_to_cstr(args[0]); }
     if (METHOD_IS("cstr") && args.size() == 1) { r_handled = true; return variant_to_cstr(args[0]); }
-    if (METHOD_IS("val") && args.size() == 1) { r_handled = true; String s = args[0]; if (s.is_valid_float()) return s.to_float(); if (s.is_valid_int()) return s.to_int(); int64_t radix = 0; if (VisualGasicInstance::vb_parse_radix_string(s, radix)) return (double)radix; return 0.0; }
+    if (METHOD_IS("val") && args.size() == 1) { r_handled = true; return _vg_val(args[0]); }
     if (METHOD_IS("strcomp") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int mode = (args.size() >= 3) ? (int)args[2] : 0; int cmp = (mode == 1) ? s1.nocasecmp_to(s2) : s1.casecmp_to(s2); if (cmp < 0) return (int64_t)-1; if (cmp > 0) return (int64_t)1; return (int64_t)0; }
     if (METHOD_IS("instr") && args.size() >= 2) { r_handled = true; if (args.size() == 2) { String s1 = args[0]; String s2 = args[1]; int pos = s1.find(s2); if (pos==-1) return 0; return pos+1; } else { int start = (int)args[0]; String s1 = args[1]; String s2 = args[2]; if (start < 1) start = 1; if (start > s1.length()) return 0; int pos = s1.find(s2, start - 1); if (pos==-1) return 0; return pos+1; } }
     if (METHOD_IS("instrrev") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int start = (args.size() >= 3) ? (int)args[2] - 1 : s1.length() - 1; if (start < 0 || start >= s1.length()) start = s1.length() - 1; int pos = s1.rfind(s2, start); if (pos == -1) return 0; return pos + 1; }
@@ -4448,7 +4472,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (METHOD_IS("clnglng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
     if (METHOD_IS("csng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_double(args[0]); }
     if (METHOD_IS("cdbl") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_double(args[0]); }
-    if (METHOD_IS("cbool") && args.size() == 1) { r_handled = true; return (bool)args[0]; }
+    if (METHOD_IS("cbool") && args.size() == 1) { r_handled = true; return builtin_cbool(args[0]); }
     if (METHOD_IS("cbyte") && args.size() == 1) { r_handled = true; int64_t v = args[0].get_type() == Variant::STRING ? (int64_t)VisualGasicInstance::vb_to_double(args[0]) : (int64_t)args[0]; if (v < 0) v = 0; if (v > 255) v = 255; return v; }
     if (METHOD_IS("cdate") && args.size() == 1) {
         r_handled = true;

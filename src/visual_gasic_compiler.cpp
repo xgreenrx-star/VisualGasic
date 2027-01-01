@@ -745,6 +745,7 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
     declared_int_vars.clear();
     declared_float_vars.clear();
     declared_string_vars.clear();
+    declared_bool_vars.clear();
     pending_vector_draw_skip = 0;
     non_local_names.clear();
     used_vars.clear();
@@ -981,6 +982,7 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
         if (scalar_param && vg_is_integer_type_name(t)) declared_int_vars.insert(pkey);
         if (scalar_param && (t == "single" || t == "double")) declared_float_vars.insert(pkey);
         if (scalar_param && t == "string") declared_string_vars.insert(pkey);
+        if (scalar_param && t == "boolean") declared_bool_vars.insert(pkey);
         mark_local_declared(get_or_add_local(sub->parameters[i].name, pvt));
     }
 
@@ -1474,6 +1476,51 @@ bool VisualGasicCompiler::emit_vb_string_coercion(const String &name, Expression
     return true;
 }
 
+bool VisualGasicCompiler::is_declared_bool_var(const String &name) const {
+    String key = name.to_lower();
+    if (declared_bool_vars.has(key)) return true;
+    int frame = 0;
+    int offset = 0;
+    if (local_slots.has(key) || param_vars.has(key) || lookup_block_local(name, frame, offset)) return false;
+    if (!current_module) return false;
+    for (int i = 0; i < current_module->variables.size(); i++) {
+        VariableDefinition *v = current_module->variables[i];
+        if (v && v->array_sizes.is_empty() && v->name.to_lower() == key) {
+            return v->type.to_lower() == "boolean";
+        }
+    }
+    return false;
+}
+
+static bool vg_expr_yields_boolean(ExpressionNode *value) {
+    if (!value) return false;
+    if (value->type == ExpressionNode::LITERAL) {
+        if (value->is_array_literal() || value->is_dict_literal()) return false;
+        return ((LiteralNode *)value)->value.get_type() == Variant::BOOL;
+    }
+    if (value->type == ExpressionNode::BINARY_OP) {
+        const String &op = ((BinaryOpNode *)value)->op;
+        return op == "=" || op == "<>" || op == "<" || op == ">" || op == "<=" || op == ">=";
+    }
+    return false;
+}
+
+void VisualGasicCompiler::emit_cbool_call() {
+    int idx = current_chunk->add_constant(String("CBool"));
+    emit_byte(OP_CALL);
+    emit_const_index(idx);
+    emit_byte(1);
+}
+
+// Typed Boolean targets hold a Boolean, so the text "False" is not truthy.
+bool VisualGasicCompiler::emit_vb_boolean_coercion(const String &name, ExpressionNode *value) {
+    if (!is_declared_bool_var(name)) return false;
+    if (vg_expr_yields_boolean(value)) return false;
+    if (value && value->type == ExpressionNode::VARIABLE && is_declared_bool_var(((VariableNode *)value)->name)) return false;
+    emit_cbool_call();
+    return true;
+}
+
 // Typed Single/Double targets hold a Double even when the value is an
 // Integer. Returns true when a conversion was emitted.
 bool VisualGasicCompiler::emit_vb_float_coercion(const String &name, ExpressionNode *value) {
@@ -1696,6 +1743,11 @@ void VisualGasicCompiler::collect_locals(Statement* stmt) {
                     declared_string_vars.insert(key);
                 } else {
                     declared_string_vars.erase(key);
+                }
+                if (s->type_name.to_lower() == "boolean") {
+                    declared_bool_vars.insert(key);
+                } else {
+                    declared_bool_vars.erase(key);
                 }
             }
             break;
@@ -9094,11 +9146,14 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 int offset = allocate_block_local(s->variable_name, vt);
                 if (s->type_name.to_lower() == "string") {
                     declared_string_vars.insert(s->variable_name.to_lower());
+                } else if (s->type_name.to_lower() == "boolean") {
+                    declared_bool_vars.insert(s->variable_name.to_lower());
                 }
                 if (s->initializer) {
                     compile_expression(s->initializer);
                     if (!emit_vb_integer_coercion(s->variable_name, s->initializer) &&
-                            !emit_vb_float_coercion(s->variable_name, s->initializer)) {
+                            !emit_vb_float_coercion(s->variable_name, s->initializer) &&
+                            !emit_vb_boolean_coercion(s->variable_name, s->initializer)) {
                         emit_vb_string_coercion(s->variable_name, s->initializer);
                     }
                 } else if (vt == VT_INT) {
@@ -9174,6 +9229,8 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                         emit_byte(1);
                     } else if (vt == VT_FLOAT && infer_type(s->initializer) != VT_FLOAT) {
                         emit_byte(OP_TO_F64);
+                    } else if (s->type_name.to_lower() == "boolean" && !vg_expr_yields_boolean(s->initializer)) {
+                        emit_cbool_call();
                     }
                     int slot = get_or_add_local(s->variable_name, vt);
                     if (slot >= 0) {
@@ -9599,7 +9656,8 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                     int offset = 0;
                     if (lookup_block_local(tv->name, frame, offset)) {
                         if (!emit_vb_integer_coercion(tv->name, s->value) &&
-                                !emit_vb_float_coercion(tv->name, s->value)) {
+                                !emit_vb_float_coercion(tv->name, s->value) &&
+                                !emit_vb_boolean_coercion(tv->name, s->value)) {
                             emit_vb_string_coercion(tv->name, s->value);
                         }
                         emit_byte(OP_SET_BLOCK_LOCAL);
@@ -9610,7 +9668,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 }
                  bool coerced_int = emit_vb_integer_coercion(tv->name, s->value);
                  bool coerced_float = !coerced_int && emit_vb_float_coercion(tv->name, s->value);
-                 if (!coerced_int && !coerced_float) emit_vb_string_coercion(tv->name, s->value);
+                 if (!coerced_int && !coerced_float && !emit_vb_boolean_coercion(tv->name, s->value)) emit_vb_string_coercion(tv->name, s->value);
                  int slot = get_or_add_local(tv->name, coerced_int ? VT_INT : (coerced_float ? VT_FLOAT : infer_type(s->value)));
                  if (slot >= 0) {
                      emit_bytes(OP_SET_LOCAL, (uint8_t)slot);

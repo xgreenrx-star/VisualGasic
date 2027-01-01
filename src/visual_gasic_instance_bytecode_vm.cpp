@@ -3352,7 +3352,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                         break;
                     case 4:
                         if (st == Variant::BOOL) vgfast::assign(dst, src);
-                        else vgfast::set_bool(dst, (bool)src);
+                        else vgfast::set_bool(dst, vb_to_bool(src));
                         break;
                     default:
                         if (vgfast::g_layout_ok && vgfast::is_pod_type(st)) vgfast::assign(dst, src);
