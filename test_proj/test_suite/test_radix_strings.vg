@@ -1,0 +1,48 @@
+' Test: "&H", "&O" and "&B" strings convert like the matching literals
+Attribute VB_Name = "TestRadixStrings"
+
+Sub Check(label As String, ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function TakesLong(n As Long) As Long
+	TakesLong = n
+End Function
+
+Function TakesDouble(d As Double) As Double
+	TakesDouble = d
+End Function
+
+Sub _Ready()
+	Dim text As String = "&H2026"
+	Check("val_hex", Val(text) = 8230)
+	Check("cint_hex", CInt(text) = 8230)
+	Check("clng_hex", CLng(text) = 8230)
+	Check("cdbl_hex", CDbl(text) = 8230)
+	Check("csng_hex", CSng(text) = 8230)
+	Check("cbyte_hex", CByte("&HFF") = 255)
+	Check("literal_arg", Val("&H00e9") = 233 And CLng("&h00E9") = 233)
+	Check("suffix_and_spaces", CLng("  &HFFFF&  ") = 65535)
+	Check("octal", Val("&O17") = 15 And CLng("&O17") = 15)
+	Check("binary", Val("&B101") = 5 And CInt("&B101") = 5)
+	Check("isnumeric", IsNumeric("&H1F") And IsNumeric("&O7"))
+	Check("invalid_digits", Val("&HZZ") = 0 And Val("&H") = 0 And Val("&O9") = 0)
+	Check("invalid_not_numeric", Not IsNumeric("&HZZ") And Not IsNumeric("&H"))
+
+	Dim n As Long = text
+	Check("dim_long", n = 8230)
+	n = "&H10"
+	Check("assign_long", n = 16)
+	Dim d As Double = text
+	Check("dim_double", d = 8230)
+	d = "&H10"
+	Check("assign_double", d = 16)
+	Check("param_long", TakesLong(text) = 8230)
+	Check("param_double", TakesDouble(text) = 8230)
+
+	Print "TEST_COMPLETE"
+End Sub

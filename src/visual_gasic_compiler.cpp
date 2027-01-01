@@ -6649,16 +6649,16 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
         if (aa->base && aa->base->type == ExpressionNode::VARIABLE) {
             String name = ((VariableNode*)aa->base)->name.to_lower();
             if (name == "cdbl" && aa->indices.size() == 1) {
-                return Variant((double)eval_constant_expr(aa->indices[0]));
+                return Variant(VisualGasicInstance::vb_to_double(eval_constant_expr(aa->indices[0])));
             }
             if (name == "clng" && aa->indices.size() == 1) {
                 return VisualGasicInstance::vb_to_integer(eval_constant_expr(aa->indices[0]));
             }
             if (name == "cint" && aa->indices.size() == 1) {
-                return Variant((int64_t)VisualGasicInstance::vb_round_half_even((double)eval_constant_expr(aa->indices[0])));
+                return Variant((int64_t)VisualGasicInstance::vb_round_half_even(VisualGasicInstance::vb_to_double(eval_constant_expr(aa->indices[0]))));
             }
             if (name == "csng" && aa->indices.size() == 1) {
-                return Variant((float)(double)eval_constant_expr(aa->indices[0]));
+                return Variant((float)VisualGasicInstance::vb_to_double(eval_constant_expr(aa->indices[0])));
             }
             if (name == "color" && aa->indices.size() == 1) {
                 Array ctor_args;
@@ -6691,16 +6691,16 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
         if (!call->base_object) {
             String name = call->method_name.to_lower();
             if (name == "cdbl" && call->arguments.size() == 1) {
-                return Variant((double)eval_constant_expr(call->arguments[0]));
+                return Variant(VisualGasicInstance::vb_to_double(eval_constant_expr(call->arguments[0])));
             }
             if (name == "clng" && call->arguments.size() == 1) {
                 return VisualGasicInstance::vb_to_integer(eval_constant_expr(call->arguments[0]));
             }
             if (name == "cint" && call->arguments.size() == 1) {
-                return Variant((int64_t)VisualGasicInstance::vb_round_half_even((double)eval_constant_expr(call->arguments[0])));
+                return Variant((int64_t)VisualGasicInstance::vb_round_half_even(VisualGasicInstance::vb_to_double(eval_constant_expr(call->arguments[0]))));
             }
             if (name == "csng" && call->arguments.size() == 1) {
-                return Variant((float)(double)eval_constant_expr(call->arguments[0]));
+                return Variant((float)VisualGasicInstance::vb_to_double(eval_constant_expr(call->arguments[0])));
             }
             if (name == "color" && call->arguments.size() == 1) {
                 Array ctor_args;
@@ -9172,6 +9172,8 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                         emit_byte(OP_CALL);
                         emit_const_index(current_chunk->add_constant(String("CLng")));
                         emit_byte(1);
+                    } else if (vt == VT_FLOAT && infer_type(s->initializer) != VT_FLOAT) {
+                        emit_byte(OP_TO_F64);
                     }
                     int slot = get_or_add_local(s->variable_name, vt);
                     if (slot >= 0) {

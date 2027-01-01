@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `"&H…"`, `"&O…"` and `"&B…"` strings convert to the same numbers as the matching literals. Before, `Val`, `CInt` and `CLng` returned 0 or raised a type mismatch, and `IsNumeric` was `False`. This also applies to `CDbl`, `CSng`, `CByte` and assignment to numeric variables and parameters. Fixture: `test_radix_strings.vg`.
+- `Dim d As Double = text` (or `As Single`) converts a string to a number. Before, the variable kept the String.
+
 ## [5.8.2-beta.4] - 2026-12-30
 
 ### Fixed

@@ -342,7 +342,7 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                      if (!s->type_name.is_empty()) {
                          String t = s->type_name.to_lower();
                          if (t == "integer" || t == "long" || t == "longlong") val = vb_to_integer(val);
-                         else if (t == "single" || t == "double") val = (double)val;
+                         else if (t == "single" || t == "double") val = vb_to_double(val);
                          else if (t == "string") val = (String)val;
                          else if (t == "boolean") val = (bool)val;
                      }

@@ -1725,7 +1725,10 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
         if (call->method_name.nocasecmp_to("IsNumeric") == 0 && call_args.size() == 1) {
              Variant v = call_args[0];
              if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) return true;
-             if (v.get_type() == Variant::STRING) return String(v).is_valid_float();
+             if (v.get_type() == Variant::STRING) {
+                 int64_t radix = 0;
+                 return String(v).is_valid_float() || vb_parse_radix_string(v, radix);
+             }
              return false;
         }
         if (call->method_name.nocasecmp_to("IsObject") == 0 && call_args.size() == 1) {
@@ -1768,7 +1771,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              return min + UtilityFunctions::randf() * (max - min);
         }
         if (call->method_name.nocasecmp_to("CInt") == 0 && call_args.size() == 1) return VisualGasicBuiltins::builtin_cint(call_args[0], this);
-        if (call->method_name.nocasecmp_to("CDbl") == 0 && call_args.size() == 1) return (double)call_args[0];
+        if (call->method_name.nocasecmp_to("CDbl") == 0 && call_args.size() == 1) return vb_to_double(call_args[0]);
         if (call->method_name.nocasecmp_to("CBool") == 0 && call_args.size() == 1) return (bool)call_args[0];
 
         // --- GAP FILLERS ---

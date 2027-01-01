@@ -380,6 +380,10 @@ static String variant_to_cstr(const Variant &src) {
 Variant builtin_cint(const Variant &v, VisualGasicInstance *instance) {
     if (v.get_type() == Variant::STRING) {
         String s = v;
+        int64_t radix = 0;
+        if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
+            return (int)radix;
+        }
         if (!s.is_valid_int() && !s.is_valid_float()) {
             if (instance) instance->raise_runtime_error("Type mismatch: CInt");
             return Variant();
@@ -403,6 +407,10 @@ Variant builtin_cint(const Variant &v, VisualGasicInstance *instance) {
 Variant builtin_clng(const Variant &v, VisualGasicInstance *instance) {
     if (v.get_type() == Variant::STRING) {
         String s = v;
+        int64_t radix = 0;
+        if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
+            return radix;
+        }
         if (!s.is_valid_int() && !s.is_valid_float()) {
             if (instance) instance->raise_runtime_error("Type mismatch: CLng");
             return Variant();
@@ -415,6 +423,10 @@ Variant builtin_clng(const Variant &v, VisualGasicInstance *instance) {
 Variant builtin_cdbl(const Variant &v, VisualGasicInstance *instance) {
     if (v.get_type() == Variant::STRING) {
         String s = v;
+        int64_t radix = 0;
+        if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
+            return (double)radix;
+        }
         if (!s.is_valid_float() && !s.is_valid_int()) {
             if (instance) instance->raise_runtime_error("Type mismatch: CDbl");
             return Variant();
@@ -427,6 +439,10 @@ Variant builtin_cdbl(const Variant &v, VisualGasicInstance *instance) {
 Variant builtin_csng(const Variant &v, VisualGasicInstance *instance) {
     if (v.get_type() == Variant::STRING) {
         String s = v;
+        int64_t radix = 0;
+        if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
+            return (float)radix;
+        }
         if (!s.is_valid_float() && !s.is_valid_int()) {
             if (instance) instance->raise_runtime_error("Type mismatch: CSng");
             return Variant();
@@ -930,7 +946,7 @@ Variant call_builtin_expr(VisualGasicInstance *instance, CallExpression *call, c
     if (name.nocasecmp_to("CBool") == 0 && args.size() == 1) { r_handled = true; return builtin_cbool(args[0]); }
     if (METHOD_IS("deg2rad") && args.size() == 1) { r_handled = true; return Math::deg_to_rad((float)(double)args[0]); }
     if (METHOD_IS("rad2deg") && args.size() == 1) { r_handled = true; return Math::rad_to_deg((float)(double)args[0]); }
-    if (name == "Val" && args.size() == 1) { r_handled = true; String s = args[0]; if (s.is_valid_float()) return s.to_float(); if (s.is_valid_int()) return s.to_int(); return 0.0; }
+    if (name == "Val" && args.size() == 1) { r_handled = true; String s = args[0]; if (s.is_valid_float()) return s.to_float(); if (s.is_valid_int()) return s.to_int(); int64_t radix = 0; if (VisualGasicInstance::vb_parse_radix_string(s, radix)) return (double)radix; return 0.0; }
     if (METHOD_IS("strcomp") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int mode = (args.size() >= 3) ? (int)args[2] : 0; int cmp = (mode == 1) ? s1.nocasecmp_to(s2) : s1.casecmp_to(s2); if (cmp < 0) return (int64_t)-1; if (cmp > 0) return (int64_t)1; return (int64_t)0; }
     if (METHOD_IS("instr") && args.size() >= 2) { r_handled = true; if (args.size() == 2) { String s1 = args[0]; String s2 = args[1]; int pos = s1.find(s2); if (pos==-1) return 0; return pos+1; } else { int start = (int)args[0]; String s1 = args[1]; String s2 = args[2]; if (start < 1) start = 1; if (start > s1.length()) return 0; int pos = s1.find(s2, start - 1); if (pos==-1) return 0; return pos+1; } }
     if (METHOD_IS("instrrev") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int start = (args.size() >= 3) ? (int)args[2] - 1 : s1.length() - 1; if (start < 0 || start >= s1.length()) start = s1.length() - 1; int pos = s1.rfind(s2, start); if (pos == -1) return 0; return pos + 1; }
@@ -4348,7 +4364,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (METHOD_IS("string") && args.size() == 2) { r_handled = true; int n=(int)args[0]; String char_str = String(args[1]); String s=""; if (char_str.length()>0){ String c = char_str.substr(0,1); for(int i=0;i<n;i++) s+=c;} return s; }
     if (METHOD_IS("str") && args.size() == 1) { r_handled = true; return variant_to_cstr(args[0]); }
     if (METHOD_IS("cstr") && args.size() == 1) { r_handled = true; return variant_to_cstr(args[0]); }
-    if (METHOD_IS("val") && args.size() == 1) { r_handled = true; String s = args[0]; if (s.is_valid_float()) return s.to_float(); if (s.is_valid_int()) return s.to_int(); return 0.0; }
+    if (METHOD_IS("val") && args.size() == 1) { r_handled = true; String s = args[0]; if (s.is_valid_float()) return s.to_float(); if (s.is_valid_int()) return s.to_int(); int64_t radix = 0; if (VisualGasicInstance::vb_parse_radix_string(s, radix)) return (double)radix; return 0.0; }
     if (METHOD_IS("strcomp") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int mode = (args.size() >= 3) ? (int)args[2] : 0; int cmp = (mode == 1) ? s1.nocasecmp_to(s2) : s1.casecmp_to(s2); if (cmp < 0) return (int64_t)-1; if (cmp > 0) return (int64_t)1; return (int64_t)0; }
     if (METHOD_IS("instr") && args.size() >= 2) { r_handled = true; if (args.size() == 2) { String s1 = args[0]; String s2 = args[1]; int pos = s1.find(s2); if (pos==-1) return 0; return pos+1; } else { int start = (int)args[0]; String s1 = args[1]; String s2 = args[2]; if (start < 1) start = 1; if (start > s1.length()) return 0; int pos = s1.find(s2, start - 1); if (pos==-1) return 0; return pos+1; } }
     if (METHOD_IS("instrrev") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int start = (args.size() >= 3) ? (int)args[2] - 1 : s1.length() - 1; if (start < 0 || start >= s1.length()) start = s1.length() - 1; int pos = s1.rfind(s2, start); if (pos == -1) return 0; return pos + 1; }
@@ -4430,10 +4446,10 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (METHOD_IS("cint") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
     if (METHOD_IS("clng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
     if (METHOD_IS("clnglng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
-    if (METHOD_IS("csng") && args.size() == 1) { r_handled = true; return (double)args[0]; }
-    if (METHOD_IS("cdbl") && args.size() == 1) { r_handled = true; return (double)args[0]; }
+    if (METHOD_IS("csng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_double(args[0]); }
+    if (METHOD_IS("cdbl") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_double(args[0]); }
     if (METHOD_IS("cbool") && args.size() == 1) { r_handled = true; return (bool)args[0]; }
-    if (METHOD_IS("cbyte") && args.size() == 1) { r_handled = true; int64_t v = (int64_t)args[0]; if (v < 0) v = 0; if (v > 255) v = 255; return v; }
+    if (METHOD_IS("cbyte") && args.size() == 1) { r_handled = true; int64_t v = args[0].get_type() == Variant::STRING ? (int64_t)VisualGasicInstance::vb_to_double(args[0]) : (int64_t)args[0]; if (v < 0) v = 0; if (v > 255) v = 255; return v; }
     if (METHOD_IS("cdate") && args.size() == 1) {
         r_handled = true;
         // VB6 CDate converts various inputs to a date serial number
@@ -5061,7 +5077,8 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         if (v.get_type() == Variant::STRING) {
             String s = String(v).strip_edges();
             if (s.is_empty()) return false;
-            return s.is_valid_float() || s.is_valid_int();
+            int64_t radix = 0;
+            return s.is_valid_float() || s.is_valid_int() || VisualGasicInstance::vb_parse_radix_string(s, radix);
         }
         return false;
     }

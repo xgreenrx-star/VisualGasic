@@ -2025,7 +2025,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
         } else if (lt == 2 && i < locals.size()) {
             const Variant &lv = locals[i];
             const Variant::Type vt = vgfast::vtype(lv);
-            typed_f64_locals[i] = (vt == Variant::FLOAT) ? vgfast::vfloat(lv) : (vt == Variant::NIL ? 0.0 : (double)lv);
+            typed_f64_locals[i] = (vt == Variant::FLOAT) ? vgfast::vfloat(lv) : (vt == Variant::NIL ? 0.0 : vb_to_double(lv));
         }
     }
 
@@ -2077,7 +2077,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 typed_i64_locals[slot] = (st == Variant::INT) ? vgfast::vint(stored) : (int64_t)stored;
             } else if (lt == 2) {
                 const Variant::Type st = vgfast::vtype(stored);
-                typed_f64_locals[slot] = (st == Variant::FLOAT) ? vgfast::vfloat(stored) : (double)stored;
+                typed_f64_locals[slot] = (st == Variant::FLOAT) ? vgfast::vfloat(stored) : vb_to_double(stored);
             }
         }
         // Fast path: skip the expensive variables[] Dictionary sync
@@ -2133,7 +2133,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     if (slot < chunk->local_types.size()) {
                         uint8_t lt = chunk->local_types[slot];
                         if (lt == 1) typed_i64_locals[slot] = (int64_t)current;
-                        else if (lt == 2) typed_f64_locals[slot] = (double)current;
+                        else if (lt == 2) typed_f64_locals[slot] = vb_to_double(current);
                     }
                     return current;
                 }
@@ -2143,7 +2143,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     if (slot < chunk->local_types.size()) {
                         uint8_t lt = chunk->local_types[slot];
                         if (lt == 1) typed_i64_locals[slot] = (int64_t)current;
-                        else if (lt == 2) typed_f64_locals[slot] = (double)current;
+                        else if (lt == 2) typed_f64_locals[slot] = vb_to_double(current);
                     }
                     return current;
                 }
@@ -2153,7 +2153,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     if (slot < chunk->local_types.size()) {
                         uint8_t lt = chunk->local_types[slot];
                         if (lt == 1) typed_i64_locals[slot] = (int64_t)current;
-                        else if (lt == 2) typed_f64_locals[slot] = (double)current;
+                        else if (lt == 2) typed_f64_locals[slot] = vb_to_double(current);
                     }
                     return current;
                 }
@@ -2246,7 +2246,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
             case Variant::BOOL:
                 return vgfast::vbool(value) ? 1.0 : 0.0;
             case Variant::STRING:
-                return ((String)value).to_float();
+                return vb_to_double(value);
             default:
                 return (double)value;
         }
@@ -3344,7 +3344,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                         break;
                     case 2:
                         if (st == Variant::FLOAT) vgfast::assign(dst, src);
-                        else vgfast::set_float(dst, (double)src);
+                        else vgfast::set_float(dst, vb_to_double(src));
                         break;
                     case 3:
                         if (st == Variant::STRING) dst = std::move(src);
@@ -3399,7 +3399,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 } else if (lt == 2 && i < locals.size()) {
                     const Variant &lv = locals[i];
                     const Variant::Type vt = vgfast::vtype(lv);
-                    typed_f64_locals[i] = (vt == Variant::FLOAT) ? vgfast::vfloat(lv) : (vt == Variant::NIL ? 0.0 : (double)lv);
+                    typed_f64_locals[i] = (vt == Variant::FLOAT) ? vgfast::vfloat(lv) : (vt == Variant::NIL ? 0.0 : vb_to_double(lv));
                 }
             }
         }
@@ -4005,7 +4005,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 if (tt == Variant::INT) {
                     vgfast::set_float(top, (double)vgfast::vint(top));
                 } else if (tt != Variant::FLOAT) {
-                    top = Variant((double)top);
+                    top = Variant(vb_to_double(top));
                 }
                 break;
             }

@@ -486,6 +486,41 @@ public:
         }
         return v;
     }
+    // Reads "&H1F", "&O17" and "&B101" strings the way the tokenizer reads the
+    // matching source literals.
+    static inline bool vb_parse_radix_string(const String &text, int64_t &r_value) {
+        const String s = text.strip_edges();
+        if (s.length() < 3 || s[0] != '&') return false;
+        int bits = 0;
+        switch (s[1]) {
+            case 'H': case 'h': bits = 4; break;
+            case 'O': case 'o': bits = 3; break;
+            case 'B': case 'b': bits = 1; break;
+            default: return false;
+        }
+        int end = s.length();
+        if (s[end - 1] == '&' || s[end - 1] == '%') end--; // VB6 type suffix
+        if (end <= 2) return false;
+        uint64_t value = 0;
+        for (int i = 2; i < end; i++) {
+            const char32_t c = s[i];
+            int digit = -1;
+            if (c >= '0' && c <= '9') digit = c - '0';
+            else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+            else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+            if (digit < 0 || digit >= (1 << bits)) return false;
+            value = (value << bits) | (uint64_t)digit;
+        }
+        r_value = (int64_t)value;
+        return true;
+    }
+    static inline double vb_to_double(const Variant &v) {
+        if (v.get_type() == Variant::STRING) {
+            int64_t radix = 0;
+            if (vb_parse_radix_string(v, radix)) return (double)radix;
+        }
+        return (double)v;
+    }
     static inline Variant vb_to_integer(const Variant &v) {
         switch (v.get_type()) {
             case Variant::INT: return v;
@@ -495,6 +530,8 @@ public:
                 String s = v;
                 if (s.is_valid_int()) return Variant((int64_t)s.to_int());
                 if (s.is_valid_float()) return Variant(vb_round_half_even(s.to_float()));
+                int64_t radix = 0;
+                if (vb_parse_radix_string(s, radix)) return Variant(radix);
                 return Variant((int64_t)0);
             }
             case Variant::NIL: return Variant((int64_t)0);

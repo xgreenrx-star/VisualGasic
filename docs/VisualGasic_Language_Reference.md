@@ -5092,7 +5092,7 @@ Converts a date or time expression to a numeric serial value. VG stores the resu
 
 **Description**
 
-Converts an expression to a `Double`. String input must be a valid integer or decimal; invalid strings raise a catchable type mismatch error. Boolean `True` becomes `1.0`, `False` becomes `0.0`.
+Converts an expression to a `Double`. String input must be a valid integer, decimal, or `&H` / `&O` / `&B` number; invalid strings raise a catchable type mismatch error. Boolean `True` becomes `1.0`, `False` becomes `0.0`.
 
 **Example**
 
@@ -5127,6 +5127,7 @@ Converts an expression to an Integer, rounding if necessary. Halves round to the
     Dim x As Integer
     x = 3.5                        ' 4
     Dim m As Integer = CInt("42")  ' 42
+    Dim k As Integer = CInt("&H1F") ' 31
 
 **See Also** — [CLng](#clng), [CDbl](#cdbl), [CSng](#csng), [CStr](#cstr), [CBool](#cbool), [Val](#val), [Str](#str), [Int](#int), [Fix](#fix), [Round](#round)
 
@@ -13663,7 +13664,7 @@ End Try
 
 **Description**
 
-Converts the numeric portion of a string to a number.
+Converts the numeric portion of a string to a number. A string in literal radix form (`&H` hex, `&O` octal, `&B` binary) converts like the matching literal, so `Val("&HFF")` is 255. `CInt`, `CLng`, `CDbl`, `CSng`, `IsNumeric` and assignment to a numeric variable accept the same strings.
 
 **Example**
 

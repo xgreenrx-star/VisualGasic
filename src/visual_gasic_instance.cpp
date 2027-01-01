@@ -2490,7 +2490,7 @@ Variant VisualGasicInstance::coerce_to_type(const Variant &val, const String &ty
     if (tl == "integer" || tl == "int" || tl == "long" || tl == "int32" || tl == "int64" || tl == "longlong" || tl == "byte") {
         return vb_to_integer(val);
     } else if (tl == "single" || tl == "float" || tl == "double" || tl == "float32" || tl == "float64") {
-        return Variant((double)val);
+        return Variant(vb_to_double(val));
     } else if (tl == "string") {
         return Variant(vb_display_string(val));
     } else if (tl == "boolean" || tl == "bool") {
