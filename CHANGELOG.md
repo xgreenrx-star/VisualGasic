@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Web: fixed memory corruption and random crashes caused by the web library reusing 64-bit godot-cpp bindings after a desktop build. SCons now regenerates them when the target's word size changes.
+- Exported games include the files named by `DataFile` and `LoadData`. Before, Godot's export left out plain `.csv`, `.txt` and `.vgd` files, so exported games started with an empty DATA tape.
+- Web: `JS.Call` passes line breaks, arrays, dictionaries and `Nothing` correctly, and `JS.Eval`/`JS.Call`/`JS.Get` return `Boolean` for JavaScript booleans.
+- Web: `MsgBox` with Yes/No, OK/Cancel or Retry/Cancel buttons asks the user. Before, it showed only OK and returned `vbYes` for Yes/No questions.
+- Web: `InputBox` shows a browser prompt instead of returning the default without asking.
+- Web: `SoundGen` and `Tracker` audio is audible.
 - `Dim a = 1, b = 2` (also `Public`, `Static`, and class members) declares every name immediately, including inside `If`, `For`, and other blocks. Before, later names were only set after the block.
 - Assigning `Nothing` to a class-typed module variable, member, or parameter now clears it instead of storing `0`.
 - `CInt`, `CLng`, `CDbl` and `CSng` reject invalid numeric text consistently, including when an argument is a literal. `CInt` reports overflow outside its signed 32-bit range. `CSng` now rounds runtime values to single precision, and the AST interpreter keeps Boolean variables Boolean when assigning text.

@@ -148,6 +148,28 @@ using namespace godot;
 
 namespace VisualGasicBuiltins {
 
+// Converts a value to a JavaScript literal.
+static String vg_js_literal(const Variant &v) {
+    if (v.get_type() == Variant::FLOAT) {
+        const double d = v;
+        if (Math::is_nan(d)) return "NaN";
+        if (Math::is_inf(d)) return d > 0 ? "Infinity" : "-Infinity";
+    }
+    return JSON::stringify(v, "", false, true);
+}
+
+// Godot's eval() returns JavaScript booleans as integers, so tag them first.
+static Variant vg_js_eval(JavaScriptBridge *js, const String &code, bool use_global) {
+    const String marker = String::chr(1) + "vgbool:";
+    const String wrapper = String("(function(){var r=") + (use_global ? "(0,eval)" : "eval") + "(" +
+            JSON::stringify(code) + ");return typeof r==='boolean'?'\\u0001vgbool:'+r:r;})()";
+    const Variant result = js->eval(wrapper, use_global);
+    if (result.get_type() == Variant::STRING && String(result).begins_with(marker)) {
+        return String(result).substr(marker.length()) == "true";
+    }
+    return result;
+}
+
 // ---------------------------------------------------------------------------
 // Native OS message box — cross-platform, blocking.
 //
@@ -166,6 +188,18 @@ namespace VisualGasicBuiltins {
 // ---------------------------------------------------------------------------
 int native_msgbox(const String &p_msg, const String &p_title, int p_btn_type) {
     String os_name = OS::get_singleton()->get_name();
+
+    // =================================================================
+    //  Web — the browser's own blocking dialogs (they have no title bar)
+    // =================================================================
+    JavaScriptBridge *js = OS::get_singleton()->has_feature("web") ? JavaScriptBridge::get_singleton() : nullptr;
+    if (js && (p_btn_type == 1 || p_btn_type == 3 || p_btn_type == 4 || p_btn_type == 5)) {
+        const bool ok = (bool)vg_js_eval(js, "window.confirm(" + vg_js_literal(p_msg) + ")", true);
+        if (p_btn_type == 4) return ok ? 6 : 7; // Yes / No
+        if (p_btn_type == 3) return ok ? 6 : 2; // Yes / Cancel
+        if (p_btn_type == 5) return ok ? 4 : 2; // Retry / Cancel
+        return ok ? 1 : 2;                      // OK / Cancel
+    }
 
     // =================================================================
     //  Windows — PowerShell MessageBox
@@ -321,6 +355,11 @@ int native_msgbox(const String &p_msg, const String &p_title, int p_btn_type) {
 // so the dialog is always visible and interactive.
 // ---------------------------------------------------------------------------
 String native_input_box(const String &p_prompt, const String &p_title, const String &p_default) {
+    JavaScriptBridge *js = OS::get_singleton()->has_feature("web") ? JavaScriptBridge::get_singleton() : nullptr;
+    if (js) {
+        const Variant answer = vg_js_eval(js, "window.prompt(" + vg_js_literal(p_prompt) + "," + vg_js_literal(p_default) + ")", true);
+        return answer.get_type() == Variant::STRING ? String(answer) : String(); // Cancel returns null
+    }
     // --- Try zenity (GNOME / GTK) -------------------------------------------
     {
         PackedStringArray args;
@@ -2031,6 +2070,8 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             gen->set_buffer_length(buf_len);
             AudioStreamPlayer *p = memnew(AudioStreamPlayer);
             p->set_stream(gen);
+            // Web's default "sample" playback cannot play generated audio.
+            p->set_playback_type(AudioServer::PLAYBACK_TYPE_STREAM);
             n->add_child(p);
             p->play();
             return (int64_t)(uint64_t)p->get_instance_id();
@@ -2529,6 +2570,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             gen->set_buffer_length(buf_len);
             AudioStreamPlayer *p = memnew(AudioStreamPlayer);
             p->set_stream(gen);
+            p->set_playback_type(AudioServer::PLAYBACK_TYPE_STREAM);
             n->add_child(p);
             p->play();
             int64_t id = (int64_t)(uint64_t)p->get_instance_id();
@@ -3600,33 +3642,25 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             JavaScriptBridge *js = JavaScriptBridge::get_singleton();
             if (!js) return Variant();
             bool use_global = (args.size() >= 2) ? (bool)args[1] : false;
-            return js->eval(String(args[0]), use_global);
+            return vg_js_eval(js, String(args[0]), use_global);
         }
         if (METHOD_IS("js_call") && args.size() >= 1) {
             r_handled = true;
             JavaScriptBridge *js = JavaScriptBridge::get_singleton();
             if (!js) return Variant();
-            // Build "funcName(JSON.parse('a'), JSON.parse('b'), ...)" call
-            String fn = args[0];
-            String code = fn + "(";
+            String code = String(args[0]) + "(";
             for (int i = 1; i < args.size(); i++) {
                 if (i > 1) code += ",";
-                Variant v = args[i];
-                if (v.get_type() == Variant::STRING) {
-                    String s = v;
-                    code += "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-                } else {
-                    code += String(v);
-                }
+                code += vg_js_literal(args[i]);
             }
             code += ")";
-            return js->eval(code, true);
+            return vg_js_eval(js, code, true);
         }
         if (METHOD_IS("js_get") && args.size() == 1) {
             r_handled = true;
             JavaScriptBridge *js = JavaScriptBridge::get_singleton();
             if (!js) return Variant();
-            return js->eval(String(args[0]), true);
+            return vg_js_eval(js, String(args[0]), true);
         }
 
         // ── Shader.* / Material.* ──────────────────────────────────────

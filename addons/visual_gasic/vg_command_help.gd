@@ -595,7 +595,7 @@ static func _build_db() -> void:
 
 	_add("DataFile",
 		"DataFile \"path\"",
-		"Include data from an external file at parse time. All nonblank Text/CSV rows merge onto the Data tape in file order (same as inline Data). Empty fields become Nothing; malformed rows produce a parse error. Binary .vgd files load into a labeled MemoryBuffer — use DataBuffer, DataCount, and PeekData with the label.",
+		"Include data from an external file at parse time. All nonblank Text/CSV rows merge onto the Data tape in file order (same as inline Data). Empty fields become Nothing; malformed rows produce a parse error. Binary .vgd files load into a labeled MemoryBuffer — use DataBuffer, DataCount, and PeekData with the label. With the plugin enabled, export packs files named by literal DataFile/LoadData paths.",
 		"WorldTiles:\nDataFile \"levels/world.vgd\"\n\nSpawnTable:\nDataFile \"data/spawns.csv\"\n\nDim n As Integer\nn = DataCount(\"WorldTiles\")\nDim tile As Integer\ntile = PeekData(\"WorldTiles\", 0)", 5712)
 
 	_add("DataBuffer",
@@ -1375,7 +1375,7 @@ static func _build_db() -> void:
 
 	_add("Screen.KeepOn",
 		"Screen.KeepOn(on)",
-		"Prevents the screen from auto-sleeping while True. Critical for games and video apps.",
+		"Prevents the screen from auto-sleeping while True. Critical for games and video apps. No effect on web.",
 		"Screen.KeepOn True", 10750)
 
 	_add("Screen.FullScreen",
@@ -1637,7 +1637,7 @@ static func _build_db() -> void:
 
 	_add("JS.Call",
 		"JS.Call(funcName, args...) As Variant",
-		"Calls a JavaScript function in global scope. String args are quoted automatically.",
+		"Calls a JavaScript function in global scope. Arguments are passed as JavaScript values (strings, numbers, Booleans, arrays, Nothing).",
 		"JS.Call \"console.log\", \"VG says hi\"", 8270)
 
 	_add("JS.Get",

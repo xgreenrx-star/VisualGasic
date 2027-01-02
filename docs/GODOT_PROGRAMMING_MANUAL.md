@@ -2283,8 +2283,9 @@ Sub _Ready()
 End Sub
 ```
 
-> **Note (5.8.2 Beta 3):** `DataFile` also accepts plain CSV text, but only the
-> first line of the file is currently read. Use `.vgd` for multi-row maps.
+`DataFile` also accepts plain CSV text, one comma-separated row per line. With the
+Visual Gasic plugin enabled, export includes files named by a literal `DataFile`
+or `LoadData` path automatically.
 
 
 | Aspect              | TileMap / TileMapLayer (GDScript or VG) | `DATA` statements (retro VG demo)                        |

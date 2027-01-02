@@ -5974,6 +5974,8 @@ Stores inline data values that can be read sequentially with Read. Supports stri
 
 Paths are Godot `res://` or `user://` strings (same as `LoadData`).
 
+**Exported games** — With the Visual Gasic plugin enabled, export packs every `res://` file named by a literal `DataFile` or `LoadData` path (a path without `res://` is treated as project-relative). A file chosen by an expression, such as `"res://data/level" & n & ".csv"`, is not detected: add it to the export preset's non-resource include filter. Godot imports `.csv` files as translations, so first set such a CSV to **Keep File** in the Import dock.
+
 **Example**
 
     WorldTiles:
@@ -7925,6 +7927,8 @@ For new projects prefer [`IsKeyJustPressed`](#iskeyjustpressed).
 
 Displays a dialog with a text input field and returns the user's text.
 
+**Web export** — Uses the browser's prompt, which has no title bar. Cancel returns an empty string.
+
 **Example**
 
     Dim name As String
@@ -8668,7 +8672,7 @@ Returns the analog stick position as a Vector2 (-1..1 per axis). `side` is 0 for
 
 **Description**
 
-Calls a JavaScript function in global scope. String args are quoted automatically.
+Calls a JavaScript function in global scope. Arguments are passed as JavaScript values: strings (including line breaks), numbers, Booleans, arrays, dictionaries, and `Nothing` (`null`). A JavaScript Boolean result comes back as a `Boolean`.
 
 **Platform support**
 
@@ -8698,7 +8702,7 @@ Calls a JavaScript function in global scope. String args are quoted automaticall
 
 **Description**
 
-Evaluates a JavaScript expression and returns the result. useGlobal=True runs in the global scope (window).
+Evaluates a JavaScript expression and returns the result. useGlobal=True runs in the global scope (window). Booleans, numbers, and strings are returned as `Boolean`, numeric, and `String` values; objects and `undefined` return `Nothing`.
 
 **Platform support**
 
@@ -9011,6 +9015,7 @@ QuickBASIC syntax only (parenthesized points). **`B`** = hollow box; **`BF`** = 
 - Subsequent `Read` statements consume the appended values after any prior unread tape content. To read just the new values, save `DataCount()` before loading and use `SetDataPointer` with that saved index.
 - Missing files raise error 200; open/read failures raise error 201; malformed DATA text raises error 5. These errors are catchable with `Try`/`Catch` or `On Error`. A failing load leaves the tape and pointer unchanged.
 - Contrast with **`DataFile`**, which is **parse-time only** and lives under a module-level label.
+- In exported games, only literal paths are packed automatically; see [DataFile](#datafile) for paths built at runtime.
 
 **Example**
 
@@ -9360,6 +9365,8 @@ Moves the body based on [b]velocity[/b], sliding along collisions. Call in [b]_P
 **Description**
 
 Displays a message dialog box. Can include OK/Cancel/Yes/No buttons and return the user's choice.
+
+**Web export** — Uses the browser's dialogs, which have no title bar and only **OK** and **Cancel** buttons. For `vbYesNo`, OK returns `vbYes` and Cancel returns `vbNo`. For `vbYesNoCancel`, OK returns `vbYes` and Cancel returns `vbCancel` (`vbNo` cannot be chosen). For `vbRetryCancel`, OK returns `vbRetry`.
 
 **Example**
 
@@ -11469,6 +11476,8 @@ Returns True if the window is currently fullscreen.
 **Description**
 
 Prevents the screen from auto-sleeping while True. Critical for games and video apps.
+
+**Web export** — Has no effect; Godot's web platform does not support it.
 
 **Example**
 

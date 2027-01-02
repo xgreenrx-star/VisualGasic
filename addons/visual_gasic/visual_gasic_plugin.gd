@@ -116,6 +116,9 @@ var toolbox
 ## Import plugin for handling .frm file imports
 var import_plugin
 
+## Ships DataFile / LoadData files with exported games
+var _data_export_plugin: EditorExportPlugin
+
 ## Immediate Window panel for interactive debugging
 var immediate_window
 
@@ -411,6 +414,9 @@ var _tip_shown_this_session: bool = false
 func _enter_tree():
 	# Store self for static retrieval
 	get_editor_interface().get_base_control().set_meta("visual_gasic_plugin_instance", self)
+
+	_data_export_plugin = preload("vg_data_export_plugin.gd").new()
+	add_export_plugin(_data_export_plugin)
 
 	# Record this project in the cross-project recent list so the VG
 	# launcher can skip Godot's Project Manager and reopen it directly.
@@ -2575,6 +2581,9 @@ func _ensure_vgasic_child_in_tscn(tscn_path: String, vg_path: String) -> void:
 ## Cleans up all plugin components and disconnects signals.
 func _exit_tree():
 	_shutting_down = true
+	if _data_export_plugin:
+		remove_export_plugin(_data_export_plugin)
+		_data_export_plugin = null
 	if debugger_plugin:
 		debugger_plugin.shutdown()
 	if is_instance_valid(_live_preview_mgr):

@@ -1,8 +1,22 @@
 #!/usr/bin/env python
 import os
+import shutil
 import sys
 
 env = SConscript("godot-cpp/SConstruct")
+
+# godot-cpp generates bindings sized for 32- or 64-bit targets, but reuses an
+# existing gen/ folder. A web (wasm32) build after a desktop build would then
+# compile 64-bit String/Array sizes and corrupt memory, so regenerate it.
+_gen_dir = Dir("#godot-cpp/gen").abspath
+_gen_string = os.path.join(_gen_dir, "include", "godot_cpp", "variant", "string.hpp")
+if os.path.isfile(_gen_string):
+    _string_size = "4" if "32" in env["arch"] else "8"
+    with open(_gen_string) as _header:
+        _stale = "STRING_SIZE = %s;" % _string_size not in _header.read()
+    if _stale:
+        print("Regenerating godot-cpp bindings for " + env["arch"])
+        shutil.rmtree(_gen_dir)
 
 # Match the library name declared in visual_gasic.gdextension on native Windows builds.
 if env["platform"] == "windows":
