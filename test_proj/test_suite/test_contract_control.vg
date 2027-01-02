@@ -1,0 +1,721 @@
+' Contracts: VisualGasic_Language_Reference.md, Control Flow, Select Case,
+' Error Handling, and the If/Continue/Exit/On Error/Try command entries.
+' Fixed traces and totals are independent oracles; all loops are bounded.
+' Includes permanent Err.Source and nested Finally/rethrow regression checks.
+Attribute VB_Name = "TestContractControl"
+Option Explicit
+
+Dim trace As String
+Dim expressionCalls As Integer
+
+Sub CheckValue(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant)
+	If actual = expected Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+		Print "DETAIL: expected=" & CStr(expected) & " got=" & CStr(actual)
+	End If
+End Sub
+
+Function SelectInput() As Integer
+	expressionCalls = expressionCalls + 1
+	SelectInput = 2
+End Function
+
+Function RangeBranch(ByVal value As Integer) As String
+	Select Case value
+		Case 1 To 3
+			RangeBranch = "low"
+		Case 4 To 6
+			RangeBranch = "high"
+		Case Else
+			RangeBranch = "outside"
+	End Select
+End Function
+
+Sub TestIf()
+	Dim value As Integer = 0
+	If True Then
+		value = 1
+	Else
+		value = 99
+	End If
+	CheckValue("If/true-branch", value, 1)
+	If False Then
+		value = 99
+	Else
+		value = 2
+	End If
+	CheckValue("If/false-else", value, 2)
+	CheckValue("Else/runs-only-after-false-condition", value, 2)
+	If False Then value = 99
+	CheckValue("If/single-line-skipped", value, 2)
+	If True Then value = 3
+	CheckValue("If/single-line-taken", value, 3)
+	CheckValue("Then/starts-the-inline-branch", value, 3)
+	If False Then
+		value = 99
+	End If
+	CheckValue("If/no-else-skipped", value, 3)
+	If False Then
+		value = 99
+	ElseIf 2 < 3 Then
+		value = 4
+	ElseIf True Then
+		value = 98
+	Else
+		value = 97
+	End If
+	CheckValue("ElseIf/first-true-only", value, 4)
+	If False Then
+		value = 99
+	ElseIf False Then
+		value = 98
+	Else
+		value = 5
+	End If
+	CheckValue("ElseIf/all-false-else", value, 5)
+	trace = ""
+	If True Then
+		trace = trace & "O"
+		If False Then
+			trace = trace & "X"
+		Else
+			trace = trace & "I"
+		End If
+		trace = trace & "A"
+	Else
+		trace = trace & "Y"
+	End If
+	CheckValue("If/nested-else-binding", trace, "OIA")
+	CheckValue("End If/outer-procedure-continues-after-nesting", trace, "OIA")
+	CheckValue("IIf/true-value", IIf(True, "left", "right"), "left")
+	CheckValue("IIf/false-value", IIf(False, 7, 9), 9)
+End Sub
+
+Sub TestSelect()
+	Dim value As Integer = 2
+	trace = ""
+	Select Case value
+		Case 1
+			trace = trace & "X"
+		Case 2
+			trace = trace & "A"
+		Case 2, 3
+			trace = trace & "B"
+		Case Else
+			trace = trace & "E"
+	End Select
+	CheckValue("Select Case/first-match-no-fallthrough", trace, "A")
+	value = 5
+	Select Case value
+		Case 1, 3, 5
+			trace = "odd"
+		Case Else
+			trace = "other"
+	End Select
+	CheckValue("Case/list-last-member", trace, "odd")
+	trace = "unchanged"
+	Select Case 99
+		Case 1
+			trace = "wrong"
+	End Select
+	CheckValue("Select Case/no-match-no-else", trace, "unchanged")
+	CheckValue("Case/range-lower-inclusive", RangeBranch(1), "low")
+	CheckValue("Case/range-upper-inclusive", RangeBranch(3), "low")
+	CheckValue("Case/range-next-lower", RangeBranch(4), "high")
+	CheckValue("Case/range-outside-else", RangeBranch(7), "outside")
+	Select Case -2
+		Case Is >= 0
+			trace = "wrong"
+		Case Is < 0
+			trace = "negative"
+	End Select
+	CheckValue("Case/is-less-than", trace, "negative")
+	Select Case 10
+		Case Is > 10
+			trace = "wrong"
+		Case Is >= 10
+			trace = "boundary"
+	End Select
+	CheckValue("Case/is-greater-equal-boundary", trace, "boundary")
+	Select Case "blue"
+		Case "red"
+			trace = "wrong"
+		Case "blue", "green"
+			trace = "color"
+		Case Else
+			trace = "wrong"
+	End Select
+	CheckValue("Select Case/string-list", trace, "color")
+	expressionCalls = 0
+	Select Case SelectInput()
+		Case 1
+			trace = "wrong"
+		Case 2
+			trace = "selected"
+		Case Else
+			trace = "wrong"
+	End Select
+	CheckValue("Select Case/expression-once", expressionCalls, 1)
+	CheckValue("Select Case/expression-result", trace, "selected")
+	trace = ""
+	Select Case 2
+		Case 2
+			trace = trace & "O"
+			Select Case 3
+				Case 1
+					trace = trace & "X"
+				Case 3
+					trace = trace & "I"
+			End Select
+			If True Then trace = trace & "A"
+		Case Else
+			trace = trace & "E"
+	End Select
+	CheckValue("End Select/nested-resumes-outer", trace, "OIA")
+End Sub
+
+Sub TestFor()
+	Dim i As Integer
+	Dim j As Integer
+	Dim total As Integer = 0
+	For i = 1 To 4
+		total = total + i
+	Next i
+	CheckValue("For/inclusive-default-step", total, 10)
+	total = 0
+	For i = 1 To 6 Step 2
+		total = total + i
+	Next
+	CheckValue("For/positive-step-nondivisible", total, 9)
+	total = 0
+	For i = 6 To 1 Step -2
+		total = total + i
+	Next i
+	CheckValue("For/negative-step-nondivisible", total, 12)
+	total = 0
+	For i = 4 To 1
+		total = total + 1
+	Next
+	CheckValue("For/positive-step-empty", total, 0)
+	For i = 1 To 4 Step -1
+		total = total + 1
+	Next
+	CheckValue("For/negative-step-empty", total, 0)
+	For i = 3 To 3
+		total = total + i
+	Next
+	CheckValue("Next/equal-bound-once", total, 3)
+	total = 0
+	For i = 1 To 5
+		If i = 2 Then Continue For
+		If i = 5 Then Exit For
+		total = total + i
+	Next
+	CheckValue("Continue/for-skips-rest", total, 8)
+	CheckValue("Exit/for-stops-at-boundary", i, 5)
+	trace = ""
+	For i = 1 To 2
+		For j = 1 To 3
+			If j = 2 Then Continue For
+			trace = trace & CStr(i) & CStr(j)
+			Exit For
+		Next j
+		trace = trace & "A"
+	Next i
+	CheckValue("Exit/for-innermost-only", trace, "11A21A")
+	total = 0
+	For i = 1 To 2
+		For j = 1 To 3
+			If j = 2 Then Continue For
+			total = total + 1
+		Next
+	Next
+	CheckValue("Continue/for-nested-innermost", total, 4)
+	Dim items As Variant = Array("a", "b", "c")
+	Dim item As Variant
+	trace = ""
+	For Each item In items
+		trace = trace & item
+	Next item
+	CheckValue("For Each/array-order", trace, "abc")
+	trace = ""
+	For Each item In Array()
+		trace = trace & "X"
+	Next
+	CheckValue("For Each/empty-skips-body", trace, "")
+	For Each item In items
+		If item = "b" Then Continue For
+		trace = trace & item
+	Next
+	CheckValue("Continue/for-each-skip", trace, "ac")
+	trace = ""
+	For Each item In items
+		If item = "b" Then Exit For
+		trace = trace & item
+	Next
+	CheckValue("Exit/for-each-stop", trace, "a")
+End Sub
+
+Sub TestLoops()
+	Dim i As Integer = 0
+	Dim j As Integer
+	Dim total As Integer = 0
+	While i < 4
+		i = i + 1
+		total = total + i
+	Wend
+	CheckValue("While/precondition-total", total, 10)
+	While False
+		total = 99
+	Wend
+	CheckValue("Wend/false-skips-body", total, 10)
+	i = 0
+	total = 0
+	While i < 5
+		i = i + 1
+		If i = 2 Then Continue While
+		If i = 4 Then Exit While
+		total = total + i
+	Wend
+	CheckValue("Continue/while-skips-rest", total, 4)
+	CheckValue("Exit/while-stops", i, 4)
+	i = 0
+	total = 0
+	Do While i < 4
+		i = i + 1
+		total = total + i
+	Loop
+	CheckValue("Loop/do-while-precondition", total, 10)
+	Do While False
+		total = 99
+	Loop
+	CheckValue("Loop/do-while-zero-iterations", total, 10)
+	i = 0
+	total = 0
+	Do Until i >= 4
+		i = i + 1
+		total = total + i
+	Loop
+	CheckValue("Until/precondition-total", total, 10)
+	Do Until True
+		total = 99
+	Loop
+	CheckValue("Until/precondition-zero-iterations", total, 10)
+	i = 0
+	Do
+		i = i + 1
+	Loop While False
+	CheckValue("Loop/post-while-at-least-once", i, 1)
+	i = 0
+	Do
+		i = i + 1
+	Loop Until True
+	CheckValue("Until/postcondition-at-least-once", i, 1)
+	i = 0
+	total = 0
+	Do
+		i = i + 1
+		total = total + i
+	Loop Until i >= 3
+	CheckValue("Loop/post-until-total", total, 6)
+	i = 0
+	total = 0
+	Do While i < 5
+		i = i + 1
+		If i = 2 Then Continue Do
+		If i = 4 Then Exit Do
+		total = total + i
+	Loop
+	CheckValue("Continue/do-skips-rest", total, 4)
+	CheckValue("Exit/do-stops", i, 4)
+	i = 0
+	trace = ""
+	Do While i < 2
+		i = i + 1
+		j = 0
+		Do While j < 3
+			j = j + 1
+			If j = 2 Then Exit Do
+			trace = trace & CStr(i) & CStr(j)
+		Loop
+		trace = trace & "A"
+	Loop
+	CheckValue("Exit/do-innermost-only", trace, "11A21A")
+End Sub
+
+Sub ExitSubBody()
+	trace = trace & "S"
+	Exit Sub
+	trace = trace & "X"
+End Sub
+
+Function ExitFunctionBody() As Integer
+	ExitFunctionBody = 7
+	Exit Function
+	ExitFunctionBody = 99
+End Function
+
+Function ReturnFinallyBody() As Integer
+	Try
+		trace = trace & "T"
+		Return 7
+	Finally
+		trace = trace & "F"
+	End Try
+	Return 99
+End Function
+
+Sub RaiseHelper()
+	Err.Raise 701, "ControlContract", "helper-error"
+	trace = trace & "X"
+End Sub
+
+Sub TestTry()
+	Dim number As Integer = 0
+	Dim message As String = ""
+	Dim description As String = ""
+	Dim source As String = ""
+	Dim preserved As Integer = 42
+	trace = ""
+	Try
+		trace = trace & "T"
+	Catch ex
+		trace = trace & "X"
+	Finally
+		trace = trace & "F"
+	End Try
+	trace = trace & "A"
+	CheckValue("Try/success-skips-catch", trace, "TFA")
+	trace = ""
+	Try
+		trace = trace & "T"
+		Err.Raise 700, "ControlContract", "custom-error"
+		trace = trace & "X"
+	Catch ex As Exception
+		number = ex.Number
+		message = ex.Message
+		description = ex.Description
+		source = Err.Source
+		trace = trace & "C"
+	Finally
+		trace = trace & "F"
+	End Try
+	trace = trace & "A"
+	CheckValue("Catch/custom-error-number", number, 700)
+	CheckValue("Catch/custom-error-message", message, "custom-error")
+	CheckValue("Catch/description-alias", description, "custom-error")
+	CheckValue("Catch/custom-error-source", source, "ControlContract")
+	CheckValue("Catch/preserves-local", preserved, 42)
+	CheckValue("Finally/error-order-and-skip", trace, "TCFA")
+	trace = ""
+	Try
+		Call RaiseHelper()
+		trace = trace & "Y"
+	Catch ex
+		number = ex.Number
+		source = Err.Source
+		trace = trace & "C"
+	End Try
+	CheckValue("Try/callee-error-skips-caller-rest", trace, "C")
+	CheckValue("Catch/callee-error-number", number, 701)
+	CheckValue("Catch/callee-error-source", source, "ControlContract")
+	trace = ""
+	Try
+		Try
+			Throw "inner-error"
+		Catch inner
+			number = inner.Number
+			message = inner.Message
+			trace = trace & "I"
+			Throw
+		Finally
+			trace = trace & "i"
+		End Try
+		trace = trace & "X"
+	Catch outer
+		description = outer.Message
+		number = outer.Number
+		trace = trace & "O"
+	Finally
+		trace = trace & "o"
+	End Try
+	CheckValue("Throw/string-error-number", number, 5)
+	CheckValue("Throw/string-error-message", message, "inner-error")
+	CheckValue("Throw/bare-rethrow-message", description, "inner-error")
+	CheckValue("Throw/bare-rethrow-number", number, 5)
+	CheckValue("Finally/nested-rethrow-order", trace, "IiOo")
+	trace = ""
+	Try
+		Try
+			Throw New Exception("object-error")
+		Finally
+			trace = trace & "F"
+		End Try
+		trace = trace & "X"
+	Catch ex
+		number = ex.Number
+		message = ex.Message
+		trace = trace & "C"
+	End Try
+	CheckValue("Throw/new-exception-number", number, 5)
+	CheckValue("Throw/new-exception-message", message, "object-error")
+	CheckValue("Finally/no-catch-propagates", trace, "FC")
+	Dim divisor As Integer = 0
+	Dim result As Variant = 99
+	number = 0
+	Try
+		result = 10 / divisor
+		result = 88
+	Catch ex
+		number = ex.Number
+	End Try
+	CheckValue("Catch/division-by-zero-number", number, 11)
+	CheckValue("Try/failed-assignment-preserved", result, 99)
+	trace = ""
+	Call ExitSubBody()
+	trace = trace & "A"
+	CheckValue("Exit/sub-returns-to-caller", trace, "SA")
+	CheckValue("Exit/function-preserves-result", ExitFunctionBody(), 7)
+	trace = ""
+	result = ReturnFinallyBody()
+	CheckValue("Finally/return-runs-cleanup", trace, "TF")
+	CheckValue("Exit/return-value-through-finally", result, 7)
+	Dim i As Integer
+	trace = ""
+	For i = 1 To 3
+		Try
+			If i = 2 Then Continue For
+			trace = trace & CStr(i)
+		Finally
+			trace = trace & "F"
+		End Try
+	Next
+	CheckValue("Finally/continue-for-cleanup", trace, "1FF3F")
+	trace = ""
+	For i = 1 To 3
+		Try
+			trace = trace & "T"
+			Exit For
+		Finally
+			trace = trace & "F"
+		End Try
+	Next
+	trace = trace & "A"
+	CheckValue("Finally/exit-for-cleanup", trace, "TFA")
+End Sub
+
+Sub TestInlineError()
+	Dim number As Integer
+	Dim source As String
+	Dim description As String
+	Dim after As Integer = 0
+	On Error Resume Next
+	Err.Clear
+	Err.Raise 702, "InlineContract", "inline-error"
+	number = Err.Number
+	source = Err.Source
+	description = Err.Description
+	after = after + 1
+	Err.Clear
+	Dim cleared As Integer = Err.Number
+	On Error GoTo 0
+	CheckValue("On Error/resume-next-continues", after, 1)
+	CheckValue("On Error/raise-number", number, 702)
+	CheckValue("On Error/raise-source", source, "InlineContract")
+	CheckValue("On Error/raise-description", description, "inline-error")
+	CheckValue("On Error/clear-number", cleared, 0)
+End Sub
+
+Function ErrorNumber() As Integer
+	trace = trace & "N"
+	ErrorNumber = 710
+End Function
+
+Function ErrorSource() As String
+	trace = trace & "S"
+	ErrorSource = "RuntimeContract"
+End Function
+
+Function ErrorDescription() As String
+	trace = trace & "D"
+	ErrorDescription = "runtime-error"
+End Function
+
+Function FailingErrorSource() As String
+	Err.Raise 716, "SourceExpressionContract", "source-expression-error"
+	FailingErrorSource = "unreachable"
+End Function
+
+Sub TestSource()
+	Dim number As Integer
+	Dim source As String
+	Dim description As String
+	trace = ""
+	On Error Resume Next
+	Err.Clear
+	Err.Raise ErrorNumber(), ErrorSource(), ErrorDescription()
+	number = Err.Number
+	source = Err.Source
+	description = Err.Description
+	Err.Clear
+	On Error GoTo 0
+	CheckValue("On Error/raise-arguments-once-in-order", trace, "NSD")
+	CheckValue("On Error/runtime-source", source, "RuntimeContract")
+	CheckValue("On Error/runtime-number", number, 710)
+	CheckValue("On Error/runtime-description", description, "runtime-error")
+	Dim onlySource As String = "OnlySourceContract"
+	On Error Resume Next
+	Err.Clear
+	Err.Raise 711, onlySource
+	number = Err.Number
+	source = Err.Source
+	Err.Clear
+	On Error GoTo 0
+	CheckValue("On Error/source-only-number", number, 711)
+	CheckValue("On Error/source-only-source", source, "OnlySourceContract")
+	On Error Resume Next
+	Err.Clear
+	Err.Raise 712, , "omitted-source"
+	number = Err.Number
+	description = Err.Description
+	Err.Clear
+	On Error GoTo 0
+	CheckValue("On Error/omitted-source-number", number, 712)
+	CheckValue("On Error/omitted-source-description", description, "omitted-source")
+	Try
+		Err.Raise 719, FailingErrorSource(), "unreachable-error"
+	Catch ex
+		number = ex.Number
+	End Try
+	CheckValue("Catch/source-expression-error-number", number, 716)
+	trace = ""
+	Try
+		Try
+			Err.Raise 714, "RethrowContract", "source-rethrow"
+		Catch inner
+			Throw
+		Finally
+			trace = "F"
+		End Try
+	Catch outer
+		number = outer.Number
+		description = outer.Message
+		source = Err.Source
+	End Try
+	CheckValue("Throw/bare-rethrow-source", source, "RethrowContract")
+	CheckValue("Throw/custom-rethrow-number", number, 714)
+	CheckValue("Throw/custom-rethrow-description", description, "source-rethrow")
+	CheckValue("Finally/custom-rethrow-cleanup", trace, "F")
+End Sub
+
+Function ExitCatchBody() As Integer
+	ExitCatchBody = 9
+	Try
+		Throw "exit-catch"
+	Catch ex
+		trace = trace & "C"
+		Exit Function
+		trace = trace & "X"
+	Finally
+		trace = trace & "F"
+	End Try
+	ExitCatchBody = 99
+End Function
+
+Sub TestCatchCleanup()
+	Dim number As Integer = 0
+	Dim source As String
+	trace = ""
+	Try
+		Try
+			trace = trace & "T"
+			Throw "first-error"
+		Catch inner
+			trace = trace & "I"
+			Err.Raise 713, "CatchContract", "replacement-error"
+			trace = trace & "X"
+		Finally
+			trace = trace & "F"
+		End Try
+		trace = trace & "Y"
+	Catch outer
+		number = outer.Number
+		source = Err.Source
+		trace = trace & "C"
+	End Try
+	CheckValue("Finally/new-catch-error-cleanup", trace, "TIFC")
+	CheckValue("Catch/replacement-error-number", number, 713)
+	CheckValue("Catch/replacement-error-source", source, "CatchContract")
+	trace = ""
+	Dim result As Integer = 0
+	Try
+		result = ExitCatchBody()
+		trace = trace & "A"
+		Err.Raise 715, "OuterContract", "outer-handler"
+	Catch ex
+		number = ex.Number
+		trace = trace & "O"
+	End Try
+	CheckValue("Finally/exit-catch-cleanup", trace, "CFAO")
+	CheckValue("Exit/catch-function-result", result, 9)
+	CheckValue("Catch/outer-handler-after-inner-exit", number, 715)
+	Dim i As Integer
+	trace = ""
+	For i = 1 To 2
+		Try
+			Throw "continue-catch"
+		Catch ex
+			If i = 1 Then Continue For
+			trace = trace & CStr(i)
+		Finally
+			trace = trace & "F"
+		End Try
+	Next
+	CheckValue("Finally/catch-continue-for-cleanup", trace, "F2F")
+End Sub
+
+Sub TestLabelError()
+	Dim number As Integer = 0
+	trace = ""
+	On Error GoTo Handler
+	trace = trace & "T"
+	Err.Raise 703, "LabelContract", "label-error"
+	trace = trace & "A"
+	On Error GoTo 0
+	CheckValue("On Error/goto-handler-resume-next", trace, "THA")
+	CheckValue("On Error/goto-handler-number", number, 703)
+	Exit Sub
+Handler:
+	number = Err.Number
+	trace = trace & "H"
+	Resume Next
+End Sub
+
+Sub TestDisableError()
+	Dim number As Integer = 0
+	On Error Resume Next
+	Err.Clear
+	On Error GoTo 0
+	Try
+		Err.Raise 704, "DisabledContract", "disabled-error"
+	Catch ex
+		number = ex.Number
+	End Try
+	CheckValue("On Error/goto-zero-allows-catch", number, 704)
+End Sub
+
+Sub _Ready()
+	Call TestIf()
+	Call TestSelect()
+	Call TestFor()
+	Call TestLoops()
+	Call TestTry()
+	Call TestInlineError()
+	Call TestSource()
+	Call TestCatchCleanup()
+	Call TestLabelError()
+	Call TestDisableError()
+	Print "TEST_COMPLETE"
+End Sub

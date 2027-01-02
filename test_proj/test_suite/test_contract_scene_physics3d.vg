@@ -1,0 +1,62 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node3D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Function NewBody(ByVal x As Double) As Object
+    Dim body As Object = RigidBody3D.new()
+    body.position = Vector3(x, 0, 0)
+    body.gravity_scale = 0
+    body.collision_layer = 0
+    body.collision_mask = 0
+    body.can_sleep = False
+    Dim col As Object = CollisionShape3D.new()
+    Dim box As Object = BoxShape3D.new()
+    box.size = Vector3(1, 1, 1)
+    col.shape = box
+    body.add_child(col)
+    Me.add_child(body)
+    NewBody = body
+End Function
+
+Async Sub _Ready()
+    Dim body As Object = RigidBody3D.new()
+    body.can_sleep = False
+    Dim col As Object = CollisionShape3D.new()
+    Dim box As Object = BoxShape3D.new()
+    box.size = Vector3(1, 1, 1)
+    col.shape = box
+    body.add_child(col)
+    Me.add_child(body)
+    Dim impulse_body = NewBody(20)
+    Dim force_body = NewBody(40)
+    Dim torque_body = NewBody(60)
+    Dim pull_body = NewBody(80)
+    Dim spin_body = NewBody(100)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Physics.Impulse impulse_body, Vector3(120, 0, 0)
+    Physics.Force force_body, Vector3(1200, 0, 0)
+    Physics.Torque torque_body, Vector3(0, 5, 0)
+    Pull pull_body, Vector3(1200, 0, 0)
+    Spin spin_body, Vector3(0, 5, 0)
+    Physics.GravityV3 Vector3(0, 0, 30)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Check("Physics.GravityV3/live-world-direction", body.position.z > 0.01)
+    Check("Physics.Impulse/moves-body-3d", impulse_body.position.x > 20.5 And impulse_body.linear_velocity.x > 1)
+    Check("Physics.Force/moves-body-3d", force_body.position.x > 40.05 And force_body.linear_velocity.x > 1)
+    Check("Physics.Torque/rotates-body-3d", torque_body.angular_velocity.length() > 0.1)
+    Check("Pull/moves-body-3d", pull_body.position.x > 80.05 And pull_body.linear_velocity.x > 1)
+    Check("Spin/rotates-body-3d", spin_body.angular_velocity.length() > 0.1)
+    Print "TEST_COMPLETE"
+End Sub

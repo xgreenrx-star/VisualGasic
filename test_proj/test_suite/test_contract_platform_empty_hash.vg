@@ -1,0 +1,15 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+	Check("Crypto.MD5/empty", Crypto.MD5("") = "d41d8cd98f00b204e9800998ecf8427e")
+	Check("Crypto.SHA1/empty", Crypto.SHA1("") = "da39a3ee5e6b4b0d3255bfef95601890afd80709")
+	Check("Crypto.SHA256/empty", Crypto.SHA256("") = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    Print "TEST_COMPLETE"
+End Sub

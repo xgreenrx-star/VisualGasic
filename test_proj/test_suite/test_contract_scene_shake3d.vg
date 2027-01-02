@@ -1,0 +1,25 @@
+' MAX_FRAMES: 180
+Option Explicit
+Inherits Node3D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim cam As Object = Camera3D.new()
+    Me.add_child(cam)
+    Camera.Shake 8, 0.2, cam
+    Dim moved As Boolean = False
+    Dim i As Integer
+    For i = 1 To 8
+        Await 0.015
+        If Abs(cam.h_offset) > 0.01 Or Abs(cam.v_offset) > 0.01 Then moved = True
+    Next
+    Check("Camera.Shake/changes-3d-offset", moved)
+    Print "TEST_COMPLETE"
+End Sub

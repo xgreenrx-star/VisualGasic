@@ -1,0 +1,41 @@
+Extends Node2D
+Option Explicit
+
+Dim page As Integer
+
+Sub Check(label As String, passed As Boolean)
+	If passed Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function Pixel(image As Object, x As Integer, y As Integer, expected As Color) As Boolean
+	Dim c As Color = GetImagePixel(image, x, y)
+	Pixel = Abs(c.r - expected.r) < 0.01 And Abs(c.g - expected.g) < 0.01 And Abs(c.b - expected.b) < 0.01 And Abs(c.a - expected.a) < 0.01
+	If Not Pixel Then Print "PIXEL_MISMATCH: " & CStr(x) & "," & CStr(y) & " got=" & CStr(c) & " expected=" & CStr(expected)
+End Function
+
+Sub _Ready()
+	page = _NewImage(320, 240, 32)
+	Screen page
+	Line (0, 0)-(319, 239), _RGB32(0, 0, 255), BF
+	Line (100, 100)-(119, 119), _RGB32(255, 0, 0), BF
+	_Display
+End Sub
+
+Sub VerifyRendered(image As Object, phase As Integer)
+	If phase = 0 Then
+		Check("_Display/shows-framebuffer-pixels", Pixel(image, 0, 0, Color(0, 0, 1, 1)) And Pixel(image, 319, 239, Color(0, 0, 1, 1)) And Pixel(image, 110, 110, Color(1, 0, 0, 1)))
+		Check("LINE/qb64-presented-filled-box-and-neighbors", Pixel(image, 100, 100, Color(1, 0, 0, 1)) And Pixel(image, 119, 119, Color(1, 0, 0, 1)) And Pixel(image, 120, 110, Color(0, 0, 1, 1)))
+	Else
+		Check("_Display/presents-mutated-framebuffer", Pixel(image, 110, 110, Color(0, 1, 0, 1)) And Pixel(image, 120, 110, Color(0, 0, 1, 1)))
+		Print "TEST_COMPLETE"
+	End If
+End Sub
+
+Sub Advance()
+	Line (100, 100)-(119, 119), _RGB32(0, 255, 0), BF
+	_Display
+End Sub

@@ -1,0 +1,54 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim obstacle As Object = StaticBody2D.new()
+    obstacle.position = Vector2(100, 0)
+    obstacle.collision_layer = 2
+    Dim shape_node As Object = CollisionShape2D.new()
+    Dim shape As Object = RectangleShape2D.new()
+    shape.size = Vector2(10, 20)
+    shape_node.shape = shape
+    obstacle.add_child(shape_node)
+    Me.add_child(obstacle)
+    Dim scanner As Object = RayCast2D.new()
+    scanner.position = Vector2(80, 0)
+    scanner.collision_mask = 2
+    Me.add_child(scanner)
+    Ray.Enable scanner, False
+    Check("Ray.Enable/disable", Not scanner.enabled)
+    Ray.Enable scanner, True
+    Check("Ray.Enable/enable", scanner.enabled)
+    Ray.Target scanner, Vector2(40, 0)
+    Check("Ray.Target/relative-2d", scanner.target_position = Vector2(40, 0))
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Ray.ForceUpdate scanner
+    Check("Ray.ForceUpdate/hit-2d", scanner.is_colliding())
+    Check("Ray.Hit/collision-2d", Ray.Hit(scanner))
+    Check("Ray.Collider/body-2d", Ray.Collider(scanner) = obstacle)
+    Check("Ray.Point/entry-2d", Ray.Point(scanner).distance_to(Vector2(95, 0)) < 0.1)
+    Check("Ray.Normal/entry-2d", Ray.Normal(scanner).distance_to(Vector2(-1, 0)) < 0.01)
+    Dim hit = Physics.Ray(Vector2(80, 0), Vector2(120, 0), 2)
+    Check("Physics.Ray/hit-2d", hit.get("Hit", False) And hit.get("Collider") = obstacle And hit.get("Point").distance_to(Vector2(95, 0)) < 0.1 And hit.get("Normal").distance_to(Vector2(-1, 0)) < 0.01 And Abs(hit.get("Distance") - 15) < 0.1)
+    Dim miss = Physics.Ray(Vector2(80, 0), Vector2(120, 0), 1)
+    Check("Physics.Ray/mask-miss-2d", Not miss.get("Hit", True))
+    Dim raw = Ray.Cast2D(Vector2(80, 0), Vector2(120, 0), 2)
+    Check("Ray.Cast2D/godot-dictionary-hit", raw.has("position") And raw.get("collider") = obstacle)
+    Dim raw_miss = Ray.Cast2D(Vector2(80, 0), Vector2(120, 0), 1)
+    Check("Ray.Cast2D/empty-on-miss", raw_miss.is_empty())
+    Ray.Target scanner, Vector2(-40, 0)
+    Ray.ForceUpdate scanner
+    Check("Ray.Hit/cleared-2d", Not Ray.Hit(scanner))
+    Check("Ray.Collider/miss-2d", Ray.Collider(scanner) Is Nothing)
+    Print "TEST_COMPLETE"
+End Sub

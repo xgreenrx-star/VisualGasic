@@ -1,0 +1,26 @@
+Attribute VB_Name = "ContractOopClassEvents"
+Option Explicit
+Class SignalSource
+    Event Tick(value As Integer)
+    Sub Fire(value As Integer)
+        RaiseEvent Tick(value)
+    End Sub
+End Class
+Dim WithEvents source As Variant
+Dim received As Integer
+Sub source_Tick(value As Integer)
+    received = value
+End Sub
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Set source = New SignalSource
+    source.Fire 42
+    Check("Event/class-instance-with-withevents", received = 42)
+    Print "TEST_COMPLETE"
+End Sub

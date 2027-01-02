@@ -430,7 +430,7 @@ static func _build_db() -> void:
 
 	_add("Property",
 		"Property Get Name() As Type\n    Name = internalValue\nEnd Property\n\nProperty Let Name(value As Type)\n    internalValue = value\nEnd Property",
-		"Declares a class property with Get (read) and Let/Set (write) accessors.",
+		"Declares a property with Get (read) and Let/Set (write) accessors, in a Class or at module level. Module-level properties take no index parameters.",
 		"Class Circle\n    Private _radius As Single\n\n    Property Get Radius() As Single\n        Radius = _radius\n    End Property\n\n    Property Let Radius(value As Single)\n        If value > 0 Then _radius = value\n    End Property\nEnd Class", 9751)
 
 	_add("New",
@@ -595,7 +595,7 @@ static func _build_db() -> void:
 
 	_add("DataFile",
 		"DataFile \"path\"",
-		"Include data from an external file at parse time. Text/CSV files merge onto the Data tape (same as inline Data). Binary .vgd files load into a labeled MemoryBuffer — use DataBuffer, DataCount, and PeekData with the label.",
+		"Include data from an external file at parse time. All nonblank Text/CSV rows merge onto the Data tape in file order (same as inline Data). Empty fields become Nothing; malformed rows produce a parse error. Binary .vgd files load into a labeled MemoryBuffer — use DataBuffer, DataCount, and PeekData with the label.",
 		"WorldTiles:\nDataFile \"levels/world.vgd\"\n\nSpawnTable:\nDataFile \"data/spawns.csv\"\n\nDim n As Integer\nn = DataCount(\"WorldTiles\")\nDim tile As Integer\ntile = PeekData(\"WorldTiles\", 0)", 5712)
 
 	_add("DataBuffer",
@@ -620,7 +620,7 @@ static func _build_db() -> void:
 
 	_add("DataLabels",
 		"DataLabels()",
-		"Returns the list of DATA section labels currently loaded (inline Data, DataFile, LoadData).",
+		"Returns a zero-based array of lowercase DATA section labels. Use it to enumerate/count labels; order is not guaranteed by tape position. LoadData appends values without adding labels.",
 		"Dim names As Variant\nnames = DataLabels()\nPrint names(0)", 13398)
 
 	_add("DataPointer",
@@ -635,23 +635,23 @@ static func _build_db() -> void:
 
 	_add("DataSectionCount",
 		"DataSectionCount()",
-		"Returns the number of labeled DATA sections currently loaded (inline Data, DataFile, LoadData).",
-		"PlayerSprite:\nData 8, 8, 0, 0\nData 0, 1, 2\n\nWorldTiles:\nDataFile \"levels/world.vgd\"\n\nPrint DataSectionCount()  ' 2", 13428)
+		"Legacy no-argument function: returns the total number of values in the section containing the current DATA read pointer (or the unlabeled preamble). It does not count labels. Use DataLabels to enumerate labels, or DataCount(\"label\") for a named section's item count.",
+		"Items:\nData \"Sword\", 10, \"Shield\", 5\n\nRestore Items\nPrint DataSectionCount()  ' 4 values", 13428)
 
 	_add("DataSectionName",
-		"DataSectionName(index)",
-		"Returns the label name of a DATA section by 0-based index. See DataSectionCount and DataLabels.",
-		"Dim i As Integer\nFor i = 0 To DataSectionCount() - 1\n    Print DataSectionName(i)\nNext i", 13438)
+		"DataSectionName()",
+		"Legacy no-argument function: returns the lowercase label of the section containing the current DATA read pointer, or an empty string in the unlabeled preamble. Use DataLabels for indexed label enumeration.",
+		"Items:\nData \"Sword\", 10\n\nRestore Items\nPrint DataSectionName()  ' items", 13438)
 
 	_add("DataSectionRemain",
-		"DataSectionRemain(sectionName)",
-		"Returns how many unread values remain in a specific labeled DATA section.",
-		"ShopItems:\nData \"Sword\", 10\nData \"Shield\", 5\n\nRead item, price\nPrint DataSectionRemain(\"ShopItems\")  ' 2", 13448)
+		"DataSectionRemain()",
+		"Legacy no-argument function: returns unread values from the current DATA pointer to the end of its section. Moving to another label changes the active section; at tape end returns zero.",
+		"ShopItems:\nData \"Sword\", 10\nData \"Shield\", 5\n\nRestore ShopItems\nRead item, price\nPrint DataSectionRemain()  ' 2", 13448)
 
 	_add("LoadData",
 		"LoadData pathExpression",
-		"Append data from a text file onto the Data tape at runtime (dynamic path).",
-		"Dim f As String\nf = \"user://wave.txt\"\nLoadData f\nRead value", 8409)
+		"Append all nonblank rows of a text/CSV file onto the DATA tape at runtime. Uses inline Data syntax; preserves the pointer and existing values. Repeated loads append again; no labels are added. Missing/open/read/parse failures are catchable and do not partially append.",
+		"Dim f As String\nf = \"user://wave.txt\"\nDim appendStart As Integer = DataCount()\nLoadData f\nSetDataPointer appendStart\nRead value", 8409)
 
 	# =========================================================================
 	# STRING FUNCTIONS
@@ -869,7 +869,7 @@ static func _build_db() -> void:
 
 	_add("Transform2D",
 		"Transform2D() | Transform2D(rotationRad, origin) | Transform2D(rotation, scale, skew, origin)",
-		"2D transform (rotation + scale + skew + position). Defaults to identity. Useful for positioning Node2D children procedurally. Methods .Translated(v), .Rotated(rad), .Scaled(v), .AffineInverse() return new Transform2Ds.",
+		"2D transform (rotation + scale + skew + position). Defaults to identity. Rotation and skew are in radians; scale and origin are Vector2 values. Useful for positioning Node2D children procedurally. Methods .Translated(v), .Rotated(rad), .Scaled(v), .AffineInverse() return new Transform2Ds.",
 		"Dim t = Transform2D(0.785, Vector2(100, 50))  ' 45 deg, at (100,50)\nDim t2 = t.Translated(Vector2(10, 0)).Rotated(0.1)", 12472)
 
 	_add("Transform3D",
@@ -878,8 +878,8 @@ static func _build_db() -> void:
 		"Dim tr = Transform3D(Basis(), Vector3(0, 2, 5))\ncam.transform = tr.LookingAt(player.position, Vector3(0, 1, 0))", 12493)
 
 	_add("Plane",
-		"Plane() | Plane(normalVec3) | Plane(normalVec3, d) | Plane(a, b, c, d)",
-		"Infinite plane defined by a normal vector and signed distance from origin. Used for clipping, side-of-plane tests, and raycast results. Methods include .IsPointOver(p), .DistanceTo(p), .Intersect3(plane2, plane3).",
+		"Plane() | Plane(normalVec3) | Plane(normalVec3, d) | Plane(normalVec3, point) | Plane(point1, point2, point3) | Plane(a, b, c, d)",
+		"Infinite plane defined by a normal vector and signed distance from origin. Plane(normalVec3) uses distance 0. Used for clipping, side-of-plane tests, and raycast results. Methods include .IsPointOver(p), .DistanceTo(p), .Intersect3(plane2, plane3).",
 		"Dim floor = Plane(Vector3(0, 1, 0), 0)  ' ground plane (y=0)\nIf floor.IsPointOver(actor.position) Then\n    Print \"actor is above the floor\"\nEnd If", 9656)
 
 	_add("AABB",
@@ -1125,6 +1125,16 @@ static func _build_db() -> void:
 		"SoundGen.PushStereo(h As Long, left As Single, right As Single)",
 		"Pushes one stereo PCM frame into the playback buffer. Use when L and R channels differ (e.g. panning effects). Values outside ±1.0 will clip.",
 		"SoundGen.PushStereo hum, leftSample, rightSample", 11870)
+
+	_add("SoundGen.PushMonoBuffer",
+		"SoundGen.PushMonoBuffer(h As Long, samples As PackedFloat32Array)",
+		"Pushes a whole array of mono samples in one call. Faster than calling PushMono in a loop.",
+		"SoundGen.PushMonoBuffer hum, samples", 11862)
+
+	_add("SoundGen.PushStereoBuffer",
+		"SoundGen.PushStereoBuffer(h As Long, samples As PackedFloat32Array)",
+		"Pushes interleaved stereo samples (L, R, L, R, ...) in one call.",
+		"SoundGen.PushStereoBuffer hum, samples", 11870)
 
 	# =========================================================================
 	# PASS 3 — ANIMATION NAMESPACE
@@ -1481,11 +1491,9 @@ static func _build_db() -> void:
 		"Vibrate 100           ' short buzz\nVibrate 500, 0.3      ' half-second gentle", 12817)
 
 	# =========================================================================
-	# PASS 4 — GPS / STEPS (stubs — need platform plugin)
+	# PASS 4 — GPS / STEPS (need a platform plugin)
 	#
-	# These return safe defaults (0 / -1) on every platform today. The
-	# namespace + signal names are reserved now so user code written
-	# against them will Just Work once the Android/iOS plugins ship.
+	# Without a platform plugin these return safe defaults (0 / -1).
 	# =========================================================================
 	_add("GPS.Lat",
 		"GPS.Lat() As Double",
@@ -1546,7 +1554,7 @@ static func _build_db() -> void:
 
 	_add("Crypto.MD5",
 		"Crypto.MD5(text_or_bytes) As String",
-		"Returns the MD5 hash as lowercase hex. (MD5 is fast but not secure for passwords — use SHA256.) Alias: MD5.",
+		"Returns the MD5 hash as lowercase hex. (MD5 is broken for security use. Do not store passwords with MD5 or a plain hash; use a password-hashing algorithm such as Argon2id.) Alias: MD5.",
 		"Print MD5(fileContent)", 5990)
 
 	_add("Crypto.HMAC",
@@ -1811,7 +1819,7 @@ static func _build_db() -> void:
 
 	_add("IsKeyJustReleased",
 		"Input.IsKeyJustReleased(keyCode) As Boolean",
-		"Returns True on the frame a keyboard key was released (falling edge). Use KEY_* constants.",
+		"Returns True on the frame a keyboard key was released (falling edge). Use KEY_* constants. Poll the key (IsKeyPressed or this function) while it is held so the release can be detected.",
 		"If Input.IsKeyJustReleased(KEY_SHIFT) Then\n    StopSprint()\nEnd If", 8063)
 
 	_add("IsActionPressed",
@@ -1820,9 +1828,9 @@ static func _build_db() -> void:
 		"If IsActionPressed(\"ui_accept\") Then\n    SelectMenuItem()\nEnd If", 8035)
 
 	_add("PlaySound",
-		"PlaySound(path [, volumePercent])",
-		"Plays a one-shot sound from a resource path. Optional volumePercent is 0–100 (default 100). Pitch is not supported.",
-		"PlaySound \"res://sounds/explosion.wav\"\nPlaySound \"res://sounds/jump.ogg\", 80", 9679)
+		"PlaySound(path [, volumePercent [, pitch]])",
+		"Plays a one-shot sound from a resource path. Optional volumePercent is 0–100 (default 100). Optional pitch is a multiplier (1.0 = normal, 2.0 = one octave higher).",
+		"PlaySound \"res://sounds/explosion.wav\"\nPlaySound \"res://sounds/jump.ogg\", 80, 1.2", 9679)
 
 	_add("LoadForm",
 		"LoadForm formName",
@@ -1840,12 +1848,12 @@ static func _build_db() -> void:
 	_add("Async",
 		"Async Sub ProcedureName()\nAsync Function FuncName() As Task(Of Type)",
 		"Marks a procedure as asynchronous, allowing the use of Await inside it.",
-		"Async Sub LoadLevel()\n    Dim data As String = Await ReadFileAsync(\"level.dat\")\n    ParseLevel(data)\nEnd Sub", 4499)
+		"Async Sub LoadLevel()\n    Print \"Loading...\"\n    Await GetTree().create_timer(1.0).timeout\n    Print \"Loaded\"\nEnd Sub", 4499)
 
 	_add("Await",
-		"Await asyncExpression",
-		"Pauses execution until an asynchronous operation completes, then returns its result.",
-		"Async Sub FetchData()\n    Dim response As String = Await Http.Get(\"https://api.example.com/data\")\n    Print response\nEnd Sub", 4523)
+		"Await signal\nAwait task",
+		"Pauses the Async procedure until the signal fires or the task finishes. Await is a statement and does not return a value; read the task's Result on the next line.",
+		"Async Sub FetchData()\n    Dim job = bridge.PyCallAsync(\"math\", \"sqrt\", Array(144.0))\n    Await job\n    Print job.Result\nEnd Sub", 4523)
 
 	# =========================================================================
 	# PYTHON BRIDGE (PyBridgeFacade)
@@ -1872,8 +1880,8 @@ static func _build_db() -> void:
 
 	_add("PyCallAsync",
 		"bridge.PyCallAsync(moduleName As String, methodName As String, args As Array) As Variant",
-		"Runs a Python call on a background thread. Use Await on the returned task object.",
-		"Async Sub FetchPy()\n    Dim pyJob = bridge.PyCallAsync(\"math\", \"sqrt\", Array(144.0))\n    Dim result = Await pyJob\nEnd Sub", 2056)
+		"Runs a Python call on a background thread. Await the returned task object, then read its Result.",
+		"Async Sub FetchPy()\n    Dim pyJob = bridge.PyCallAsync(\"math\", \"sqrt\", Array(144.0))\n    Await pyJob\n    Print pyJob.Result\nEnd Sub", 2056)
 
 	_add("shutdown",
 		"bridge.shutdown()",
@@ -1894,9 +1902,9 @@ static func _build_db() -> void:
 		"Whenever Section WatchHealth health Below 20 OnHealthLow\n\nSub OnHealthLow()\n    lblWarning.Visible = True\n    lblWarning.Caption = \"Low Health!\"\nEnd Sub\n\nWhenever Section ScoreTrack score Changes OnScoreChanged\n\nSub OnScoreChanged()\n    lblScore.Caption = \"Score: \" & score\nEnd Sub", 13084)
 
 	_add("Using",
-		"Using resource = expression\n    statements\nEnd Using",
-		"Not parsed. Use Close or Try/Finally until Using … End Using is implemented.",
-		"Using conn = OpenDatabase(\"game.db\")\n    conn.Execute \"INSERT INTO scores VALUES(\" & score & \")\"\nEnd Using  ' Connection automatically closed", 12741)
+		"Using name [As [New] Type] [= expression] [, ...]\n    statements\nEnd Using",
+		"Releases resources when the block ends, including on Return, Exit, or an error. Calls Dispose (or Close); Nodes without either are queue_freed. The variable is set to Nothing.",
+		"Using f = FileAccess.open(\"user://scores.txt\", FileAccess.WRITE)\n    f.store_line(\"100\")\nEnd Using  ' file is closed here", 12741)
 
 	_add("DoEvents",
 		"DoEvents",
@@ -1908,7 +1916,7 @@ static func _build_db() -> void:
 	# =========================================================================
 	_add("End",
 		"End [Sub|Function|If|Select|Class|Type|With|Enum|Try|Using|Whenever]",
-		"Terminates a block or ends program execution. When used alone, terminates the application.",
+		"Terminates a block or ends program execution. When used alone, End stops the application at once: no later statements run.",
 		"End Sub\nEnd Function\nEnd If\nEnd Select\nEnd Class\nEnd  ' Terminate program")
 
 	_add("Option Explicit",
@@ -2156,7 +2164,7 @@ static func _build_db() -> void:
 
 	_add("CreateTexture",
 		"CreateTexture(image) As ImageTexture\nCreateTexture(width, height [, fillColor]) As ImageTexture",
-		"Creates an ImageTexture for display with DrawTexture. Can accept an existing Image, or width/height to create both an Image and Texture in one call. ImageTextures live on the GPU and are fast to render.",
+		"Creates an ImageTexture for display with DrawTexture. Can accept an existing Image, or width/height to create both an Image and Texture in one call (fillColor defaults to transparent black). ImageTextures live on the GPU and are fast to render.",
 		"' From an existing Image\nDim img = CreateImage(320, 240, Color.White)\nDim tex = CreateTexture(img)\n\n' Quick one-liner: create texture directly\nDim tex2 = CreateTexture(64, 64, Color.Blue)\n\n' Display in _Draw()\nSub _Draw()\n    DrawTexture tex, 0, 0\nEnd Sub", 5811)
 
 	_add("ImageToTexture",
@@ -2687,8 +2695,8 @@ static func _build_db() -> void:
 
 	# --- Physics v5.1 ---
 	_add("Physics.Gravity",
-		"Physics.Gravity(vector [, body])",
-		"Sets the world gravity. Pass a scalar for default-direction gravity, or a Vector2/Vector3 for arbitrary direction. With `body`, sets per-body gravity scale.",
+		"Physics.Gravity(value [, body])",
+		"Sets the world gravity. Pass a scalar for default-direction gravity, or a Vector2/Vector3 for arbitrary direction. With `body`, pass a number to set that body's gravity_scale.",
 		"Physics.Gravity 980        ' classic down\nPhysics.Gravity Vector2(0, -980)  ' anti-gravity zone", 9500)
 
 	_add("Physics.GravityV2",
@@ -2703,7 +2711,7 @@ static func _build_db() -> void:
 
 	_add("Physics.Bounce",
 		"Physics.Bounce(value, body)",
-		"Sets the restitution (bounciness) of a RigidBody, 0.0 = dead, 1.0 = full energy return.",
+		"Sets the restitution (bounciness) of a physics body through its own PhysicsMaterial, 0.0 = dead, 1.0 = full energy return.",
 		"Physics.Bounce 0.8, ball   ' rubber ball", 9447)
 
 	# --- Ray v5.1 ---
@@ -2720,7 +2728,7 @@ static func _build_db() -> void:
 	# --- Joypad v5.1 ---
 	_add("Joypad.IsConnected",
 		"Joypad.IsConnected(index) As Boolean",
-		"Returns True if a joypad/gamepad is currently connected at the given device index. Companion to Joypad.Connected (which returns the count).",
+		"Returns True if a joypad/gamepad is currently connected at the given device index. Same as Joypad.Connected.",
 		"If Joypad.IsConnected(0) Then ShowPlayerJoinedIcon()", 8196)
 
 	_add("Joypad.Stick",
@@ -2878,7 +2886,7 @@ static func _build_see_also() -> void:
 			"Speaker.Exists", "Speaker.Count", "Speaker.Name", "Speaker.Bus"],
 		# SoundGen namespace
 		["SoundGen.Open", "SoundGen.Close", "SoundGen.Available",
-			"SoundGen.PushMono", "SoundGen.PushStereo"],
+			"SoundGen.PushMono", "SoundGen.PushStereo", "SoundGen.PushMonoBuffer", "SoundGen.PushStereoBuffer"],
 		# Animation namespace
 		["Animation.Play", "Animation.Stop", "Animation.Pause", "Animation.Resume",
 			"Animation.Seek", "Animation.Speed", "Animation.Current", "Animation.IsPlaying",

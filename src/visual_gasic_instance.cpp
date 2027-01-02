@@ -2360,6 +2360,41 @@ void VisualGasicInstance::build_data_flat_cache() {
     }
 }
 
+bool VisualGasicInstance::append_data_from_text(const String& content, const String& source) {
+    Vector<ExpressionNode*> new_data;
+    String parse_error;
+    if (!VisualGasicParser::parse_data_values_from_text(content, new_data, parse_error)) {
+        raise_error(source + String(": Invalid DATA text: ") + parse_error, 5);
+        return false;
+    }
+    for (int i = 0; i < new_data.size(); i++) {
+        data_segments.push_back(new_data[i]);
+        runtime_data_nodes.push_back(new_data[i]);
+    }
+    build_data_flat_cache();
+    return true;
+}
+
+bool VisualGasicInstance::load_data_file(const String& path) {
+    if (!FileAccess::file_exists(path)) {
+        raise_error("LoadData: File not found: " + path, 200);
+        return false;
+    }
+    Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
+    if (file.is_null()) {
+        raise_error("LoadData: Could not open file: " + path, 201);
+        return false;
+    }
+    String content = file->get_as_text();
+    Error read_error = file->get_error();
+    file->close();
+    if (read_error != OK && read_error != ERR_FILE_EOF) {
+        raise_error("LoadData: Could not read file: " + path, 201);
+        return false;
+    }
+    return append_data_from_text(content, "LoadData '" + path + "'");
+}
+
 static String _data_expr_identifier_name(ExpressionNode *expr) {
     if (expr && expr->type == ExpressionNode::VARIABLE) {
         return static_cast<VariableNode *>(expr)->name;
@@ -3373,15 +3408,27 @@ bool VisualGasicInstance::get_variable(const String &p_name, Variant &r_ret) {
 }
 
 Variant VisualGasicInstance::builtin_create_actor2d(const Array &p_args) {
-    String img_path = p_args[0];
+    // CreateActor2D(name, x, y [, texturePath]); a resource path as the
+    // first of three arguments is still treated as the texture.
+    String name = p_args[0];
+    String img_path;
+    if (p_args.size() >= 4) {
+        img_path = p_args[3];
+    } else if (name.begins_with("res://") || name.begins_with("user://") || !name.get_extension().is_empty()) {
+        img_path = name;
+        name = String();
+    }
     double x = p_args[1];
     double y = p_args[2];
 
     CharacterBody2D *body = memnew(CharacterBody2D);
     body->set_position(Vector2(x, y));
+    if (!name.is_empty()) {
+        body->set_name(name);
+    }
 
     Sprite2D *sprite = memnew(Sprite2D);
-    Ref<Texture2D> tex = ResourceLoader::get_singleton()->load(img_path);
+    Ref<Texture2D> tex = img_path.is_empty() ? Ref<Resource>() : ResourceLoader::get_singleton()->load(img_path);
     CollisionShape2D *shape = memnew(CollisionShape2D);
     Ref<CircleShape2D> circle;
     circle.instantiate();
@@ -3461,6 +3508,10 @@ void VisualGasicInstance::safe_canvas_draw_circle(CanvasItem *ci, const Vector2 
 
 int VisualGasicInstance::draw_data_sprite(const Array &raw, float x, float y, float scale) {
     return VGSpriteDataRuntime::draw(get_draw_canvas_item(), raw, x, y, scale);
+}
+
+void VisualGasicInstance::draw_canvas_pixel(const Vector2 &p_pos, const Color &p_color) {
+    safe_canvas_draw_rect(get_draw_canvas_item(), Rect2(p_pos, Vector2(1, 1)), p_color, true);
 }
 
 CanvasItem *VisualGasicInstance::get_draw_canvas_item() {
@@ -4808,6 +4859,10 @@ void VisualGasicInstance::dispatch_builtin_call(const String &p_method, const Ar
                         } else {
                             p->set_volume_db(20.0 * log10(vol_pct / 100.0));
                         }
+                    }
+                    // Optional pitch multiplier (1.0 = normal)
+                    if (p_args.size() >= 3 && (double)p_args[2] > 0.0) {
+                        p->set_pitch_scale((double)p_args[2]);
                     }
                     p->connect("finished", Callable(p, "queue_free"));
                     n->add_child(p);

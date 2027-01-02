@@ -1,0 +1,207 @@
+Attribute VB_Name = "TestLanguageContracts"
+Option Explicit
+
+Public PublicValue As Integer = 23
+Private PrivateValue As Integer = 17
+Global GlobalValue As Integer = 29
+Const BaseAmount As Integer = 5
+Const TotalAmount As Integer = BaseAmount * 2 + 3
+
+Enum StatusCode
+    Pending
+    Accepted = 7
+    Complete
+End Enum
+
+Type Grade
+    Points As Integer
+    Title As String
+End Type
+
+Class Ledger
+    Private amount As Integer
+
+    Sub Class_Initialize()
+        amount = 10
+    End Sub
+
+    Sub Deposit(ByVal n As Integer)
+        Me.amount = Me.amount + n
+    End Sub
+
+    Function Balance() As Integer
+        Return amount
+    End Function
+End Class
+
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Function IncrementStatic() As Integer
+    Static calls As Integer
+    calls = calls + 1
+    Return calls
+End Function
+
+Function HasLocalDefault() As Integer
+    Dim calls As Integer
+    calls = calls + 1
+    HasLocalDefault = calls
+End Function
+
+Sub ChangeValues(ByRef first As Integer, ByVal second As Integer)
+    first = first + 10
+    second = 100
+End Sub
+
+Function LabelFor(ByVal prefix As String, Optional ByVal suffix As String = "!") As String
+    Return prefix & suffix
+End Function
+
+Function MakeFormatter(ByVal prefix As String)
+    Return Function(value) prefix & value
+End Function
+
+Sub CheckTypes()
+    Dim number As Integer
+    Dim wide As Long = CLng("9007199254740993")
+    Dim singleValue As Single = 0.5
+    Dim doubleValue As Double = 16777217.0
+    Dim flag As Boolean
+    Dim value As Variant
+    Check("Dim/default-initializer", number = 0 And flag = False)
+    Check("Integer/default-and-runtime-type", number = 0 And TypeName(number) = "Integer")
+    Check("Long/signed-exact-value", CStr(wide) = "9007199254740993")
+    Check("Single/fraction-and-runtime-type", singleValue = 0.5 And TypeName(singleValue) = "Double")
+    Check("Double/preserves-precision", doubleValue - 16777216.0 = 1.0)
+    Check("Boolean/default-and-runtime-type", flag = False And TypeName(flag) = "Boolean")
+    Check("Nothing/default-variant", value Is Nothing)
+    value = 17
+    Dim previous As String = TypeName(value)
+    value = "seventeen"
+    Check("Variant/reassignment-changes-runtime-type", previous = "Integer" And TypeName(value) = "String" And value = "seventeen")
+    Check("Const/expression-uses-other-constant", TotalAmount = 13)
+    Check("Enum/implicit-zero", StatusCode.Pending = 0)
+    Check("Enum/explicit-value", StatusCode.Accepted = 7)
+    Check("Enum/implicit-after-explicit", StatusCode.Complete = 8)
+
+    Dim original As Grade
+    Check("Type/field-defaults", original.Points = 0 And original.Title = "")
+    With original
+        .Points = 12
+        .Title = "pass"
+    End With
+    Check("With/qualified-field-assignment", original.Points = 12)
+    Check("End With/both-fields-persist", original.Title = "pass")
+    Dim copied As Grade
+    copied = original
+    copied.Points = 30
+    Check("Type/assignment-copies-value", copied.Points = 30 And original.Points = 12)
+End Sub
+
+Sub CheckCalls()
+    Dim first As Integer = 3
+    Dim second As Integer = 2
+    Call ChangeValues(first, second)
+    Check("ByRef/writes-back", first = 13)
+    Check("ByVal/does-not-write-back", second = 2)
+    Call ChangeValues(first, second)
+    Check("Call/explicit-sub-invocation", first = 23)
+    Check("Optional/omitted-default", LabelFor("yes") = "yes!")
+    Check("Optional/explicit-empty-overrides-default", LabelFor("yes", "") = "yes")
+    Check("Function/assigned-return-value", HasLocalDefault() = 1)
+    Check("End Function/next-call-has-own-local", HasLocalDefault() = 1)
+    Dim a As Integer = IncrementStatic()
+    Dim b As Integer = IncrementStatic()
+    Check("Static/retains-value-between-calls", a = 1 And b = 2)
+    Dim one = MakeFormatter("one-")
+    Dim two = MakeFormatter("two-")
+    Check("Lambda/captures-local-after-return", one("6") = "one-6")
+    Check("Lambda/factories-capture-independently", two("6") = "two-6" And one("7") = "one-7")
+    Check("Return/exits-with-function-result", LabelFor("go", "?") = "go?")
+End Sub
+
+Sub CheckJump()
+    Dim trace As String = ""
+    GoTo Begin
+    trace = trace & "wrong"
+Begin:
+    Check("GoTo/skips-intervening-statement", trace = "")
+    GoSub AppendMarker
+    trace = trace & "1"
+    GoSub AppendMarker
+    trace = trace & "2"
+    Check("GoSub/returns-to-correct-call-site", trace = "m1m2")
+    Exit Sub
+AppendMarker:
+    trace = trace & "m"
+    Return
+End Sub
+
+Sub CheckOperators()
+    Dim leftBits As Integer = 12
+    Dim rightBits As Integer = 10
+    Dim yes As Boolean = True
+    Dim no As Boolean = False
+    Check("True/boolean-value", yes And TypeName(yes) = "Boolean")
+    Check("False/boolean-value", Not no And TypeName(no) = "Boolean")
+    Check("And/boolean-and-bitwise", Not (yes And no) And (leftBits And rightBits) = 8)
+    Check("Or/boolean-and-bitwise", (yes Or no) And (leftBits Or rightBits) = 14)
+    Check("Xor/boolean-and-bitwise", (yes Xor no) And Not (yes Xor yes) And (leftBits Xor rightBits) = 6)
+    Dim numericNot As Variant = Not leftBits
+    Check("Not/numeric-truthiness", numericNot = False And TypeName(numericNot) = "Boolean")
+    Check("Not/zero-is-false", (Not 0) = True)
+    Check("BitNot/integer-ones-complement", BitNot(leftBits) = -13)
+    Check("Mod/nonzero-remainder", leftBits Mod rightBits = 2)
+    Check("Mod/negative-dividend", (-leftBits) Mod rightBits = -2)
+    Let leftBits = 4
+    Check("Let/explicit-assignment", leftBits = 4)
+End Sub
+
+Sub CheckClasses()
+    Dim first = New Ledger
+    Dim second = New Ledger
+    Dim aliasBox As Object
+    Set aliasBox = first
+    Check("New/runs-class-initializer", first.Balance() = 10)
+    first.Deposit 12
+    Check("Set/assigns-the-same-object", aliasBox.Balance() = 22)
+    Set aliasBox = Nothing
+    Check("Set/nothing-clears-only-the-reference", aliasBox Is Nothing And first.Balance() = 22)
+    aliasBox = second
+    Check("Set/plain-assignment-also-assigns-reference", aliasBox.Balance() = 10)
+    Check("Class/instances-have-separate-fields", first.Balance() = 22 And second.Balance() = 10)
+    second.Deposit 4
+    Check("Me/member-assignment-targets-receiver", first.Balance() = 22 And second.Balance() = 14)
+    Dim afterClass As Grade
+    afterClass.Title = "module"
+    Check("End Class/module-declarations-continue", afterClass.Title = "module")
+End Sub
+
+Sub CheckExplicit()
+    Dim rejected As Boolean = False
+    Try
+        UnlistedContractName = 19
+    Catch ex
+        rejected = InStr(ex.Message, "Variable not defined: UnlistedContractName") > 0
+    End Try
+    Check("Option Explicit/undeclared-assignment-rejected", rejected)
+End Sub
+
+Sub _Ready()
+    CheckTypes()
+    CheckCalls()
+    CheckJump()
+    CheckOperators()
+    CheckClasses()
+    CheckExplicit()
+    Check("Public/module-variable-initializer", PublicValue = 23)
+    Check("Private/module-variable-initializer", PrivateValue = 17)
+    Check("Global/module-variable-initializer", GlobalValue = 29)
+    Print "TEST_COMPLETE"
+End Sub

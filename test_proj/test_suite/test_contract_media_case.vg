@@ -1,0 +1,70 @@
+' VisualGasic keywords and built-in names are case-insensitive.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaCase"
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim h As Long
+	Dim errorNumber As Integer
+	On Error Resume Next
+	Err.Clear
+	h = SoundGen.open(22050, 0.2)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.Open/case-insensitive-method", errorNumber = 0 And h <> 0 And Me.GetChildCount() = 1)
+	If h <> 0 Then SoundGen.Close h
+	h = 0
+
+	On Error Resume Next
+	Err.Clear
+	h = soundgen.Open(22050, 0.2)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.Open/case-insensitive-namespace", errorNumber = 0 And h <> 0)
+	If h <> 0 Then SoundGen.Close h
+
+	h = SoundGen.Open(22050, 0.2)
+	Dim player As Object
+	Set player = Me.GetChild(Me.GetChildCount() - 1)
+	player.StreamPaused = True
+	Dim before As Integer
+	before = SoundGen.Available(h)
+	Dim value As Integer
+	On Error Resume Next
+	Err.Clear
+	value = SoundGen.available(h)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.Available/case-insensitive-method", errorNumber = 0 And before > 0 And value = before)
+	On Error Resume Next
+	Err.Clear
+	SoundGen.pushmono h, 0.25
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.PushMono/case-insensitive-method", errorNumber = 0 And SoundGen.Available(h) = before - 1)
+	before = SoundGen.Available(h)
+	On Error Resume Next
+	Err.Clear
+	SoundGen.pushstereo h, 0.5, -0.5
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.PushStereo/case-insensitive-method", errorNumber = 0 And SoundGen.Available(h) = before - 1)
+	On Error Resume Next
+	Err.Clear
+	SoundGen.close h
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.Close/case-insensitive-method", errorNumber = 0 And player.IsQueuedForDeletion())
+	If Not player.IsQueuedForDeletion() Then SoundGen.Close h
+	OS.delay_msec(250)
+	Print "TEST_COMPLETE"
+End Sub

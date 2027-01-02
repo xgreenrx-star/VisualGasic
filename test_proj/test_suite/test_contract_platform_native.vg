@@ -1,0 +1,35 @@
+' MAX_FRAMES: 5
+Option Explicit
+
+Sub Check(label As String, ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Check("GPS.Lat/native-stub", GPS.Lat() = 0)
+	Check("GPS.Lng/native-stub", GPS.Lng() = 0)
+	Check("GPS.Alt/native-stub", GPS.Alt() = 0)
+	Check("GPS.Speed/native-stub", GPS.Speed() = 0)
+	Check("GPS.Accuracy/native-stub", GPS.Accuracy() = -1)
+	Check("Steps.Total/native-stub", Steps.Total() = 0)
+	Check("Steps.Today/native-stub", Steps.Today() = 0)
+	Check("Permission.Has/desktop-camera", Permission.Has("camera"))
+	Check("Permission.Has/desktop-location", Permission.Has("location"))
+	Check("Permission.All/native-list", Permission.All().size() = OS.get_granted_permissions().size())
+	Check("JS.Eval/native-fallback", JS.Eval("1 + 1") Is Nothing)
+	Check("JS.Call/native-fallback", JS.Call("String", "hello") Is Nothing)
+	Check("JS.Get/native-fallback", JS.Get("window.location") Is Nothing)
+	Check("Sensor.Accel/desktop-zero", Sensor.Accel() = Vector3(0, 0, 0))
+	Check("Sensor.Gyro/desktop-zero", Sensor.Gyro() = Vector3(0, 0, 0))
+	Check("Sensor.Magnet/desktop-zero", Sensor.Magnet() = Vector3(0, 0, 0))
+	Check("Sensor.Magnetometer/desktop-zero", Sensor.Magnetometer() = Vector3(0, 0, 0))
+	Check("Sensor.Gravity/desktop-zero", Sensor.Gravity() = Vector3(0, 0, 0))
+	Check("IsEditorHint/headless-game", IsEditorHint() = Engine.is_editor_hint())
+	Check("GetEngineVersion/engine", GetEngineVersion()["string"] = Engine.get_version_info()["string"])
+	Check("GetFPS/engine", GetFPS() = Engine.get_frames_per_second())
+	Print "TEST_COMPLETE"
+End Sub

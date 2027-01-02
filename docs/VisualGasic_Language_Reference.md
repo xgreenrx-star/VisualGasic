@@ -35,7 +35,22 @@ For a per-command alphabetical reference, see
 
 ## Getting Started
 
-### Introduction
+### InStrRev
+
+**Syntax**
+
+    InStrRev(string, search [, start [, compare]])
+
+Returns the last match ending at or before the 1-based `start`. Omit `start`
+or pass `-1` to search from the end. A start of `0` or one beyond the end
+returns 0, as does a missing match. An empty search returns the effective
+start. Set `compare` to `1` for case-insensitive search (`0` is the default).
+
+    Print InStrRev("banana", "ana")  ' 4
+
+---
+
+## Introduction
 
 VisualGasic is a BASIC-style programming language for application and game development on Godot. The documented baseline is Godot 4.6.1+; builds are also tested against Godot 4.7.2. The current public release is 5.8.2 Beta 3. The name "Gasic" stands for **G**odot **A**ll-purpose **S**ymbolic **C**ode (when used within Godot) or **G**eneral **A**ll-purpose **S**ymbolic **C**ode (for standalone applications), representing its versatility as both a game development language and a general-purpose programming solution.
 
@@ -3083,57 +3098,29 @@ Supported multitasking primitives include:
 
 #### Async/Await Programming
 
-Statement-form `Await` in ordinary procedures is implemented in both execution
-paths; see [Await](#await) for the supported Signal/timer/task forms. The advanced
-expression-returning and `Task(Of T)` examples below illustrate intended async
-patterns, not complete, validated coroutine support. Do not use them as evidence
-that arbitrary async Functions, workers, or native class methods can suspend.
+An `Async Sub` can pause at `Await` while the game keeps running. `Await`
+takes a signal or a task. It is a statement: it does not return a value, so
+read a task's `Result` on the next line.
 
 ```vb
-' Async function declaration
-Async Function LoadPlayerDataAsync() As Task(Of PlayerData)
-    ' Non-blocking database query
-    Dim result = Await DatabaseQuery("SELECT * FROM players WHERE id = ?", playerId)
-    
-    ' Process result asynchronously
-    Dim processed = Await ProcessPlayerStats(result)
-    
-    ' Async validation
-    Dim validated = Await ValidatePlayerData(processed)
-    
-    Return validated
-End Function
-
-' Calling async functions
-Sub GameInitialization()
-    ' Start loading player data
-    Dim playerTask = LoadPlayerDataAsync()
-    
-    ' Continue with other initialization
-    LoadUIElements()
-    InitializeAudio()
-    SetupGameWorld()
-    
-    ' Wait for player data when needed
-    Dim playerData = Await playerTask
-    Print "Player loaded: " & playerData.Name
+Async Sub LoadData()
+    Print "Loading..."
+    Await GetTree().create_timer(1.0).timeout
+    Print "Loaded"
 End Sub
 
-' Multiple async operations
-Async Sub LoadGameAssets()
-    ' Parallel async operations
-    Dim textureTask = LoadTexturesAsync()
-    Dim soundTask = LoadSoundsAsync()
-    Dim modelTask = LoadModelsAsync()
-    
-    ' Wait for all to complete
-    Dim textures = Await textureTask
-    Dim sounds = Await soundTask
-    Dim models = Await modelTask
-    
-    Print "All assets loaded!"
+Async Sub SquareRoot()
+    Dim bridge As Object = New PyBridgeFacade
+    If Not bridge.InitializeBridge() Then Exit Sub
+    Dim job = bridge.PyCallAsync("math", "sqrt", Array(144.0))
+    Await job
+    Print job.Result   ' 12
+    bridge.shutdown()
 End Sub
 ```
+
+The caller of an `Async Sub` continues as soon as the Sub reaches its first
+`Await`.
 
 #### Background Task Processing
 
@@ -3296,49 +3283,20 @@ Task.WaitAll(MonitoringTask1, MonitoringTask2)
 
 #### Error Handling in Async Context
 
-Async operations can use supported `Try`/`Catch`/`Finally` blocks. Keep in mind that arbitrary native class and special-loop suspension may have limitations:
+`Try`/`Catch`/`Finally` works across an `Await`. Suspension inside arbitrary
+native class methods and some special loops is limited.
 
 ```vb
-Async Function TryAsyncOperation() As Task(Of String)
+Async Sub Guarded()
     Try
-        ' Parallel async operations with error handling
-        Dim dataTask = LoadDataAsync()
-        Dim configTask = LoadConfigAsync()
-        
-        ' Wait with timeout
-        Dim result = Await dataTask.WithTimeout(5000)
-        Dim config = Await configTask.WithTimeout(3000)
-        
-        Return ProcessResultAndConfig(result, config)
-        
-    Catch timeoutEx As TimeoutException
-        Print "Operation timed out: " & timeoutEx.Message
-        Return GetCachedData()
-        
-    Catch networkEx As NetworkException
-        Print "Network error: " & networkEx.Message
-        Return GetOfflineData()
-        
-    Catch ex As Exception
-        Print "Unexpected error: " & ex.Message
-        Throw ' Re-throw for higher-level handling
-        
+        Await GetTree().create_timer(0.5).timeout
+        Err.Raise 5, , "boom"
+    Catch ex
+        Print "caught "; ex.Message
     Finally
-        ' Always cleanup resources
-        CleanupNetworkConnections()
-        CleanupTempFiles()
+        Print "cleanup"
     End Try
-End Function
-
-' Task error handling
-Task.Run RiskyOperation
-    Try
-        ProcessRiskyData()
-    Catch ex As Exception
-        LogError(ex)
-        NotifyUser("Background operation failed")
-    End Try
-End Task
+End Sub
 ```
 
 #### Performance Optimizations
@@ -4045,8 +4003,9 @@ Marks a procedure as asynchronous, allowing the use of Await inside it.
 **Example**
 
     Async Sub LoadLevel()
-        Dim data As String = Await ReadFileAsync("level.dat")
-        ParseLevel(data)
+        Print "Loading..."
+        Await GetTree().create_timer(1.0).timeout
+        Print "Loaded"
     End Sub
 
 **See Also** — [Await](#await), [DoEvents](#doevents)
@@ -4094,7 +4053,7 @@ bytecode VM and AST interpreter. `Await 0` resumes on a subsequent frame.
 Procedure locals, nested ordinary loops, `With` contexts, and `Try`/`Finally`
 continuations are retained; live module variables are not rolled back.
 Read a task's `Result` after awaiting the task; the statement itself does not
-assign a result. Completed tasks continue immediately. Invalid types, negative
+assign a result, and `x = Await task` is a compile error. Completed tasks continue immediately. Invalid types, negative
 or nonfinite durations, failed tasks, and cancelled tasks raise runtime errors.
 
 The AST continuation runner covers ordinary procedure bodies and their
@@ -5118,7 +5077,7 @@ Converts an expression to a `Double`. String input must be a valid integer, deci
 
 **Description**
 
-Converts an expression to an Integer, rounding if necessary. Halves round to the nearest even number (VB6 banker's rounding): `CInt(2.5)` is 2 and `CInt(3.5)` is 4. Assigning a fractional value to a variable or parameter declared `As Integer`, `Long`, `LongLong` or `Byte` rounds the same way. An untyped (`Variant`) variable keeps the fraction.
+Converts an expression to a signed 32-bit integer, rounding if necessary. Halves round to the nearest even number (VB6 banker's rounding): `CInt(2.5)` is 2 and `CInt(3.5)` is 4. Strings must contain a complete number (decimal or `&H`, `&O`, `&B`); invalid text raises error 13 (Type mismatch). A result outside -2,147,483,648 through 2,147,483,647 raises error 6 (Overflow); use `CLng` for a wider range. Assigning a fractional value to a variable or parameter declared `As Integer`, `Long`, `LongLong` or `Byte` also rounds ties to even. An untyped (`Variant`) variable keeps the fraction.
 
 **Example**
 
@@ -5173,7 +5132,7 @@ Converts an expression to a Long integer (`Long` / 64-bit). Like `CInt`, fractio
 
 **Description**
 
-Converts an expression to a `Single`. Less precise than `Double` but useful when memory or performance matters. String input must be a valid number; invalid strings raise a catchable type mismatch error.
+Rounds the expression to IEEE 754 single precision. The result is still stored as a Godot floating-point `Variant` (reported as `Double` by `TypeName`), but has already been rounded to 32-bit precision. String input must be a valid number; invalid strings raise error 13 (Type mismatch).
 
 **Example**
 
@@ -5654,7 +5613,7 @@ Creates a new RGBA8 Image object with the specified dimensions (1-4096 pixels). 
 
 **Description**
 
-Creates an ImageTexture for display with DrawTexture. Can accept an existing Image, or width/height to create both an Image and Texture in one call. ImageTextures live on the GPU and are fast to render.
+Creates an ImageTexture for display with DrawTexture. Can accept an existing Image, or width/height to create both an Image and Texture in one call (`fillColor` defaults to transparent black). ImageTextures live on the GPU and are fast to render.
 
 **Example**
 
@@ -5836,7 +5795,7 @@ Keyed-hash message auth code. algorithm = "sha256" (default), "sha1", or "md5".
 
 **Description**
 
-Returns the MD5 hash as lowercase hex. (MD5 is fast but not secure for passwords — use SHA256.) Alias: MD5.
+Returns the MD5 hash as lowercase hex. (MD5 is broken for security use. Do not store passwords with MD5 or a plain hash; use a password-hashing algorithm such as Argon2id.) Alias: MD5.
 
 **Example**
 
@@ -6010,7 +5969,7 @@ Stores inline data values that can be read sequentially with Read. Supports stri
 
 **Description**
 
-- **Text / CSV** — file contents are parsed like inline `Data` values and merged onto the same DATA tape as `Data` statements under that label.
+- **Text / CSV** — every nonblank LF/CRLF-delimited row is parsed like inline `Data` values and concatenated in file order onto the same DATA tape under that label. Quote strings containing commas; doubled quotes escape a quote. Empty fields, including trailing fields, become `Nothing`. Blank lines and BASIC apostrophe comments are ignored. Quoted fields cannot span lines. Invalid rows produce a parse error rather than loading a partial section.
 - **Binary `.vgd`** — file is loaded into a labeled `MemoryBuffer` section. Use `DataBuffer("LabelName")`, `DataCount("LabelName")`, and `PeekData("LabelName", offset)` at runtime. See [`.vgd` format](manual/vg_data_format.md).
 
 Paths are Godot `res://` or `user://` strings (same as `LoadData`).
@@ -6814,7 +6773,7 @@ Emits the given signal, optionally passing arguments to connected callbacks.
 
 **Description**
 
-Terminates a block or ends program execution. When used alone, terminates the application.
+Terminates a block or ends program execution. When used alone, `End` stops the application at once: no later statements run.
 
 **Example**
 
@@ -7028,7 +6987,7 @@ Declares an enumeration — a set of named integer constants.
 
 **Description**
 
-Declares a custom event that can be raised with RaiseEvent.
+Declares a custom event that can be raised with RaiseEvent. At module level, an event is also a Godot signal on the node, so `Connect` and `EmitSignal` work with it. `Signal` is an accepted Godot-style spelling of `Event`, and `Emit` of `RaiseEvent`.
 
 **Example**
 
@@ -7036,6 +6995,17 @@ Declares a custom event that can be raised with RaiseEvent.
         Event Tick()
         Event Elapsed(seconds As Integer)
     End Class
+
+    Signal HealthChanged(newHealth As Integer)
+
+    Sub _Ready()
+        Connect Me, "HealthChanged", "OnHealthChanged"
+        Emit HealthChanged(80)
+    End Sub
+
+    Sub OnHealthChanged(newHealth As Integer)
+        Print newHealth
+    End Sub
 
 **See Also** — [RaiseEvent](#raiseevent), [WithEvents](#withevents)
 
@@ -7241,6 +7211,14 @@ Iterates over every element in an array, list, or collection.
 ## Format
 
 **Purpose** — Formats a number, date, or string according to the format pattern.
+
+For date/time strings, named patterns include `Short Date`, `Long Date`,
+`Short Time`, and `Long Time`. Custom patterns support year (`yyyy`, `yy`),
+day of year (`y`),
+month (`m`, `mm`, `mmm`, `mmmm`), day (`d`, `dd`, `ddd`, `dddd`),
+hour (`h`, `hh`), minute (`n`, `nn`), second (`s`, `ss`), and `AM/PM`.
+Immediately after an hour field, `m` or `mm` also denotes minutes. Quote
+literal text in a custom pattern or precede a literal character with `\`.
 
 **Syntax**
 
@@ -7453,7 +7431,7 @@ Extracts the Image data from an ImageTexture. Useful for reading pixel data from
 
 **Syntax**
 
-    Global variableName As DataType
+    Global [Dim] variableName As DataType [= initialValue]
 
 **Parameters**
 
@@ -7987,17 +7965,21 @@ Creates an instance of a PackedScene. Load the scene first with [b]preload[/b] o
 
 **Syntax**
 
-    InStr([start,] string, search)
+    InStr(string, search)
+    InStr(start, string, search [, compare])
 
 **Parameters**
 
 - `start`
 - `string`
 - `search`
+- `compare` — `0` for case-sensitive (default), `1` for case-insensitive.
 
 **Description**
 
-Returns the position of the first occurrence of search within string (1-based). Returns 0 if not found.
+Returns the first matching position, starting at the 1-based `start` (default 1).
+A start below 1 is treated as 1. Returns 0 if no match is found or the start
+is beyond the end. An empty search returns the start if it is in range.
 
 **Example**
 
@@ -8493,16 +8475,19 @@ Same polled-input constraints as [IsKeyJustPressed](#iskeyjustpressed): single-f
 
 ## Join
 
-**Purpose** — Joins an array of strings into a single string with a delimiter between each element.
+**Purpose** — Joins the text of the array elements, separated by `delimiter` (one space by
+default). Both ordinary arrays and packed string arrays are supported.
 
 **Syntax**
 
-    Join(array, delimiter)
+    Join(array [, delimiter])
 
 **Parameters**
 
 - `array`
 - `delimiter`
+- `limit` — maximum number of pieces; `-1` or omitted means unlimited.
+- `compare` — `0` for case-sensitive (default), `1` for case-insensitive.
 
 **Description**
 
@@ -8608,7 +8593,7 @@ Returns True if a joypad is connected at the given device index (0-based).
 
 **Description**
 
-Returns True if a joypad/gamepad is currently connected at the given device index. Companion to Joypad.Connected (which returns the count).
+Returns True if a joypad/gamepad is currently connected at the given device index. Same as Joypad.Connected.
 
 **Example**
 
@@ -8806,7 +8791,11 @@ A lambda can read module-level variables and the parameters and locals of the pr
 
 ## LBound
 
-**Purpose** — Returns the lowest valid index of an array (usually 0).
+**Purpose** — VisualGasic arrays are zero-based. `dimension` is 1-based and defaults to `1`.
+For rectangular nested arrays, later dimensions refer to the nested rows.
+An unavailable dimension, such as a ragged set of rows with no single bound,
+raises error 9. For a one-dimensional empty array or `Nothing`, `LBound`
+returns 0 and `UBound` returns -1; there are no elements to iterate.
 
 **Syntax**
 
@@ -9017,15 +9006,19 @@ QuickBASIC syntax only (parenthesized points). **`B`** = hollow box; **`BF`** = 
 **Description**
 
 - Opens the file when `LoadData` executes (not at parse time).
-- File body is parsed as comma-separated values, same rules as inline `Data`.
-- Subsequent `Read` statements consume the appended values after any prior tape content.
+- Every nonblank LF/CRLF-delimited row is parsed as comma-separated values using inline `Data` syntax, then concatenated in file order. Strings must be quoted; doubled quotes escape a quote, and empty fields become `Nothing`. Blank lines and BASIC apostrophe comments are ignored. Quoted fields cannot span lines.
+- Appends to the existing tape without moving the read pointer, clearing existing values, or creating new labels. Repeated loads append again. An empty file leaves the tape unchanged.
+- Subsequent `Read` statements consume the appended values after any prior unread tape content. To read just the new values, save `DataCount()` before loading and use `SetDataPointer` with that saved index.
+- Missing files raise error 200; open/read failures raise error 201; malformed DATA text raises error 5. These errors are catchable with `Try`/`Catch` or `On Error`. A failing load leaves the tape and pointer unchanged.
 - Contrast with **`DataFile`**, which is **parse-time only** and lives under a module-level label.
 
 **Example**
 
     Dim difficulty As String
     difficulty = "hard"
+    Dim appendStart As Integer = DataCount()
     LoadData "res://data/enemies_" & difficulty & ".csv"
+    SetDataPointer appendStart
     Dim count As Integer
     Read count
 
@@ -9035,7 +9028,7 @@ QuickBASIC syntax only (parenthesized points). **`B`** = hollow box; **`BF`** = 
 
 ## LoadForm
 
-**Purpose** — Loads and displays a form by name.
+**Purpose** — Instantiates the scene and adds it to the scene tree root without replacing the current scene. Call from a node that is already in the tree. To replace the current scene instead, use `ChangeScene`.
 
 **Syntax**
 
@@ -9043,7 +9036,7 @@ QuickBASIC syntax only (parenthesized points). **`B`** = hollow box; **`BF`** = 
 
 **Parameters**
 
-- `formName`
+- `formName` — path to a Godot scene, with or without the `res://` prefix. Include the `.tscn` extension.
 
 **Description**
 
@@ -9051,8 +9044,8 @@ Loads and displays a form by name.
 
 **Example**
 
-    LoadForm "SettingsForm"
-    LoadForm "HighScores"
+    LoadForm "res://forms/SettingsForm.tscn"
+    LoadForm "forms/HighScores.tscn"
 
 **See Also** — [MsgBox](#msgbox), [InputBox](#inputbox)
 
@@ -9644,7 +9637,7 @@ Marks the end of a For or For Each loop. The counter variable name is optional.
 
 ## Not
 
-**Purpose** — Logical NOT; also performs bitwise NOT on numeric operands.
+**Purpose** — Returns the logical negation of an expression.
 
 **Syntax**
 
@@ -9656,9 +9649,9 @@ Marks the end of a For or For Each loop. The counter variable name is optional.
 
 **Description**
 
-When the operand is boolean or non-numeric: performs logical NOT — inverts a Boolean value.
-
-When the operand is numeric: performs bitwise NOT (one's complement) — each bit is inverted (0→1, 1→0). This follows VB6 semantics.
+`Not` is logical in VisualGasic. It returns a Boolean: `Not 0` is `True`
+and `Not 12` is `False`. Unlike in VB6, it does not invert the bits of
+numeric operands. Use `BitNot(value)` for the integer one's complement.
 
 **Logical Example**
 
@@ -9671,9 +9664,8 @@ When the operand is numeric: performs bitwise NOT (one's complement) — each bi
 **Bitwise Example**
 
     Dim flags As Integer = 12       ' Binary: 1100
-    Dim result = Not flags          ' Result: -13 (one's complement)
-    
-    Dim isActive = Not (flags And &H01)  ' Check if bit 0 is clear
+    Dim result = BitNot(flags)      ' Result: -13 (one's complement)
+    Dim bitIsClear = (flags And &H01) = 0
 
 **See Also** — [And](#and), [Or](#or), [Xor](#xor), `<<`, `>>`
 
@@ -10166,11 +10158,11 @@ Applies a rotational impulse to a RigidBody. For 2D pass a number, for 3D pass a
 
 **Syntax**
 
-    Plane() | Plane(normal, distance) | Plane(normal, point) | Plane(point1, point2, point3) | Plane(a, b, c, d)
+    Plane() | Plane(normal) | Plane(normal, distance) | Plane(normal, point) | Plane(point1, point2, point3) | Plane(a, b, c, d)
 
 **Description**
 
-Infinite plane defined by a normal vector and signed distance from origin. Vector forms keep their Vector3 arguments: a normal plus a distance, a normal plus a point on the plane, or three points. The four-number form is `Plane(a, b, c, d)`. Constants `Plane.PLANE_XY`, `Plane.PLANE_XZ`, and `Plane.PLANE_YZ` are readable. Used for clipping, side-of-plane tests, and raycast results. Methods include .IsPointOver(p), .DistanceTo(p), .Intersect3(plane2, plane3).
+Infinite plane defined by a normal vector and signed distance from origin. `Plane(normal)` uses distance zero. Vector forms keep their Vector3 arguments: a normal plus a distance, a normal plus a point on the plane, or three points. The four-number form is `Plane(a, b, c, d)`. Constants `Plane.PLANE_XY`, `Plane.PLANE_XZ`, and `Plane.PLANE_YZ` are readable. Used for clipping, side-of-plane tests, and raycast results. Methods include .IsPointOver(p), .DistanceTo(p), .Intersect3(plane2, plane3).
 
 **Example**
 
@@ -10282,11 +10274,21 @@ Godot's 4x4 camera projection. An empty call is the default. Pass a Transform3D,
 **Syntax**
 
     Print expression [; expression ...]
-    Print #fileNumber, expression
+    Print #fileNumber, expression [; expression ...] [;]
 
 **Description**
 
-Outputs text to the debug console (or to a file when used with a file number). Semicolons suppress the newline between items.
+Outputs text to the debug console or to an open file. Semicolons join
+the expressions without adding spaces. A trailing semicolon in `Print #`
+omits the final newline, so the next write can continue on the same line.
+
+To read files written as comma-separated fields, use
+`Input #fileNumber, first, second, ...`. It reads one row, including quoted
+fields with commas, and assigns its fields to the destinations in order.
+An empty field is assigned as `""`; destinations beyond the fields in that
+row are left unchanged. Use `Line Input #` instead to read the whole line
+without splitting it into fields. Use `ReadAllText(path)` to read an entire
+text file; the VB-style `Input(count, fileNumber)` function is not supported.
 
 **Example**
 
@@ -10322,7 +10324,7 @@ Declares a private variable or procedure only accessible within the current modu
 
 ## Property
 
-**Purpose** — Declares a class property with Get (read) and Let/Set (write) accessors.
+**Purpose** — Declares a property with Get (read) and Let/Set (write) accessors, in a Class or at module level.
 
 **Syntax**
 
@@ -10336,7 +10338,7 @@ Declares a private variable or procedure only accessible within the current modu
 
 **Description**
 
-Declares a class property with Get (read) and Let/Set (write) accessors.
+Declares a property with Get (read) and Let/Set (write) accessors, in a Class or at module level. Module-level properties take no index parameters.
 
 **Example**
 
@@ -11038,17 +11040,22 @@ Removes a child node from this node without freeing it.
 
 ## Replace
 
-**Purpose** — Returns a string with all occurrences of find replaced by replaceWith.
+**Purpose** — Returns the text **from `start` onward**, replacing up to `count` matches.
+It does not include the prefix before `start`. An empty search or a count of
+zero returns that suffix unchanged. A start past the end returns `""`.
 
 **Syntax**
 
-    Replace(string, find, replaceWith)
+    Replace(string, find, replaceWith [, start [, count [, compare]]])
 
 **Parameters**
 
 - `string`
 - `find`
 - `replaceWith`
+- `start` — 1-based position (default 1).
+- `count` — maximum replacements; `-1` or omitted means all.
+- `compare` — `0` for case-sensitive (default), `1` for case-insensitive.
 
 **Description**
 
@@ -11274,7 +11281,9 @@ Returns the specified number of characters from the end of a string.
 
 ## Rnd
 
-**Purpose** — Returns a random floating-point number between 0 and 1 (or 0 and upperBound if specified).
+**Purpose** — Returns a random floating-point number from 0 inclusive to 1 exclusive.
+With a positive `upperBound`, that bound replaces 1. With a zero or negative
+bound, it returns 0 without advancing the random sequence.
 
 **Syntax**
 
@@ -11300,7 +11309,11 @@ Returns a random floating-point number between 0 and 1 (or 0 and upperBound if s
 
 ## Round
 
-**Purpose** — Rounds a number to the specified number of decimal places.
+**Purpose** — Rounds to the requested decimal places (`0` by default). At an exact halfway
+point, it rounds to the even digit: `Round(2.5)` returns 2 and `Round(3.5)`
+returns 4. Negative decimal places round to tens, hundreds, and so on. As with
+other floating-point arithmetic, not every decimal fraction is exactly
+representable.
 
 **Syntax**
 
@@ -11753,7 +11766,7 @@ Sets the unit system for subsequent Sensor reads. "game" (default) = Gs and degr
 
 **Description**
 
-Assigns an object reference to a variable. Required for object types (not needed for simple types).
+Assigns an object reference to a variable without copying the object. `Set` is optional in VisualGasic; plain assignment can also assign object references. Assigning `Nothing` clears this reference, not other references to the same object.
 
 **Example**
 
@@ -12754,11 +12767,14 @@ Rotational impulse. Plain-English alias for Physics.Torque.
 
 ## Split
 
-**Purpose** — Splits a string into an array of substrings based on a delimiter.
+**Purpose** — The default delimiter is one space. Adjacent delimiters produce empty pieces.
+If a positive `limit` is reached, the last piece contains the unsplit suffix.
+An empty input or a limit of 0 returns an empty array. An empty delimiter
+returns the entire nonempty input as one piece.
 
 **Syntax**
 
-    Split(string, delimiter)
+    Split(string [, delimiter [, limit [, compare]]])
 
 **Parameters**
 
@@ -13365,7 +13381,7 @@ Raises an exception. `Throw "text"` and `Throw New Exception("text")` raise erro
 
 **Description**
 
-2D transform (rotation + scale + skew + position). Defaults to identity. Useful for positioning Node2D children procedurally. Methods .Translated(v), .Rotated(rad), .Scaled(v), .AffineInverse() return new Transform2Ds.
+2D transform (rotation + scale + skew + position). Defaults to identity. Rotation and skew are in radians; scale and origin are Vector2 values. Useful for positioning Node2D children procedurally. Methods .Translated(v), .Rotated(rad), .Scaled(v), .AffineInverse() return new Transform2Ds.
 
 **Example**
 
@@ -13512,7 +13528,10 @@ Declares a user-defined type (structure) that groups related variables together.
 
 ## UBound
 
-**Purpose** — Returns the highest valid index of an array.
+**Purpose** — Returns the highest valid zero-based index along `dimension` (1-based,
+default 1). An empty array or `Nothing` returns -1 for dimension 1. For
+rectangular nested arrays, the second dimension describes the rows. A
+dimension without one observable bound raises error 9.
 
 **Syntax**
 
@@ -13531,6 +13550,8 @@ Returns the highest valid index of an array.
 
     Dim arr(10) As Integer
     Print UBound(arr)  ' 10
+    Dim grid(2, 4) As Integer
+    Print UBound(grid, 2)  ' 4
 
     For i = 0 To UBound(arr)
         arr(i) = i * 2
@@ -13628,20 +13649,50 @@ Pushes updated Image pixel data to an existing ImageTexture. Call this after mod
 
 ## Using
 
-**Purpose** — Reserved VB-style block syntax.
+**Purpose** — Releases a resource automatically when a block ends.
 
-**Status** — **Not implemented.** `Using resource = expression … End Using` is not parsed or executed. There is no automatic resource disposal associated with this syntax.
-
-Use explicit close/dispose calls and, where appropriate, `Try` / `Catch` / `Finally` cleanup:
+**Syntax**
 
 ```vb
-Open "game.db" For Input As #1
-Try
-    ' Use the resource
-Finally
-    Close #1
-End Try
+Using name [As [New] Type[(args)]] [= expression] [, name2 ...]
+    statements
+End Using
 ```
+
+`Using name = expression` and `Using name As New Type` declare the variable; `Using name` uses an existing one. Cleanup runs when the block finishes, when `Return` or `Exit` leaves it, and when an error is raised inside it (the error then continues to the caller or `Catch`). Several resources are released in reverse order.
+
+At the end of the block VisualGasic releases each resource:
+
+| Resource | Action |
+|---|---|
+| VisualGasic class instance | `Dispose()`, or `Close()` if there is no `Dispose` |
+| Godot object | `Dispose`, `dispose`, or `close` if it has one (for example `FileAccess.close`) |
+| `Node` without those methods | `queue_free()` |
+| Other objects and `Nothing` | Nothing to call |
+
+The variable is then set to `Nothing`.
+
+```vb
+Using f = FileAccess.open("user://scores.txt", FileAccess.WRITE)
+    f.store_line("100")
+End Using   ' the file is closed here
+```
+
+```vb
+Class Connection
+    Sub Dispose()
+        Print "disconnected"
+    End Sub
+End Class
+
+Sub SendData()
+    Using c As New Connection
+        ' use c
+    End Using
+End Sub
+```
+
+Classic `Open ... As #n` file numbers are closed with [`Close`](#close), not `Using`.
 
 **See Also** — [With](#with), [End With](#end-with), [Try](#try), [Close](#close)
 
@@ -14213,6 +14264,10 @@ The entries below document runtime builtins that were implemented but not yet co
 
     DataLabels()
 
+**Description**
+
+Returns a zero-based array of lowercase label names. Use this array to enumerate sections or count labels; label order is not a tape-position contract. Runtime `LoadData` appends values without adding labels.
+
 ---
 
 ## DataPointer
@@ -14237,37 +14292,60 @@ The entries below document runtime builtins that were implemented but not yet co
 
 ## DataSectionCount
 
-**Purpose** — Returns the number of DATA sections currently loaded.
+**Purpose** — Returns the number of values in the section containing the current DATA read pointer.
 
 **Syntax**
 
     DataSectionCount()
 
+**Description**
+
+This is the legacy **current-pointer, no-argument** function, not a count of labels. A section runs from its label to the next label, or to the end of the tape for the final section. Before the first label it counts the unlabeled preamble. Reading within a section does not change its total count.
+
+Use `DataLabels()` to enumerate/count labels, or `DataCount("label")` for a named section's value count.
+
 ---
 
 ## DataSectionName
 
-**Purpose** — Returns the section name at a given DATA section index.
+**Purpose** — Returns the lowercase label name of the section containing the current DATA read pointer.
 
 **Syntax**
 
-    DataSectionName(index)
+    DataSectionName()
+
+**Description**
+
+This legacy function takes no arguments; it is not an indexed label lookup. Returns `""` in the unlabeled preamble. At a label boundary it names the section starting there; at the end of the tape it retains the last section name. Use `DataLabels()` for indexed enumeration of label names.
 
 ---
 
 ## DataSectionRemain
 
-**Purpose** — Returns unread value count in a specific DATA section.
+**Purpose** — Returns the number of values remaining from the current DATA read pointer to the end of its section.
 
 **Syntax**
 
-    DataSectionRemain(sectionName)
+    DataSectionRemain()
+
+**Description**
+
+This legacy function takes no arguments. The section is selected by the current read pointer, not by a supplied name. Moving to another label changes the active section. At the end of the tape the result is zero.
+
+    Items:
+    Data "Sword", 10, "Shield", 5
+
+    Restore Items
+    Print DataSectionCount()    ' 4 values, not 1 label
+    Read item, price
+    Print DataSectionName()     ' items
+    Print DataSectionRemain()   ' 2
 
 ---
 
 ## DataToArray
 
-**Purpose** — Materializes DATA values into a 1-based Variant array. With a section label, returns all values in that labeled block (including sprite header + pixel indices for `*Sprite:` sections).
+**Purpose** — Materializes DATA values into a zero-based Variant array. With a section label, returns all values in that labeled block (including sprite header + pixel indices for `*Sprite:` sections).
 
 **Syntax**
 
@@ -14279,9 +14357,11 @@ The entries below document runtime builtins that were implemented but not yet co
 
 - *(no args)* — entire active DATA tape as a flat array.
 - `"sectionLabel"` — all values in the named section (case-insensitive label before the colon).
-- `count` — read `count` values from the current DATA read pointer.
+- `count` — copy up to `count` values starting at the current DATA read pointer, clamped to the remaining tape length.
 
 **Description**
+
+None of the overloads advances the read pointer. The result is a snapshot: changing its elements does not change the DATA tape.
 
 For labeled sections, the compiler records label boundaries; `DataToArray("PlayerSprite")` returns every numeric literal in that section in order. For [Sprite Data](#sprite-data) blocks, element layout is:
 
@@ -14397,7 +14477,31 @@ Call once in `_Ready` or `LoadSprites` and reuse the cached array with [DrawData
 
 **Syntax**
 
-    DatePart(partName, dateValue)
+    DatePart(partName, dateValue[, firstDayOfWeek[, firstWeekOfYear]])
+
+**Description**
+
+Extracts a Gregorian date or time component. Intervals are `yyyy` (year),
+`q` (quarter), `m` (month), `y` (day of year), `d` (day), `w` (weekday),
+`ww` (week of year), `h` (hour), `n` (minute), and `s` (second). The default
+first day is Sunday and the default first week contains January 1. First-week
+settings 2 and 3 select the first week with at least four days or the first
+full week, respectively. Setting either week option to 0 currently uses the
+default rather than reading a system locale.
+
+`IsDate`, the component functions, `DateAdd`, `DateDiff`, `DatePart`, and
+`Weekday` accept numeric month/day/year strings, ISO year-month-day strings,
+English month names, and times with optional seconds and AM/PM.
+Two-digit years use 00–29 for 2000–2029 and 30–99 for 1930–1999.
+Numeric inputs to the date component functions retain VisualGasic's existing
+interpretation as Unix seconds; they are not VB date serials. Invalid inputs
+to the component and arithmetic functions raise an error, while `IsDate`
+returns `False`.
+
+`DateSerial` and `TimeSerial` normalize overflowing components. `DateAdd`
+supports the intervals above, clipping month/year additions to the last valid
+day. `DateDiff` counts interval boundaries and accepts optional first-day and
+first-week arguments. Dates and times returned by these functions are strings.
 
 **Example**
 

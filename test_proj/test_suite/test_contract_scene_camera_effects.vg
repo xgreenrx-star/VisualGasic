@@ -1,0 +1,41 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim cam As Object = Camera2D.new()
+    Me.add_child(cam)
+    Camera.PanTo Vector2(120, 130), 0.1, cam
+    Await 0.2
+    Check("Camera.PanTo/reaches-destination-2d", cam.position.distance_to(Vector2(120, 130)) < 0.01)
+    Dim cam3 As Object = Camera3D.new()
+    Me.add_child(cam3)
+    Camera.PanTo Vector3(3, 4, 5), 0.1, cam3
+    Await 0.2
+    Check("Camera.PanTo/reaches-destination-3d", cam3.position.distance_to(Vector3(3, 4, 5)) < 0.01)
+    cam.offset = Vector2(3, 5)
+    Camera.Shake 8, 0.12, cam
+    Dim shook As Boolean = False
+    Dim s As Integer
+    For s = 1 To 5
+        Await 0.01
+        If cam.offset.distance_to(Vector2(3, 5)) > 0.01 Then shook = True
+    Next
+    Check("Camera.Shake/changes-offset", shook)
+    Await 0.2
+    Check("Camera.Shake/restores-original-offset", cam.offset.distance_to(Vector2(3, 5)) < 0.01)
+    Camera.FlashColor Color(1, 0, 0, 1), 0.1, cam
+    Dim overlay = Me.get_child(Me.get_child_count() - 1)
+    Check("Camera.FlashColor/creates-red-overlay", overlay.is_class("CanvasLayer") And overlay.get_child(0).color = Color(1, 0, 0, 1))
+    Await 0.2
+    Check("Camera.FlashColor/removes-overlay", Not IsInstanceValid(overlay))
+    Print "TEST_COMPLETE"
+End Sub

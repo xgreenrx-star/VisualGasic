@@ -1,0 +1,31 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Input.set_accelerometer(Vector3(9.80665, -9.80665, 0))
+    Input.set_gravity(Vector3(0, -9.80665, 0))
+    Input.set_gyroscope(Vector3(0, 1, 0))
+    Input.set_magnetometer(Vector3(12, 23, 34))
+    Sensor.Units "metric"
+    Check("Sensor.Units/metric-accel", Abs(Sensor.Accel().x - 9.80665) < 0.0001)
+    Check("Sensor.Units/metric-gyro", Abs(Sensor.Gyro().y - 1) < 0.0001)
+    Check("Sensor.Units/metric-gravity", Abs(Sensor.Gravity().y + 9.80665) < 0.0001)
+    Check("Sensor.Magnet/injected", Sensor.Magnet() = Vector3(12, 23, 34))
+    Check("Sensor.Magnetometer/injected", Sensor.Magnetometer() = Vector3(12, 23, 34))
+    Check("Sensor.Tilt/injected-45-degrees", Abs(Sensor.Tilt() - 45) < 0.001)
+    Sensor.Units "game"
+    Check("Sensor.Units/game-accel", Abs(Sensor.Accel().x - 1) < 0.0001)
+    Check("Sensor.Units/game-gravity", Abs(Sensor.Gravity().y + 1) < 0.0001)
+    Check("Sensor.Units/game-gyro", Abs(Sensor.Gyro().y - 57.2957795) < 0.001)
+    Input.set_accelerometer(Vector3(0, 0, 0))
+    Input.set_gravity(Vector3(0, 0, 0))
+    Input.set_gyroscope(Vector3(0, 0, 0))
+    Input.set_magnetometer(Vector3(0, 0, 0))
+    Print "TEST_COMPLETE"
+End Sub

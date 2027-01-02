@@ -1,0 +1,52 @@
+' MAX_FRAMES: 30
+Attribute VB_Name = "TestEventsContracts"
+Option Explicit
+
+Dim stage As String
+Dim monitored As Integer
+Dim hits As Integer
+Whenever Section TrackChanges monitored Changes OnChange
+
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub OnChange()
+    hits = hits + 1
+End Sub
+
+Async Sub WaitForFrame(ByVal suffix As String)
+    Dim prefix As String = "done-"
+    stage = "started"
+    Await GetTree().process_frame
+    stage = prefix & suffix
+End Sub
+
+Sub _Ready()
+    Check("Whenever/no-callback-during-initialization", hits = 0)
+    monitored = 5
+    Check("Whenever/changed-value-invokes-handler", hits = 1)
+    monitored = 5
+    Check("Whenever/equal-value-does-not-invoke-handler", hits = 1)
+    monitored = 18
+    Check("Whenever/next-change-invokes-again", hits = 2)
+
+    WaitForFrame("first")
+    Check("Async/runs-until-first-await", stage = "started")
+    Await GetTree().process_frame
+    Await GetTree().process_frame
+    Check("Await/locals-retained-after-resume", stage = "done-first")
+
+    Dim raised As Integer = 0
+    Try
+        Await -1
+    Catch ex
+        raised = ex.Number
+    End Try
+    Check("Await/negative-duration-rejected", raised = 5)
+    Print "TEST_COMPLETE"
+End Sub

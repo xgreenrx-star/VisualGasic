@@ -1,0 +1,35 @@
+Attribute VB_Name = "ContractOopEnd"
+Option Explicit
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub StopNow()
+    End
+    Print "END_AFTER"
+End Sub
+Sub _Ready()
+    If OS.get_environment("VG_CONTRACT_END_CHILD") = "1" Then
+        Print "END_BEFORE"
+        Dim i As Integer
+        For i = 1 To 3
+            StopNow
+            Print "END_AFTER"
+        Next
+        Print "END_AFTER"
+        Exit Sub
+    End If
+    OS.set_environment("VG_CONTRACT_END_CHILD", "1")
+    Dim output As Array = Array()
+    Dim args = PackedStringArray(Array("--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "run_suite.gd", "--", "res://test_suite/test_contract_oop_end.vg"))
+    Dim result As Integer = OS.execute(OS.get_executable_path(), args, output, True)
+    OS.unset_environment("VG_CONTRACT_END_CHILD")
+    Dim text As String = ""
+    If output.size() > 0 Then text = CStr(output(0))
+    Check("End/child-started-and-exited", result = 0 And InStr(text, "END_BEFORE") > 0)
+    Check("End/terminates-before-next-statement", result = 0 And InStr(text, "END_BEFORE") > 0 And InStr(text, "END_AFTER") = 0)
+    Print "TEST_COMPLETE"
+End Sub

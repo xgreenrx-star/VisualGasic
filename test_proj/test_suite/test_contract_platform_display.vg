@@ -1,0 +1,38 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Check("Screen.Width/native-display", Screen.Width() = DisplayServer.screen_get_size().x)
+    Check("Screen.Height/native-display", Screen.Height() = DisplayServer.screen_get_size().y)
+    Dim dpi As Integer = -1
+    Dim dpiCalled As Boolean = False
+    Try
+        dpi = Screen.DPI()
+        dpiCalled = True
+    Catch ex
+    End Try
+    Check("Screen.DPI/native-display", dpiCalled And dpi = DisplayServer.screen_get_dpi())
+    Dim expected As String = "landscape"
+    If DisplayServer.screen_get_size().y > DisplayServer.screen_get_size().x Then expected = "portrait"
+    Dim orientation As String = ""
+    Try
+        orientation = Screen.Orientation()
+    Catch ex
+    End Try
+    Check("Screen.Orientation/dimensions", orientation = expected)
+    Dim full As Boolean = False
+    Dim fullCalled As Boolean = False
+    Try
+        full = Screen.IsFullScreen()
+        fullCalled = True
+    Catch ex
+    End Try
+    Check("Screen.IsFullScreen/native-window", fullCalled And full = (DisplayServer.window_get_mode() = 3 Or DisplayServer.window_get_mode() = 4))
+    Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,45 @@
+' Media contracts: vg_command_help.gd and VisualGasic_Language_Reference.md.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaGenerator"
+Option Explicit
+Inherits Node
+
+Dim ticks As Integer
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim h As Long
+	h = SoundGen.Open(22050, 0.2)
+	Dim player As Object
+	Set player = Me.GetChild(Me.GetChildCount() - 1)
+	Dim stream As Object
+	Set stream = player.Stream
+	Call Check("SoundGen.Open/player-and-generator", h = player.GetInstanceId() And player.Playing And stream.IsClass("AudioStreamGenerator") And Abs(stream.MixRate - 22050) < 0.01 And Abs(stream.BufferLength - 0.2) < 0.001)
+	player.StreamPaused = True
+	Dim playback As Object
+	Set playback = player.GetStreamPlayback()
+	Dim before As Integer
+	before = playback.GetFramesAvailable()
+	Call Check("SoundGen.Available/native-buffer-space", before > 2 And SoundGen.Available(h) = before)
+	SoundGen.PushMono h, 0.25
+	Call Check("SoundGen.PushMono/consumes-frame", playback.GetFramesAvailable() = before - 1)
+	SoundGen.PushStereo h, 0.5, -0.5
+	Call Check("SoundGen.PushStereo/consumes-frame", playback.GetFramesAvailable() = before - 2)
+	SoundGen.Close h
+	Call Check("SoundGen.Close/stopped-and-queued", Not player.Playing And player.IsQueuedForDeletion())
+End Sub
+
+Sub _Process(ByVal delta As Single)
+	ticks = ticks + 1
+	If ticks = 3 Then
+		Call Check("SoundGen.Close/freed", Me.GetChildCount() = 0)
+		Print "TEST_COMPLETE"
+	End If
+End Sub

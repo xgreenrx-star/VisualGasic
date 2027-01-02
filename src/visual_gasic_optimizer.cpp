@@ -237,9 +237,11 @@ int VisualGasicOptimizer::instruction_size(const Vector<uint8_t>& code, int ip) 
         case OP_GET_BLOCK_LOCAL: case OP_SET_BLOCK_LOCAL:             // [OP] [FRAME] [OFFSET]
             return 3;
         case OP_OPEN_FILE:                                            // [OP] [MODE]
-        case OP_PRINT_FILE:                                           // [OP] [ARG_COUNT]
         case OP_WRITE_FILE:                                           // [OP] [ARG_COUNT]
             return 2;
+        case OP_PRINT_FILE:
+        case OP_INPUT_FILE:
+            return 3;
 
         default:
             // Unknown opcode — assume 1 byte (safest)

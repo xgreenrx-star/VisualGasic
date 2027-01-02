@@ -1,0 +1,79 @@
+Attribute VB_Name = "ContractOopModuleScope"
+Option Explicit
+
+Dim mHealth As Integer
+Dim total As Integer
+Dim shadowed As Integer
+Dim checks As Integer
+
+Property Let Health(value As Integer)
+    If value < 0 Then value = 0
+    mHealth = value
+End Property
+
+Property Get Health() As Integer
+    Health = mHealth
+End Property
+
+Public Property Get Doubled() As Integer
+    Doubled = mHealth * 2
+End Property
+
+Class Box
+    Private n As Integer
+    Sub Bump()
+        total = total + 1
+        n = n + 1
+    End Sub
+    Sub Local()
+        Dim shadowed As Integer
+        shadowed = 99
+    End Sub
+    Function ReadCount() As Integer
+        ReadCount = n
+    End Function
+    Property Let Amount(value As Integer)
+        total = total + value
+    End Property
+    Property Get Touched() As Integer
+        total = total + 100
+        Touched = total
+    End Property
+End Class
+
+Sub Hurt()
+    Health = Health - 30
+End Sub
+
+Sub _Ready()
+    Dim box
+    Dim seen As Integer
+    Health = 10
+    Check("Property/module-level-get-let", Health = 10 And mHealth = 10)
+    Hurt
+    Check("Property/module-level-called-from-sub", Health = 0 And mHealth = 0)
+    Health = 21
+    Check("Property/module-level-get-only", Doubled = 42)
+
+    Set box = New Box
+    box.Bump
+    box.Bump()
+    Check("Class/writes-module-variable", total = 2)
+    Check("Class/keeps-own-members", box.ReadCount() = 2)
+    shadowed = 5
+    box.Local
+    Check("Class/local-dim-shadows-module", shadowed = 5)
+    box.Amount = 10
+    Check("Class/property-let-writes-module", total = 12)
+    seen = box.Touched
+    Check("Class/property-get-writes-module", seen = 112 And total = 112)
+    Print "TEST_COMPLETE"
+End Sub
+
+Sub Check(id As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & id
+    Else
+        Print "FAIL: " & id
+    End If
+End Sub

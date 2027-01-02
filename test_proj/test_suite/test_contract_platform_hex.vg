@@ -1,0 +1,15 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Check("Crypto.Hex/ascii", Crypto.Hex("hello") = "68656c6c6f")
+    Dim bytes As Variant = "hello".to_utf8_buffer()
+    Check("Crypto.Hex/bytes", Crypto.Hex(bytes) = "68656c6c6f")
+    Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,68 @@
+' MAX_FRAMES: 360
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Function NewBody(ByVal x As Double) As Object
+    Dim body As Object = RigidBody2D.new()
+    body.position = Vector2(x, 0)
+    body.gravity_scale = 0
+    body.collision_layer = 0
+    body.collision_mask = 0
+    body.can_sleep = False
+    Dim col As Object = CollisionShape2D.new()
+    Dim circle As Object = CircleShape2D.new()
+    circle.radius = 5
+    col.shape = circle
+    body.add_child(col)
+    Me.add_child(body)
+    NewBody = body
+End Function
+
+Async Sub _Ready()
+    Dim impulse_body = NewBody(0)
+    Dim force_body = NewBody(20)
+    Dim torque_body = NewBody(40)
+    Dim pull_body = NewBody(60)
+    Dim spin_body = NewBody(80)
+    Dim gravity_body = NewBody(100)
+    Dim bounce_body = NewBody(120)
+    Dim mat As Object = PhysicsMaterial.new()
+    mat.bounce = 0.1
+    bounce_body.physics_material_override = mat
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Physics.Impulse impulse_body, Vector2(120, 0)
+    Physics.Force force_body, Vector2(1200, 0)
+    Physics.Torque torque_body, 200
+    Pull pull_body, Vector2(1200, 0)
+    Spin spin_body, 200
+    Physics.Bounce 0.8, bounce_body
+    Check("Physics.Bounce/body-material", Abs(bounce_body.physics_material_override.bounce - 0.8) < 0.001)
+    Physics.Gravity 0.25, gravity_body
+    Check("Physics.Gravity/body-scale", Abs(gravity_body.gravity_scale - 0.25) < 0.001)
+    Physics.Gravity 123
+    Check("Physics.Gravity/scalar-world", Abs(ProjectSettings.get_setting("physics/2d/default_gravity") - 123) < 0.001)
+    Physics.GravityV2 Vector2(0, -234)
+    Check("Physics.GravityV2/world-setting", Abs(ProjectSettings.get_setting("physics/2d/default_gravity") - 234) < 0.001 And ProjectSettings.get_setting("physics/2d/default_gravity_vector") = Vector2(0, -1))
+    gravity_body.gravity_scale = 1
+    Physics.GravityV3 Vector3(0, 0, 12)
+    Check("Physics.GravityV3/world-setting", Abs(ProjectSettings.get_setting("physics/3d/default_gravity") - 12) < 0.001 And ProjectSettings.get_setting("physics/3d/default_gravity_vector") = Vector3(0, 0, 1))
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Check("Physics.GravityV2/live-world-direction", gravity_body.position.y < -0.01)
+    Check("Physics.Impulse/moves-body", impulse_body.position.x > 0.5 And impulse_body.linear_velocity.x > 1)
+    Check("Physics.Force/moves-body", force_body.position.x > 20.05 And force_body.linear_velocity.x > 1)
+    Check("Physics.Torque/rotates-body", Abs(torque_body.angular_velocity) > 0.1)
+    Check("Pull/moves-body", pull_body.position.x > 60.05 And pull_body.linear_velocity.x > 1)
+    Check("Spin/rotates-body", Abs(spin_body.angular_velocity) > 0.1)
+    Print "TEST_COMPLETE"
+End Sub

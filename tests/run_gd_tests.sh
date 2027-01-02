@@ -13,7 +13,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="$ROOT/Godot_v4.6.1-stable_linux.x86_64"
-HOST_PROJECT="$ROOT/game_projects/AGCK_Tests"
+HOST_PROJECT="$ROOT/projects/AGCK_Tests"
 TESTS_DIR="$ROOT/tests"
 FILTER="${1:-test_*.gd}"
 TIMEOUT=45

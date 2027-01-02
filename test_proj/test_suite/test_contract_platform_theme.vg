@@ -1,0 +1,54 @@
+' MAX_FRAMES: 5
+Option Explicit
+
+Sub Check(label As String, ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim label As Object = ClassDB.Instantiate("Label")
+	Me.add_child(label)
+	Dim c As Color = Color(0.25, 0.5, 0.75, 1)
+	Theme.SetColor label, "font_color", c
+	Check("Theme.SetColor/native-override", label.get_theme_color("font_color") = c)
+	Check("Theme.Color/override", Theme.Color(label, "font_color") = c)
+	Theme.SetConstant label, "line_spacing", 17
+	Check("Theme.SetConstant/native-override", label.get_theme_constant("line_spacing") = 17)
+	Check("Theme.Constant/override", Theme.Constant(label, "line_spacing") = 17)
+	Dim font As Object = ClassDB.Instantiate("SystemFont")
+	Theme.SetFont label, "font", font
+	Check("Theme.SetFont/native-override", label.get_theme_font("font") = font)
+	Check("Theme.Font/override", Theme.Font(label, "font") = font)
+	Theme.SetFontSize label, "font_size", 31
+	Check("Theme.SetFontSize/native-override", label.get_theme_font_size("font_size") = 31)
+	Dim style As Object = ClassDB.Instantiate("StyleBoxFlat")
+	Theme.SetStyle label, "normal", style
+	Check("Theme.SetStyle/native-override", label.get_theme_stylebox("normal") = style)
+	Try
+		Theme.Set label, "color", "font_color", Color(1, 0, 0, 1)
+	Catch ex
+	End Try
+	Check("Theme.Set/documented-kind-color", label.get_theme_color("font_color") = Color(1, 0, 0, 1))
+	Dim genericColor As Variant
+	Try
+		genericColor = Theme.Get(label, "color", "font_color")
+	Catch ex
+	End Try
+	Check("Theme.Get/documented-kind-color", genericColor = label.get_theme_color("font_color"))
+	Try
+		Theme.Set label, "font_size", "font_size", 42
+	Catch ex
+	End Try
+	Check("Theme.Set/documented-kind-font-size", label.get_theme_font_size("font_size") = 42)
+	Dim genericSize As Variant
+	Try
+		genericSize = Theme.Get(label, "font_size", "font_size")
+	Catch ex
+	End Try
+	Check("Theme.Get/documented-kind-font-size", genericSize = label.get_theme_font_size("font_size"))
+	Print "TEST_COMPLETE"
+End Sub

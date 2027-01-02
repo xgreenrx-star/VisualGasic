@@ -1,0 +1,32 @@
+' MAX_FRAMES: 180
+Option Explicit
+Inherits Node3D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim cam As Object = Camera3D.new()
+    cam.name = "Camera3"
+    Me.add_child(cam)
+    Dim target As Object = Node3D.new()
+    target.name = "Target3"
+    Me.add_child(target)
+    Camera.Follow target, cam
+    target.position = Vector3(10, 20, 30)
+    Await GetTree().process_frame
+    Await GetTree().process_frame
+    Check("Camera.Follow/mirrors-position-3d", cam.global_position.distance_to(target.global_position) < 0.001)
+    Camera.Follow Nothing, cam
+    Await GetTree().process_frame
+    Dim stopped = cam.global_position
+    target.position = Vector3(20, 40, 60)
+    Await GetTree().process_frame
+    Check("Camera.Follow/stop-3d", cam.global_position = stopped)
+    Print "TEST_COMPLETE"
+End Sub

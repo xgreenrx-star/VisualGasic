@@ -1,0 +1,21 @@
+Option Explicit
+Inherits Node
+
+Dim readyCount As Integer
+Dim processCount As Integer
+
+Sub _Ready()
+	readyCount = readyCount + 1
+End Sub
+
+Sub _Process(ByVal delta As Single)
+	processCount = processCount + 1
+End Sub
+
+Function ReadyCountValue() As Integer
+	Return readyCount
+End Function
+
+Function ProcessCountValue() As Integer
+	Return processCount
+End Function

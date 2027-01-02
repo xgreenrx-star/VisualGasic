@@ -1,0 +1,209 @@
+' Contracts: GODOT_FUNCTIONS_REFERENCE scene, node, transform, visibility,
+' and signal sections; vg_command_help.gd native Node and PackedScene methods.
+' MAX_FRAMES: 30
+Attribute VB_Name = "TestContractNodes"
+Option Explicit
+Inherits Node2D
+
+Dim hits As Integer
+Dim ticks As Integer
+Dim queued As Object
+Dim peer As Object
+Dim pausedHits As Integer
+Dim boundValue As Integer
+Dim signalValue As Boolean
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub OnTimeout()
+	hits = hits + 1
+End Sub
+
+Sub OnBound(ByVal value As Integer)
+	boundValue = value
+End Sub
+
+Sub OnToggled(ByVal value As Boolean, ByVal extra As Integer)
+	signalValue = value
+	boundValue = extra
+End Sub
+
+Sub _Ready()
+	Call Check("GetTree/ready-in-tree", Me.IsInsideTree())
+	Call Check("Me/script-owner", Me.Name = "TestNode")
+	Call Check("GetParent/root", GetParent() = GetTree().Root)
+	Call Check("GetTree/owner-tree", GetTree() = Me.GetTree())
+	Call Check("get_tree/owner-tree", Me.get_tree() = GetTree())
+	Call Check("GetRoot/tree-root", GetRoot() = GetTree().Root)
+
+	Dim branch As Object
+	Set branch = ClassDB.Instantiate("Node")
+	branch.Name = "Branch"
+	Me.add_child(branch)
+	Call Check("add_child/parent", branch.GetParent() = Me)
+
+	Dim leaf As Object
+	Set leaf = ClassDB.Instantiate("Node")
+	leaf.Name = "Leaf"
+	branch.add_child(leaf)
+	branch.Owner = Me
+	leaf.Owner = Me
+	Call Check("GetNode/nested", GetNode("Branch/Leaf") = leaf)
+	Call Check("get_node/nested", Me.get_node("Branch/Leaf") = leaf)
+	Call Check("HasNode/present", HasNode("Branch/Leaf"))
+	Call Check("HasNode/missing", Not HasNode("Branch/Missing"))
+	Call Check("GetChildren/direct", GetChildren().Size() = 1)
+	Call Check("GetChildren/identity", GetChildren()(0) = branch)
+	Call Check("FindChild/default-recursive", FindChild("Leaf") = leaf)
+	Call Check("FindChild/nonrecursive", FindChild("Leaf", False) Is Nothing)
+
+	Me.remove_child(branch)
+	Call Check("remove_child/detached", branch.GetParent() Is Nothing And Not HasNode("Branch"))
+	Me.add_child(branch)
+	Call Check("add_child/reattach", HasNode("Branch/Leaf"))
+
+	SetPosition 12, 24
+	Call Check("SetPosition/numeric", Me.Position.x = 12 And Me.Position.y = 24)
+	Call Check("GetPosition/local", GetPosition().x = 12 And GetPosition().y = 24)
+	SetPosition Vector2(8, 16)
+	Call Check("SetPosition/vector", Me.Position.x = 8 And Me.Position.y = 16)
+	SetGlobalPosition 40, 50
+	Call Check("SetGlobalPosition/numeric", Me.GlobalPosition.x = 40 And Me.GlobalPosition.y = 50)
+	Call Check("GetGlobalPosition/world", GetGlobalPosition().x = 40 And GetGlobalPosition().y = 50)
+	SetGlobalPosition Vector2(30, 60)
+	Call Check("SetGlobalPosition/vector", Me.GlobalPosition.x = 30 And Me.GlobalPosition.y = 60)
+	SetRotation 0.5
+	Call Check("SetRotation/radians", Abs(Me.Rotation - 0.5) < 0.0001)
+	Call Check("GetRotation/radians", Abs(GetRotation() - 0.5) < 0.0001)
+	SetScale 2, 3
+	Call Check("SetScale/numeric", Abs(Me.Scale.x - 2) < 0.0001 And Abs(Me.Scale.y - 3) < 0.0001)
+	Call Check("GetScale/local", Abs(GetScale().x - 2) < 0.0001 And Abs(GetScale().y - 3) < 0.0001)
+	SetScale Vector2(4, 5)
+	Call Check("SetScale/vector", Abs(Me.Scale.x - 4) < 0.0001 And Abs(Me.Scale.y - 5) < 0.0001)
+	Me.Position = Vector2(0, 0)
+	Me.Rotation = 0
+	Me.Scale = Vector2(1, 1)
+	Dim transformParent As Object
+	Set transformParent = ClassDB.Instantiate("Node2D")
+	transformParent.Position = Vector2(100, 200)
+	Me.add_child(transformParent)
+	Dim transformPeer As Object
+	Set transformPeer = ClassDB.Instantiate("Node2D")
+	transformPeer.set_script(Load("res://test_suite/contract_nodes_transform_peer.vg"))
+	transformParent.add_child(transformPeer)
+	Call Check("GetParent/nested", transformPeer.HasExpectedParent(transformParent))
+	transformPeer.SetLocalPosition()
+	Call Check("SetPosition/nested-local", transformPeer.Position.x = 12 And transformPeer.Position.y = 24)
+	Call Check("GetPosition/nested-local", transformPeer.HasLocalPosition(12, 24))
+	Call Check("GetGlobalPosition/nested-world", transformPeer.HasWorldPosition(112, 224))
+	transformPeer.SetWorldPosition()
+	Call Check("SetGlobalPosition/nested-world", transformPeer.GlobalPosition.x = 130 And transformPeer.GlobalPosition.y = 260)
+	Call Check("SetGlobalPosition/nested-local-result", transformPeer.Position.x = 30 And transformPeer.Position.y = 60)
+	SetVisible False
+	Call Check("SetVisible/hidden", Not Me.Visible)
+	Call Check("IsVisible/hidden", Not IsVisible())
+	Me.show()
+	Call Check("show/visible", Me.Visible)
+	Me.hide()
+	Call Check("hide/hidden", Not Me.Visible)
+	SetVisible True
+	Call Check("SetVisible/shown", Me.Visible)
+	Call Check("IsVisible/shown", IsVisible())
+	SetModulate Color(0.25, 0.5, 0.75, 1)
+	Call Check("SetModulate/color", Me.Modulate.r = 0.25 And Me.Modulate.g = 0.5 And Me.Modulate.b = 0.75 And Me.Modulate.a = 1)
+	Call Check("GetModulate/color", GetModulate().r = 0.25 And GetModulate().g = 0.5 And GetModulate().b = 0.75 And GetModulate().a = 1)
+
+	Dim scene As Object
+	Set scene = LoadScene("test_suite/contract_nodes_scene.tscn")
+	Call Check("LoadScene/unprefixed", Not (scene Is Nothing))
+	Dim scene2 As Object
+	Set scene2 = LoadScene("res://test_suite/contract_nodes_scene.tscn")
+	Call Check("LoadScene/prefixed", Not (scene2 Is Nothing))
+	Call Check("LoadScene/no-tree-change", GetChildren().Size() = 2)
+	Dim instance As Object
+	Set instance = scene.instantiate()
+	Call Check("instantiate/scene-child", instance.Name = "ContractScene" And instance.HasNode("SceneChild"))
+	Me.add_child(instance)
+
+	Dim timer As Object
+	Set timer = ClassDB.Instantiate("Timer")
+	Me.add_child(timer)
+	Connect timer, "timeout", "OnTimeout"
+	timer.emit_signal("timeout")
+	Call Check("Connect/handler", hits = 1)
+	Call Check("emit_signal/handler", hits = 1)
+	Disconnect timer, "timeout", "OnTimeout"
+	timer.emit_signal("timeout")
+	Call Check("Disconnect/handler", hits = 1)
+	timer.connect("timeout", Callable(Me, "OnTimeout"))
+	timer.emit_signal("timeout")
+	Call Check("Connect/native-callable", hits = 2)
+	timer.disconnect("timeout", Callable(Me, "OnTimeout"))
+	timer.emit_signal("timeout")
+	Call Check("Disconnect/native-callable", hits = 2)
+	Connect timer, "timeout", "OnBound", 37
+	timer.emit_signal("timeout")
+	Call Check("Connect/bound-argument", boundValue = 37)
+	Disconnect timer, "timeout", "OnBound", 37
+	boundValue = 0
+	timer.emit_signal("timeout")
+	Call Check("Disconnect/bound-argument", boundValue = 0)
+	Dim button As Object
+	Set button = ClassDB.Instantiate("Button")
+	Me.add_child(button)
+	Connect button, "toggled", "OnToggled", 93
+	button.emit_signal("toggled", True)
+	Call Check("emit_signal/argument", signalValue)
+	Call Check("Connect/signal-and-bound-arguments", signalValue And boundValue = 93)
+	Disconnect button, "toggled", "OnToggled", 93
+	signalValue = False
+	boundValue = 0
+	button.emit_signal("toggled", True)
+	Call Check("Disconnect/signal-and-bound-arguments", Not signalValue And boundValue = 0)
+
+	Set peer = ClassDB.Instantiate("Node")
+	peer.set_script(Load("res://test_suite/contract_nodes_process_peer.vg"))
+	Me.add_child(peer)
+	Call Check("add_child/ready-once", peer.ReadyCountValue() = 1)
+	Call Check("_ready/called-on-entry", peer.ReadyCountValue() = 1)
+	peer.set_process(False)
+	Call Check("set_process/disabled-state", Not peer.IsProcessing())
+
+	Set queued = ClassDB.Instantiate("Node")
+	queued.Name = "Queued"
+	Me.add_child(queued)
+	queued.queue_free()
+	Call Check("queue_free/deferred", HasNode("Queued") And queued.IsQueuedForDeletion())
+End Sub
+
+Sub _Process(ByVal delta As Single)
+	ticks = ticks + 1
+	If ticks = 1 Then
+		Call Check("delta/process-parameter", delta >= 0)
+		Call Check("GetDeltaTime/process", Abs(GetDeltaTime() - delta) < 0.0001)
+		Call Check("GetCurrentScene/runner-scene", GetCurrentScene() = Me)
+		GetTree().CurrentScene = Nothing
+		Call Check("GetCurrentScene/unset", GetCurrentScene() Is Nothing)
+		GetTree().CurrentScene = Me
+	ElseIf ticks = 3 Then
+		Call Check("queue_free/removed", Not HasNode("Queued"))
+		Call Check("set_process/paused-callback", peer.ProcessCountValue() = 0)
+		peer.set_process(True)
+		Call Check("set_process/enabled-state", peer.IsProcessing())
+	ElseIf ticks = 6 Then
+		Call Check("set_process/resumed-callback", peer.ProcessCountValue() > 0)
+		Call Check("_process/called-when-enabled", peer.ProcessCountValue() > 0)
+		peer.set_process(False)
+		pausedHits = peer.ProcessCountValue()
+	ElseIf ticks = 9 Then
+		Call Check("set_process/repause-callback", peer.ProcessCountValue() = pausedHits)
+		Print "TEST_COMPLETE"
+		Me.set_process(False)
+	End If
+End Sub

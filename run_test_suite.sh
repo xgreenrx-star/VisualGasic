@@ -34,6 +34,9 @@ SKIP_FILES=(
     test_step_lines.vg
     test_step_loop.vg
     test_try_raise_helper.vg
+    test_fixture_canvas.vg       # rendered: scripts/run_canvas_contracts.py
+    test_fixture_qb_present.vg   # rendered: scripts/run_canvas_contracts.py
+    test_fixture_screen_fullscreen.vg  # rendered: scripts/run_canvas_contracts.py
 )
 
 # Platform-specific FFI smoke tests (libc vs kernel32/ucrtbase).
@@ -100,10 +103,14 @@ if [[ -z "$GODOT" || ! -x "$GODOT" ]]; then
     esac
 fi
 
-# Writable Godot user data (avoids headless crashes when $HOME/user:// is not writable).
-GODOT_USER_DATA_DIR="${VG_GODOT_USER_DATA_DIR:-${TMPDIR:-/tmp}/vg-godot-user-$$}"
-mkdir -p "$GODOT_USER_DATA_DIR"
-GODOT_BASE_ARGS=(--headless --path test_proj --user-data-dir "$GODOT_USER_DATA_DIR" -s "$RUNNER")
+GODOT_BASE_ARGS=(--headless --path test_proj -s "$RUNNER")
+if [[ "$(uname -s)" == Linux ]]; then
+    GODOT_USER_DATA_BASE="${VG_GODOT_USER_DATA_DIR:-${TMPDIR:-/tmp}}"
+    mkdir -p "$GODOT_USER_DATA_BASE"
+    GODOT_USER_DATA_BASE="$(cd "$GODOT_USER_DATA_BASE" && pwd -P)"
+    GODOT_USER_DATA_DIR="$(mktemp -d "$GODOT_USER_DATA_BASE/vg-suite.XXXXXX")"
+    trap 'rm -rf -- "$GODOT_USER_DATA_DIR"' EXIT
+fi
 
 # Colors
 RED='\033[0;31m'
@@ -178,13 +185,26 @@ run_with_timeout() {
     fi
 }
 
+run_fixture() {
+    local fixture="$1"
+    shift
+    if [[ "$(uname -s)" == Linux ]]; then
+        local fixture_data="$GODOT_USER_DATA_DIR/$fixture"
+        mkdir -p "$fixture_data" || return 1
+        XDG_DATA_HOME="$fixture_data" VG_EXPECT_USER_DATA_ROOT="$fixture_data" \
+            run_with_timeout "$TIMEOUT_SECS" "$GODOT" "${GODOT_BASE_ARGS[@]}" "$@"
+    else
+        run_with_timeout "$TIMEOUT_SECS" "$GODOT" "${GODOT_BASE_ARGS[@]}" "$@"
+    fi
+}
+
 # Preflight: verify GDExtension loads and VG prints PASS/FAIL.
 ARGS_PATH="${VG_TEST_SUITE_ARGS_PATH:-0}"
 if [[ "$ARGS_PATH" == "1" ]]; then
-    smoke_out=$(run_with_timeout "$TIMEOUT_SECS" "$GODOT" "${GODOT_BASE_ARGS[@]}" -- "res://test_suite/test_arr_simple.vg" 2>&1) || true
+    smoke_out=$(run_fixture smoke -- "res://test_suite/test_arr_simple.vg" 2>&1) || true
 else
     echo "res://test_suite/test_arr_simple.vg" > test_proj/current_test.txt
-    smoke_out=$(run_with_timeout "$TIMEOUT_SECS" "$GODOT" "${GODOT_BASE_ARGS[@]}" 2>&1) || true
+    smoke_out=$(run_fixture smoke 2>&1) || true
 fi
 if ! echo "$smoke_out" | grep -q "^PASS:"; then
     echo -e "${RED}FATAL: GDExtension smoke test failed (no PASS: from test_arr_simple.vg)${NC}"
@@ -223,11 +243,11 @@ for vg_file in "${TEST_FILES[@]}"; do
     
     # Run headlessly, capture output
     if [[ "$ARGS_PATH" == "1" ]]; then
-        output=$(run_with_timeout "$TIMEOUT_SECS" "$GODOT" "${GODOT_BASE_ARGS[@]}" -- "res://test_suite/$fname" 2>&1) || true
+        output=$(run_fixture "$fname" -- "res://test_suite/$fname" 2>&1) || true
     else
         # Write current test path for the runner
         echo "res://test_suite/$fname" > test_proj/current_test.txt
-        output=$(run_with_timeout "$TIMEOUT_SECS" "$GODOT" "${GODOT_BASE_ARGS[@]}" 2>&1) || true
+        output=$(run_fixture "$fname" 2>&1) || true
     fi
     
     # Count PASS and FAIL lines

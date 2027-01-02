@@ -1,0 +1,43 @@
+' Speaker.Bus is documented as an alias of the Speaker namespace.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaAlias"
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim audio As Object
+	Set audio = Engine.get_singleton("AudioServer")
+	Dim oldVolume As Double
+	oldVolume = audio.GetBusVolumeDb(0)
+	Dim errorNumber As Integer
+	Dim volume As Double
+	On Error Resume Next
+	Err.Clear
+	Speaker.Bus.Volume "Master", 25
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("Speaker.Bus/volume-set", errorNumber = 0 And Abs(audio.GetBusVolumeDb(0) - -12.0412) < 0.01)
+	On Error Resume Next
+	Err.Clear
+	volume = Speaker.Bus.Volume("Master")
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("Speaker.Bus/volume-get", errorNumber = 0 And Abs(volume - 25) < 0.01)
+	On Error Resume Next
+	Err.Clear
+	Speaker.Bus.Mute "Master", True
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("Speaker.Bus/mute", errorNumber = 0 And audio.IsBusMute(0))
+	audio.SetBusMute(0, False)
+	audio.SetBusVolumeDb(0, oldVolume)
+	Print "TEST_COMPLETE"
+End Sub

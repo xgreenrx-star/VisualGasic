@@ -608,45 +608,8 @@
 	}
 
 	if (method == "CreateActor2D" && call_args.size() >= 3) {
-	     String img_path = call_args[0];
-	     double x = call_args[1];
-	     double y = call_args[2];
-	     
-	     CharacterBody2D *body = memnew(CharacterBody2D);
-	     body->set_position(Vector2(x, y));
-	     
-	     // Sprite
-	     Sprite2D *sprite = memnew(Sprite2D);
-	     Ref<Texture2D> tex = ResourceLoader::get_singleton()->load(img_path);
-	     if (tex.is_valid()) {
-	         sprite->set_texture(tex);
-	         // Collision Shape (Circle based on texture size approx)
-	         CollisionShape2D *shape = memnew(CollisionShape2D);
-	         Ref<CircleShape2D> circle;
-	         circle.instantiate();
-	         float radius = tex->get_width() / 2.0;
-	         circle->set_radius(radius);
-	         shape->set_shape(circle);
-	         body->add_child(shape);
-	     } else {
-	         // Fallback Shape
-	         CollisionShape2D *shape = memnew(CollisionShape2D);
-	         Ref<CircleShape2D> circle;
-	         circle.instantiate();
-	         circle->set_radius(20.0);
-	         shape->set_shape(circle);
-	         body->add_child(shape);
-	     }
-	     body->add_child(sprite);
-	     
-	     if (owner) {
-	         Node *n = Object::cast_to<Node>(owner);
-	         if (n) {
-	             n->add_child(body);
-	             dynamic_nodes.push_back(body->get_instance_id());
-	         }
-	     }
-	     r_found = true; return body;
+	     r_found = true;
+	     return builtin_create_actor2d(call_args);
 	}
 	
 	if (method == "CreateText" && call_args.size() >= 1) {

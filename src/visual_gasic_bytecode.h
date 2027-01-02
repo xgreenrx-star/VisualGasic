@@ -217,9 +217,9 @@ enum OpCode {
     // File I/O (v2.10.0)
     OP_OPEN_FILE,      // [OP] [MODE] - Pop file_num, pop path → open file (mode: 0=Input,1=Output,2=Append,3=Binary,4=Random)
     OP_CLOSE_FILE,     // [OP] - Pop file_num → close file (0 = close all)
-    OP_PRINT_FILE,     // [OP] [ARG_COUNT] - Pop args + file_num → Print #n, ...
+    OP_PRINT_FILE,     // [OP] [ARG_COUNT] [SUPPRESS_NEWLINE] - Pop args + file_num
     OP_WRITE_FILE,     // [OP] [ARG_COUNT] - Pop args + file_num → Write #n, ...
-    OP_INPUT_FILE,     // [OP] [VAR_COUNT] - Pop var_names + file_num → Input #n, var1, var2
+    OP_INPUT_FILE,     // [OP] [VAR_COUNT_HI] [VAR_COUNT_LO] - Pop file_num; push reversed (value, present) pairs
     OP_LINE_INPUT,     // [OP] - Pop var_name + file_num → Line Input #n, var
 
     // GoSub/Return (v2.10.0)

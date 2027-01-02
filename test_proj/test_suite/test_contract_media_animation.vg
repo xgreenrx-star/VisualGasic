@@ -1,0 +1,80 @@
+' Media contracts: vg_command_help.gd and VisualGasic_Language_Reference.md.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaAnimation"
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim player As Object
+	Dim library As Object
+	Dim anim As Object
+	Dim target As Object
+	Set player = ClassDB.Instantiate("AnimationPlayer")
+	Set library = ClassDB.Instantiate("AnimationLibrary")
+	Set anim = ClassDB.Instantiate("Animation")
+	anim.Length = 4.0
+	Set target = ClassDB.Instantiate("Node2D")
+	target.Name = "Target"
+	Me.add_child(target)
+	anim.add_track(0)
+	anim.track_set_path(0, "Target:position:x")
+	anim.track_insert_key(0, 0.0, 0.0)
+	anim.track_insert_key(0, 4.0, 40.0)
+	library.add_animation("walk", anim)
+	player.add_animation_library("", library)
+	Me.add_child(player)
+
+	Animation.Play player, "walk", 1.5
+	Call Check("Animation.Play/named-speed", player.CurrentAnimation = "walk" And player.IsPlaying() And Abs(player.GetPlayingSpeed() - 1.5) < 0.001)
+	Call Check("Animation.Current/playing-name", Animation.Current(player) = player.CurrentAnimation And Animation.Current(player) = "walk")
+	Call Check("Animation.IsPlaying/playing", Animation.IsPlaying(player) And player.IsPlaying())
+	Call Check("Animation.Length/named", Abs(Animation.Length(player, "walk") - anim.Length) < 0.001)
+	Call Check("Animation.Length/current", Abs(Animation.Length(player) - 4.0) < 0.001)
+	Animation.Seek player, 1.25, True
+	Call Check("Animation.Seek/position", Abs(player.CurrentAnimationPosition - 1.25) < 0.001)
+	Call Check("Animation.Seek/update-property", Abs(target.Position.x - 12.5) < 0.001)
+	Animation.Pause player
+	Call Check("Animation.Pause/retains-position", Not player.IsPlaying() And Abs(player.CurrentAnimationPosition - 1.25) < 0.001)
+	Call Check("Animation.IsPlaying/paused", Not Animation.IsPlaying(player))
+	Animation.Resume player
+	Call Check("Animation.Resume/position", player.IsPlaying() And Abs(player.CurrentAnimationPosition - 1.25) < 0.001)
+	Call Check("Animation.Resume/speed-preserved", Abs(player.GetPlayingSpeed() - 1.5) < 0.001)
+	Animation.Speed player, 0.5
+	Call Check("Animation.Speed/property", Abs(player.SpeedScale - 0.5) < 0.001)
+	Animation.Play player, "walk", 2.0
+	Animation.Seek player, 1.25, True
+	Animation.Pause player
+	Animation.Resume player
+	Call Check("Animation.Resume/scaled-speed-preserved", Abs(player.GetPlayingSpeed() - 1.0) < 0.001)
+	Animation.Stop player, True
+	Call Check("Animation.Stop/keep-position", Not player.IsPlaying() And Abs(target.Position.x - 12.5) < 0.001)
+	Animation.Play player, "walk"
+	Animation.Seek player, 2.0
+	Animation.Stop player
+	Call Check("Animation.Stop/default-resets", Not player.IsPlaying() And player.CurrentAnimation = "")
+	Call Check("Animation.Current/stopped", Animation.Current(player) = "")
+
+	Dim loopError As Integer
+	On Error Resume Next
+	Err.Clear
+	Animation.Loop "walk", True
+	loopError = Err.Number
+	On Error GoTo 0
+	Call Check("Animation.Loop/documented-default-player", loopError = 0 And anim.LoopMode = 1)
+	anim.LoopMode = 0
+	Animation.Loop "walk", True, player
+	Call Check("Animation.Loop/documented-explicit-player-on", anim.LoopMode = 1)
+	anim.LoopMode = 1
+	Animation.Loop "walk", False, player
+	Call Check("Animation.Loop/documented-explicit-player-off", anim.LoopMode = 0)
+
+	Print "TEST_COMPLETE"
+End Sub

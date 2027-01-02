@@ -103,7 +103,12 @@ struct VGByRefFrozenArgs {
 	}
 };
 
+void vg_collect_declared_names(const Vector<Statement *> &statements, Vector<String> &names);
+
 class VisualGasicInstance {
+public:
+    static inline bool application_ended = false; // Set by the End statement
+private:
     friend class VisualGasicExpressionEvaluator;
     friend class VisualGasicScript;
     friend class godot::VGCanvasDrawDelegate;
@@ -116,6 +121,7 @@ class VisualGasicInstance {
     Dictionary static_variables; // Persist across calls (Static keyword)
     Dictionary module_registry; // Module name -> Dictionary of module variables
     Vector<Pair<String, Variant>> _last_byref_captures; // ByRef param values from last call_internal (for AST writeback)
+    ClassDefinition *current_method_class = nullptr; // Class that declares the running method (for MyBase)
 
     // Debug: pointer to the current bytecode frame's locals so the debugger
     // can inspect local variables during a breakpoint pause.
@@ -197,6 +203,7 @@ private:
         int argc = -1;                   // -1 = NORMAL name not yet resolved
         int miss_argc = -1;              // arity known to resolve to no VG Sub
         bool note_input = false;         // _input / _unhandled_input
+        bool unhandled_input = false;
         bool redraw_on_input = false;    // name contains "input"
         bool has_pre = false;
         String resolved_name;
@@ -325,7 +332,7 @@ private:
         // Pure numeric builtins the VM evaluates inline instead of walking
         // the ~450-entry strcmp cascade (Min/Int were 33k calls per
         // Backlight City build).  Values mirror the cascade entries exactly.
-        // PB_TO_I64 is CInt/CLng/CLngLng of one argument: the bytecode
+        // PB_TO_I64 is CLng/CLngLng of one argument: the bytecode
         // cascade's vb_to_integer, not the raising builtin_clng.
         enum PureBuiltin : int8_t { PB_NONE = 0, PB_MIN, PB_MAX, PB_INT, PB_FIX, PB_LERPF, PB_TO_I64 };
         int8_t pure_builtin = PB_NONE;
@@ -437,6 +444,8 @@ private:
     void scan_data_sections(ModuleNode* root);
     void collect_data_from_block(const Vector<Statement*>& block, String &pending_label);
     void build_data_flat_cache();
+    bool append_data_from_text(const String& content, const String& source);
+    bool load_data_file(const String& path);
 
     // Data introspection helpers
     int get_section_end(int section_start) const;
@@ -444,6 +453,7 @@ private:
     void clear_data_tape();
     static Variant coerce_to_type(const Variant &val, const String &type_name);
 public:
+    void draw_canvas_pixel(const Vector2 &p_pos, const Color &p_color);
     // VB6 CInt/CLng rounding: nearest integer, ties to even (2.5 -> 2, 3.5 -> 4, -2.5 -> -2).
     static inline int64_t vb_round_half_even(double d) {
         double f = Math::floor(d);
@@ -615,6 +625,11 @@ private:
     // to the actual need (shared, effectively-read-only project constants).
     static Dictionary &get_global_scope();
     Dictionary with_events_vars;     // WithEvents variable names → true (v3.5.0)
+    void wire_with_events(const String &name, const Variant &old_value, const Variant &new_value);
+    bool raise_class_event(const String &event_name, const Array &args);
+    bool try_call_base_method(const ExpressionNode *base, const String &method_name, const Array &args, Variant &r_ret);
+    const PropertyDefinition *find_module_property(const String &name, PropertyDefinition::PropertyType type) const;
+    void restore_caller_scope(Dictionary &saved, Vector<String> shadowed, const Vector<Statement *> &body);
     HashMap<StringName, FastKeyCacheEntry> fast_dict_key_cache;
     uint32_t fast_dict_key_cache_generation = 0;
     StringName fast_dict_last_key_name;
@@ -883,9 +898,11 @@ private:
     void note_ast_decl(const SubDefinition *p_sub, const String &p_name, const String &p_type) {
         String t = p_type.to_lower();
         ast_untyped_decls[ast_decl_key(p_sub, p_name)] = t.is_empty() || t == "variant" || t == "object";
+        ast_class_decls[ast_decl_key(p_sub, p_name)] = p_type;
         ast_string_decls[ast_decl_key(p_sub, p_name)] = t == "string";
     }
     HashMap<String, bool> ast_string_decls;
+    HashMap<String, String> ast_class_decls;
     bool ast_decl_is_string(const String &p_name) const {
         const bool *b = ast_string_decls.getptr(ast_decl_key(current_sub, p_name));
         if (!b && current_sub) b = ast_string_decls.getptr(ast_decl_key(nullptr, p_name));
@@ -896,6 +913,7 @@ private:
         if (!b && current_sub) b = ast_untyped_decls.getptr(ast_decl_key(nullptr, p_name));
         return b && *b;
     }
+    bool ast_decl_is_class(const String &p_name);
     int jump_target;
     int ast_stmt_index = -1; // top-level statement running in the current Sub (GoSub return point)
     // AST GoTo. A pending jump unwinds statement lists until the label's
@@ -1227,6 +1245,7 @@ public:
     // Parser emits OP_METHOD_CALL for obj.prop(i). If prop is not a method, index the property.
     bool try_property_index_get(const Variant &base, const String &prop, const Variant &key, Variant &r_out);
     Variant call_object_method(int obj_id, const String& method_name, const Array& args);
+    void dispose_resource(const Variant &p_resource);
     // Dispatch obj.Method(args) to a VG Sub/Function on another node's VisualGasicInstance
     // (e.g. Bullet.vg calling enemy.take_hit on an Enemy.vg CharacterBody2D).
     static bool try_call_vg_owner_method(Object *obj, const String &method, const Array &args, Variant &r_ret);

@@ -92,6 +92,7 @@ struct QbState {
 	int mouse_y = 0;
 	int mouse_btn = 0;
 	bool mouse_new = false;
+	uint64_t last_input_event = 0;
 	int split_gfx_bottom = -1;
 	bool clip_playfield = false;
 	Ref<Image> image;
@@ -2116,6 +2117,9 @@ int qb_sndopen(VisualGasicInstance *instance, const String &path) {
 	if (!s || path.is_empty()) {
 		return 0;
 	}
+	if (!ResourceLoader::get_singleton()->exists(path)) {
+		return 0;
+	}
 	Ref<Resource> res = ResourceLoader::get_singleton()->load(path);
 	Ref<AudioStream> stream = res;
 	if (stream.is_null()) {
@@ -2238,7 +2242,7 @@ bool handle_statement(VisualGasicInstance *instance, const String &method, const
 		&& m != "_display" && m != "_textat" && m != "_dest" && m != "_source" && m != "_freeimage" && m != "_putimage"
 		&& m != "_sndplay" && m != "_sndstop" && m != "_sndclose"
 		&& m != "qbpalette" && m != "qbpaletteusing" && m != "qbpalettereset" && m != "qbpcopy"
-		&& m != "qblocate" && m != "qbcolor" && m != "qbdraw" && m != "qbview" && m != "qbviewreset"
+		&& m != "qblocate" && m != "qbcolorstmt" && m != "qbdraw" && m != "qbview" && m != "qbviewreset"
 		&& m != "qbwindow" && m != "qbwindowreset" && m != "qbscroll") {
 		return false;
 	}
@@ -2332,6 +2336,10 @@ bool handle_statement(VisualGasicInstance *instance, const String &method, const
 		return true;
 	}
 	if (!s || !s->active) {
+		// Bare "PSet x, y, color" also parses as QbPset; without a SCREEN it draws on the canvas.
+		if (m == "qbpset" && args.size() >= 3 && args[2].get_type() == Variant::COLOR) {
+			instance->draw_canvas_pixel(Vector2(arg_f64(args, 0, 0), arg_f64(args, 1, 0)), args[2]);
+		}
 		return true;
 	}
 	if (m == "qbpalettereset") {
@@ -2393,7 +2401,7 @@ bool handle_statement(VisualGasicInstance *instance, const String &method, const
 		s->text_armed = true;
 		return true;
 	}
-	if (m == "qbcolor") {
+	if (m == "qbcolorstmt") {
 		s->text_fg = arg_int(args, 0, s->text_fg);
 		if (args.size() >= 2) {
 			s->text_bg = arg_int(args, 1, s->text_bg);
@@ -2733,11 +2741,20 @@ bool handle_expr(VisualGasicInstance *instance, const String &method, const Arra
 	return false;
 }
 
-void note_input(VisualGasicInstance *instance, const Variant &event) {
+void note_input(VisualGasicInstance *instance, const Variant &event, bool unhandled) {
 	if (event.get_type() != Variant::OBJECT) {
 		return;
 	}
 	Object *obj = (Object *)event;
+	QbState *seen = find_state(instance);
+	if (seen && obj) {
+		// Godot offers the same event to _input and then _unhandled_input; record it once.
+		if (unhandled && seen->last_input_event == obj->get_instance_id()) {
+			seen->last_input_event = 0;
+			return;
+		}
+		seen->last_input_event = unhandled ? 0 : obj->get_instance_id();
+	}
 	InputEventMouseMotion *mm = Object::cast_to<InputEventMouseMotion>(obj);
 	InputEventMouseButton *mb = Object::cast_to<InputEventMouseButton>(obj);
 	if (mm || mb) {

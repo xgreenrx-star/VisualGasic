@@ -1,0 +1,59 @@
+' MAX_FRAMES: 360
+Option Explicit
+Inherits Node2D
+
+Dim physics_count As Integer
+Dim physics_dt As Double
+Dim reported_dt As Double
+Dim draw_count As Integer
+Dim key_count As Integer
+Dim key_code As Integer
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub _PhysicsProcess(ByVal delta As Single)
+    physics_count = physics_count + 1
+    physics_dt = delta
+    reported_dt = GetPhysicsDeltaTime()
+End Sub
+
+Sub _Draw()
+    draw_count = draw_count + 1
+    DrawCircle 0, 0, 2, Color(1, 0, 0, 1)
+End Sub
+
+Sub _Input(ByVal ev As Variant)
+    If ev.is_class("InputEventKey") Then
+        If ev.pressed Then
+            key_count = key_count + 1
+            key_code = ev.keycode
+        End If
+    End If
+End Sub
+
+Async Sub _Ready()
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Check("_physics_process/repeated-positive-delta", physics_count >= 1 And physics_dt > 0 And physics_dt < 0.1)
+    Check("GetPhysicsDeltaTime/matches-callback", reported_dt > 0 And Abs(reported_dt - physics_dt) < 0.0001)
+    Dim event_key As Object = InputEventKey.new()
+    event_key.keycode = 65
+    event_key.pressed = True
+    GetTree().root.push_input(event_key, True)
+    Await GetTree().process_frame
+    Check("_input/dispatched-key", key_count = 1 And key_code = 65)
+    Await GetTree().process_frame
+    Check("_draw/initial-callback", draw_count >= 1)
+    Dim before = draw_count
+    queue_redraw
+    Await GetTree().process_frame
+    Await GetTree().process_frame
+    Check("queue_redraw/second-draw", draw_count > before)
+    Print "TEST_COMPLETE"
+End Sub

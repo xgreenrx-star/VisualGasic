@@ -1,0 +1,43 @@
+Attribute VB_Name = "ContractOopDialogs"
+Option Explicit
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Dim folder As String = ProjectSettings.globalize_path("user://dialog_contract")
+    Dim helper As String = folder & "/zenity"
+    Dim trace As String = folder & "/args"
+    Dim made As Integer = DirAccess.make_dir_absolute(folder)
+    Dim f As Object = FileAccess.open(helper, FileAccess.WRITE)
+    f.store_string("#!/bin/sh" & Chr(10) & "printf '%s\n' ""$@"" > ""$VG_DIALOG_TRACE""" & Chr(10) & "printf '  entered  \n'" & Chr(10) & "exit ""$VG_DIALOG_EXIT""" & Chr(10))
+    f.close()
+    Dim chmodOutput As Array = Array()
+    Dim chmodResult As Integer = OS.execute("chmod", PackedStringArray(Array("700", helper)), chmodOutput)
+    Dim oldPath As String = OS.get_environment("PATH")
+    OS.set_environment("VG_DIALOG_TRACE", trace)
+    OS.set_environment("VG_DIALOG_EXIT", "0")
+    OS.set_environment("PATH", folder & ":" & oldPath)
+    Dim answer As String = InputBox("Prompt text", "Input title", "Default text")
+    Dim inputArgs As String = FileAccess.get_file_as_string(trace)
+    Check("InputBox/prompt-title-and-default", made = 0 And chmodResult = 0 And InStr(inputArgs, "--entry") > 0 And InStr(inputArgs, "--text=Prompt text") > 0 And InStr(inputArgs, "--title=Input title") > 0 And InStr(inputArgs, "--entry-text=Default text") > 0)
+    Check("InputBox/preserves-user-whitespace", answer = "  entered  ")
+    Dim choice As Integer = MsgBox("Save changes?", vbYesNo + vbQuestion, "Save title")
+    Dim messageArgs As String = FileAccess.get_file_as_string(trace)
+    Check("MsgBox/yesno-title-message-and-result", choice = vbYes And InStr(messageArgs, "--question") > 0 And InStr(messageArgs, "--text=Save changes?") > 0 And InStr(messageArgs, "--title=Save title") > 0 And InStr(messageArgs, "--ok-label=Yes") > 0 And InStr(messageArgs, "--cancel-label=No") > 0)
+    OS.set_environment("VG_DIALOG_EXIT", "1")
+    answer = InputBox("Prompt text", "Input title", "Default text")
+    Check("InputBox/cancel-returns-empty", answer = "")
+    choice = MsgBox("Save changes?", vbYesNo, "Save title")
+    Check("MsgBox/no-result", choice = vbNo)
+    OS.set_environment("PATH", oldPath)
+    OS.unset_environment("VG_DIALOG_TRACE")
+    OS.unset_environment("VG_DIALOG_EXIT")
+    DirAccess.remove_absolute(helper)
+    DirAccess.remove_absolute(trace)
+    DirAccess.remove_absolute(folder)
+    Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,189 @@
+' Godot math wrapper contracts from the command catalog.
+Attribute VB_Name = "TestContractEngineMath"
+Option Explicit
+
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Function Near(ByVal actual As Double, ByVal expected As Double) As Boolean
+    Near = Abs(actual - expected) < 0.00001
+End Function
+
+Function RuntimeValue(ByVal value As Variant) As Variant
+    RuntimeValue = value
+End Function
+
+Sub TestScalars()
+    Dim x As Double = 255
+    Check("Hex/zero", Hex(0) = "0")
+    Check("Hex/uppercase", Hex(x) = "FF")
+    Check("Hex/place-value", Hex(4096) = "1000")
+    Check("Oct/zero", Oct(0) = "0")
+    Check("Oct/place-value", Oct(64) = "100")
+    Check("Oct/variable", Oct(x) = "377")
+    Check("Deg2Rad/quarter-turn", Near(Deg2Rad(90), 1.5707963267948966))
+    Check("Deg2Rad/negative", Near(Deg2Rad(-180), -3.141592653589793))
+    x = 3.141592653589793
+    Check("Rad2Deg/half-turn", Near(Rad2Deg(x), 180))
+    Check("Rad2Deg/negative", Near(Rad2Deg(-1.5707963267948966), -90))
+    Check("Lerp/start", Near(Lerp(2, 10, 0), 2))
+    Check("Lerp/end", Near(Lerp(2, 10, 1), 10))
+    Check("Lerp/fraction", Near(Lerp(-4, 8, 0.25), -1))
+    Check("Lerp/extrapolate", Near(Lerp(2, 10, 1.5), 14))
+    Check("Lerp/runtime-values", Near(Lerp(RuntimeValue(-4), RuntimeValue(8), RuntimeValue(0.25)), -1))
+    Check("MoveToward/ascending", Near(MoveToward(-2, 5, 3), 1))
+    Check("MoveToward/descending", Near(MoveToward(5, -2, 3), 2))
+    Check("MoveToward/no-overshoot", Near(MoveToward(1, 2, 3), 2))
+    Check("MoveToward/zero-delta", Near(MoveToward(1, 2, 0), 1))
+    Check("MoveToward/runtime-values", Near(MoveToward(RuntimeValue(5), RuntimeValue(-2), RuntimeValue(3)), 2))
+End Sub
+
+Sub TestConstructors()
+    Dim q As Variant = Quaternion()
+    Check("Quaternion/identity", Near(q.x, 0) And Near(q.y, 0) And Near(q.z, 0) And Near(q.w, 1))
+    q = Quaternion(0.1, 0.2, 0.3, 0.4)
+    Check("Quaternion/components", Near(q.x, 0.1) And Near(q.y, 0.2) And Near(q.z, 0.3) And Near(q.w, 0.4))
+    q = QuaternionFromEuler(0, 1.5707963267948966, 0)
+    Check("QuaternionFromEuler/yaw", Near(q.x, 0) And Near(q.y, 0.7071067811865476) And Near(q.z, 0) And Near(q.w, 0.7071067811865476))
+    Dim b As Variant = Basis()
+    Check("Basis/identity", b.x = Vector3(1, 0, 0) And b.y = Vector3(0, 1, 0) And b.z = Vector3(0, 0, 1))
+    b = Basis(q)
+    Check("Basis/quaternion-yaw", Near(b.x.x, 0) And Near(b.x.z, -1) And Near(b.z.x, 1) And Near(b.z.z, 0))
+
+    Dim t2 As Variant = Transform2D()
+    Check("Transform2D/identity", t2.x = Vector2(1, 0) And t2.y = Vector2(0, 1) And t2.origin = Vector2(0, 0))
+    t2 = Transform2D(1.5707963267948966, Vector2(3, -4))
+    If Not (Near(t2.x.x, 0) And Near(t2.x.y, 1) And Near(t2.y.x, -1) And Near(t2.y.y, 0) And t2.origin = Vector2(3, -4)) Then Print "DETAIL: Transform2D rotation=" & CStr(t2)
+    Check("Transform2D/rotation-origin", Near(t2.x.x, 0) And Near(t2.x.y, 1) And Near(t2.y.x, -1) And Near(t2.y.y, 0) And t2.origin = Vector2(3, -4))
+    t2 = Transform2D(RuntimeValue(0), RuntimeValue(Vector2(3, -4)))
+    Check("Transform2D/runtime-rotation-origin", t2.x = Vector2(1, 0) And t2.y = Vector2(0, 1) And t2.origin = Vector2(3, -4))
+    t2 = Transform2D(0, Vector2(2, 3), 0, Vector2(4, 5))
+    If Not (t2.x = Vector2(2, 0) And t2.y = Vector2(0, 3) And t2.origin = Vector2(4, 5)) Then Print "DETAIL: Transform2D scale=" & CStr(t2)
+    Check("Transform2D/scale-origin", t2.x = Vector2(2, 0) And t2.y = Vector2(0, 3) And t2.origin = Vector2(4, 5))
+    t2 = Transform2D(RuntimeValue(0), RuntimeValue(Vector2(2, 3)), RuntimeValue(0), RuntimeValue(Vector2(4, 5)))
+    If Not (t2.x = Vector2(2, 0) And t2.y = Vector2(0, 3) And t2.origin = Vector2(4, 5)) Then Print "DETAIL: Transform2D runtime scale=" & CStr(t2)
+    Check("Transform2D/runtime-scale-origin", t2.x = Vector2(2, 0) And t2.y = Vector2(0, 3) And t2.origin = Vector2(4, 5))
+    t2 = Transform2D(0, Vector2(2, 3), 1.5707963267948966, Vector2(4, 5))
+    Check("Transform2D/scale-skew-origin", Near(t2.x.x, 2) And Near(t2.x.y, 0) And Near(t2.y.x, -3) And Near(t2.y.y, 0) And t2.origin = Vector2(4, 5))
+    Dim t3 As Variant = Transform3D()
+    Check("Transform3D/identity", t3.origin = Vector3(0, 0, 0) And t3.basis.x = Vector3(1, 0, 0) And t3.basis.y = Vector3(0, 1, 0) And t3.basis.z = Vector3(0, 0, 1))
+    t3 = Transform3D(b, Vector3(2, 3, 4))
+    Check("Transform3D/basis-origin", t3.origin = Vector3(2, 3, 4) And Near(t3.basis.x.z, -1) And Near(t3.basis.z.x, 1))
+
+    Dim p As Variant = Plane()
+    Check("Plane/default", p.normal = Vector3(0, 0, 0) And Near(p.d, 0))
+    p = Plane(Vector3(0, 1, 0))
+    If Not (p.normal = Vector3(0, 1, 0) And Near(p.d, 0)) Then Print "DETAIL: Plane normal=" & CStr(p.normal) & " d=" & CStr(p.d)
+    Check("Plane/normal", p.normal = Vector3(0, 1, 0) And Near(p.d, 0))
+    p = Plane(RuntimeValue(Vector3(0, 1, 0)))
+    If Not (p.normal = Vector3(0, 1, 0) And Near(p.d, 0)) Then Print "DETAIL: Plane runtime normal=" & CStr(p.normal) & " d=" & CStr(p.d)
+    Check("Plane/runtime-normal", p.normal = Vector3(0, 1, 0) And Near(p.d, 0))
+    p = Plane(Vector3(0, 1, 0), 2.5)
+    Check("Plane/normal-distance", p.normal = Vector3(0, 1, 0) And Near(p.d, 2.5))
+    p = Plane(Vector3(0, 1, 0), Vector3(0, 4, 0))
+    Check("Plane/normal-point", p.normal = Vector3(0, 1, 0) And Near(p.d, 4))
+    p = Plane(Vector3(0, 0, 2), Vector3(0, 1, 2), Vector3(1, 0, 2))
+    Check("Plane/three-points", p.normal = Vector3(0, 0, 1) And Near(p.d, 2))
+    p = Plane(0, 0, 1, 4)
+    Check("Plane/four-components", p.normal = Vector3(0, 0, 1) And Near(p.d, 4))
+    Dim box As Variant = AABB()
+    Check("AABB/default", box.position = Vector3(0, 0, 0) And box.size = Vector3(0, 0, 0))
+    box = AABB(Vector3(-5, 1, 2), Vector3(10, 4, 6))
+    Check("AABB/position-size", box.position = Vector3(-5, 1, 2) And box.size = Vector3(10, 4, 6))
+End Sub
+
+Sub TestSlerp()
+    Dim v As Variant = Slerp(Vector2(1, 0), Vector2(0, 1), 0.5)
+    Check("Slerp/vector2-midpoint", Near(v.x, 0.7071067811865476) And Near(v.y, 0.7071067811865476))
+    v = Slerp(Vector3(1, 0, 0), Vector3(0, 0, 1), 0.5)
+    Check("Slerp/vector3-midpoint", Near(v.x, 0.7071067811865476) And Near(v.y, 0) And Near(v.z, 0.7071067811865476))
+    Dim q As Variant = Slerp(Quaternion(), QuaternionFromEuler(0, 1.5707963267948966, 0), 0.5)
+    Check("Slerp/quaternion-midpoint", Near(q.x, 0) And Near(q.y, 0.3826834323650898) And Near(q.z, 0) And Near(q.w, 0.9238795325112867))
+End Sub
+
+Sub TestColors()
+    Dim c As Variant = Color(0.25, 0.5, 0.75)
+    Check("Color/rgb-default-alpha", Near(c.r, 0.25) And Near(c.g, 0.5) And Near(c.b, 0.75) And Near(c.a, 1))
+    c = Color(0.1, 0.2, 0.3, 0.4)
+    Check("Color/rgba", Near(c.r, 0.1) And Near(c.g, 0.2) And Near(c.b, 0.3) And Near(c.a, 0.4))
+    c = Color8(0, 128, 255)
+    Check("Color8/rgb-default-alpha", Near(c.r, 0) And Near(c.g, 0.5019607843137255) And Near(c.b, 1) And Near(c.a, 1))
+    c = Color8(255, 64, 0, 128)
+    Check("Color8/rgba", Near(c.r, 1) And Near(c.g, 0.2509803921568627) And Near(c.b, 0) And Near(c.a, 0.5019607843137255))
+    c = RGB(255, 128, 0)
+    Check("RGB/byte-channels", Near(c.r, 1) And Near(c.g, 0.5019607843137255) And Near(c.b, 0) And Near(c.a, 1))
+    c = ColorFromHSV(0.3333333333333333, 1, 1)
+    Check("ColorFromHSV/green", Near(c.r, 0) And Near(c.g, 1) And Near(c.b, 0) And Near(c.a, 1))
+    c = ColorFromHSV(0.5, 0.5, 0.8, 0.25)
+    Check("ColorFromHSV/cyan-alpha", Near(c.r, 0.4) And Near(c.g, 0.8) And Near(c.b, 0.8) And Near(c.a, 0.25))
+    Dim hsv As Variant = ColorToHSV(Color(0, 0, 1, 0.25))
+    Check("ColorToHSV/blue-alpha", Near(hsv["h"], 0.6666666666666666) And Near(hsv["s"], 1) And Near(hsv["v"], 1) And Near(hsv["a"], 0.25))
+    hsv = ColorToHSV(Color(0.5, 0.5, 0.5))
+    Check("ColorToHSV/gray", Near(hsv["s"], 0) And Near(hsv["v"], 0.5) And Near(hsv["a"], 1))
+    c = Lighten(Color(0.2, 0.4, 0.6, 0.3), 0.5)
+    Check("Lighten/half", Near(c.r, 0.6) And Near(c.g, 0.7) And Near(c.b, 0.8) And Near(c.a, 0.3))
+    c = Lighten(Color(0.2, 0.4, 0.6), 1)
+    Check("Lighten/white", Near(c.r, 1) And Near(c.g, 1) And Near(c.b, 1))
+    c = Darken(Color(0.2, 0.4, 0.6, 0.3), 0.5)
+    Check("Darken/half", Near(c.r, 0.1) And Near(c.g, 0.2) And Near(c.b, 0.3) And Near(c.a, 0.3))
+    c = Darken(Color(0.2, 0.4, 0.6), 1)
+    Check("Darken/black", Near(c.r, 0) And Near(c.g, 0) And Near(c.b, 0))
+End Sub
+
+Sub TestGenerators()
+    Dim rng As Variant = NewRNG(42)
+    Dim other As Variant = NewRNG(42)
+    Check("NewRNG/seed", rng.seed = 42 And other.seed = 42)
+    Dim first As Double = rng.Randf()
+    Dim second As Double = rng.Randf()
+    Check("NewRNG/reproducible-independent-stream", Near(other.Randf(), first) And Near(other.Randf(), second))
+    Check("NewRNG/seeded-samples-vary", first >= 0 And first < 1 And second >= 0 And second < 1 And Not Near(first, second))
+    Check("NewRNG/equal-integer-bounds", rng.RandiRange(7, 7) = 7)
+    Dim boundsOK As Boolean = True
+    Dim i As Integer
+    For i = 1 To 64
+        Dim r As Integer = rng.RandiRange(-2, 3)
+        Dim f As Double = rng.RandfRange(-1, 2)
+        If r < -2 Or r > 3 Or f < -1 Or f > 2 Then boundsOK = False
+    Next
+    Check("NewRNG/bounded-samples", boundsOK)
+    Dim unseeded As Variant = NewRNG()
+    Dim u As Double = unseeded.Randf()
+    Check("NewRNG/default-stream-range", u >= 0 And u < 1)
+
+    Dim noise As Variant = NewNoise(1337)
+    Dim same As Variant = NewNoise(1337)
+    Dim different As Variant = NewNoise(7331)
+    Check("NewNoise/seed", noise.seed = 1337 And different.seed = 7331)
+    noise.frequency = 0.05
+    same.frequency = 0.05
+    different.frequency = 0.05
+    Dim sample2 As Double = noise.GetNoise2D(12, 34)
+    Dim sample3 As Double = noise.GetNoise3D(12, 34, 56)
+    Check("NewNoise/sample-ranges", sample2 >= -1 And sample2 <= 1 And sample3 >= -1 And sample3 <= 1)
+    Check("NewNoise/same-seed", Near(sample2, same.GetNoise2D(12, 34)) And Near(sample3, same.GetNoise3D(12, 34, 56)))
+    Check("NewNoise/different-seed", Not Near(sample2, different.GetNoise2D(12, 34)))
+    Dim defaultNoise As Variant = NewNoise()
+    Check("NewNoise/default-sample-range", defaultNoise.GetNoise2D(12, 34) >= -1 And defaultNoise.GetNoise2D(12, 34) <= 1)
+
+    Dim curve As Variant = NewCurve()
+    curve.AddPoint(Vector2(0, 0))
+    curve.AddPoint(Vector2(1, 1))
+    Check("NewCurve/endpoints", Near(curve.Sample(0), 0) And Near(curve.Sample(1), 1))
+    Check("NewCurve/zero-tangent-quarter", Near(curve.Sample(0.25), 0.15625))
+    Check("NewCurve/zero-tangent-midpoint", Near(curve.Sample(0.5), 0.5))
+End Sub
+
+Sub _Ready()
+    TestScalars()
+    TestConstructors()
+    TestSlerp()
+    TestColors()
+    TestGenerators()
+    Print "TEST_COMPLETE"
+End Sub

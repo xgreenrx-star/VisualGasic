@@ -1,0 +1,150 @@
+' MAX_FRAMES: 10
+Option Explicit
+Inherits Node
+
+Dim log As String
+Dim moduleRef As Resource1
+
+Class Resource1
+    Dim tag As String
+
+    Sub Class_Initialize(Optional ByVal t As String = "r")
+        tag = t
+    End Sub
+
+    Sub Dispose()
+        log = log & "[" & tag & "]"
+    End Sub
+End Class
+
+Class Closer
+    Sub Close()
+        log = log & "closed"
+    End Sub
+End Class
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Class Holder
+    Dim child As Resource1
+
+    Function ClearsChild() As Boolean
+        child = New Resource1
+        child = Nothing
+        Return child Is Nothing
+    End Function
+End Class
+
+Function ClearsParameter(p As Resource1) As Boolean
+    p = Nothing
+    Return p Is Nothing
+End Function
+
+Sub LeaveEarly()
+    Using r As New Resource1("early")
+        Exit Sub
+    End Using
+End Sub
+
+Function ReturnValue() As String
+    Using r As New Resource1("return")
+        Return r.tag
+    End Using
+    Return "fell through"
+End Function
+
+Sub _Ready()
+    log = ""
+    Using r = New Resource1("a")
+        log = log & "body"
+    End Using
+    Check("Using/disposes-after-body", log = "body[a]")
+
+    log = ""
+    Dim caught As Boolean = False
+    Try
+        Using r2 As New Resource1("err")
+            Err.Raise 5, "test", "boom"
+            log = log & "unreached"
+        End Using
+    Catch ex
+        caught = (Err.Number = 5)
+    End Try
+    Check("Using/disposes-on-error-and-propagates", caught And log = "[err]")
+
+    log = ""
+    LeaveEarly()
+    Check("Using/disposes-on-exit-sub", log = "[early]")
+
+    log = ""
+    Dim got As String = ReturnValue()
+    Check("Using/disposes-on-return", got = "return" And log = "[return]")
+
+    log = ""
+    Dim i As Integer
+    For i = 1 To 3
+        Using loopRes As New Resource1("loop")
+            If i = 2 Then Exit For
+        End Using
+    Next
+    Check("Using/disposes-each-iteration-and-on-exit-for", log = "[loop][loop]" And i = 2)
+
+    log = ""
+    Using first As New Resource1("1"), second As New Resource1("2")
+        Using third As New Resource1("3")
+            log = log & "in"
+        End Using
+    End Using
+    Check("Using/releases-in-reverse-order", log = "in[3][2][1]")
+
+    log = ""
+    Dim existing As Resource1 = New Resource1("kept")
+    Using existing
+        log = log & existing.tag
+    End Using
+    Check("Using/existing-variable-disposed-and-released", log = "kept[kept]" And existing Is Nothing)
+
+    log = ""
+    Using c As New Closer
+    End Using
+    Check("Using/falls-back-to-close", log = "closed")
+
+    Dim handle As Object
+    Using f = FileAccess.open("user://using.txt", FileAccess.WRITE)
+        f.store_string("saved")
+        handle = f
+    End Using
+    Check("Using/closes-file", Not handle.is_open() And FileAccess.get_file_as_string("user://using.txt") = "saved")
+
+    Dim kid As Object
+    Using n = Node.new()
+        Me.add_child(n)
+        kid = n
+    End Using
+    Check("Using/queue-frees-node", kid.is_queued_for_deletion())
+
+    Dim ran As Boolean = False
+    Using nothingRes = Nothing
+        ran = True
+    End Using
+    Check("Using/nothing-resource-is-allowed", ran)
+    log = ""
+    Using data = New Resource1("kw")
+        log = log & data.tag
+    End Using
+    Check("Using/keyword-named-resource", log = "kw[kw]")
+
+    moduleRef = New Resource1
+    moduleRef = Nothing
+    Dim holder As New Holder
+    Check("Nothing/clears-module-class-reference", moduleRef Is Nothing)
+    Check("Nothing/clears-member-class-reference", holder.ClearsChild())
+    Check("Nothing/clears-parameter-class-reference", ClearsParameter(New Resource1))
+    Print "TEST_COMPLETE"
+End Sub

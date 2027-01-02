@@ -1,0 +1,29 @@
+Extends Node2D
+Option Explicit
+
+Dim entered As Boolean
+
+Sub Check(label As String, passed As Boolean)
+	If passed Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Screen.FullScreen True
+End Sub
+
+Sub VerifyRendered(image As Object, phase As Integer)
+	If phase = 0 Then
+		entered = Screen.IsFullScreen
+	Else
+		Check("Screen.FullScreen/enter-and-leave", entered And Not Screen.IsFullScreen())
+		Print "TEST_COMPLETE"
+	End If
+End Sub
+
+Sub Advance()
+	Screen.FullScreen False
+End Sub

@@ -843,13 +843,15 @@ struct TryStatement : public Statement {
 
 struct RaiseStatement : public Statement {
     ExpressionNode* code;
+    ExpressionNode* source;
     ExpressionNode* msg;
     // Backwards-compatible aliases used in other code: `error_code` and `message`.
     ExpressionNode*& error_code;
     ExpressionNode*& message;
-    RaiseStatement() : Statement(STMT_RAISE), error_code(code), message(msg) { code=nullptr; msg=nullptr; } 
+    RaiseStatement() : Statement(STMT_RAISE), error_code(code), message(msg) { code=nullptr; source=nullptr; msg=nullptr; }
     virtual ~RaiseStatement() {
         if(code) delete code;
+        if(source) delete source;
         if(msg) delete msg;
     }
 };
@@ -959,8 +961,9 @@ struct ModuleNode {
         for(int i=0; i<class_defs.size(); i++) if(class_defs[i]) delete class_defs[i];
         for(int i=0; i<interfaces.size(); i++) if(interfaces[i]) delete interfaces[i];
         for(int i=0; i<ffi_declares.size(); i++) if(ffi_declares[i]) delete ffi_declares[i];
-        // Note: properties are managed separately to avoid incomplete type issues with forward declaration
+        delete_properties();
     }
+    void delete_properties();
 };
 
 // === MULTITASKING AST STRUCTURES ===
@@ -1210,6 +1213,10 @@ struct PropertyDefinition : public ASTNode {
         for (Statement* s : body) { if(s) delete s; }
     }
 };
+
+inline void ModuleNode::delete_properties() {
+    for (int i = 0; i < properties.size(); i++) if (properties[i]) delete properties[i];
+}
 
 struct ClassDefinition : public ASTNode {
     String name;

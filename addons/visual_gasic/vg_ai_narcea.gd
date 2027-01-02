@@ -550,18 +550,15 @@ TRY / CATCH / FINALLY / THROW — structured exception handling
 
 ASYNC / AWAIT — asynchronous programming
   Async Sub LoadData()
-      Dim text As String = Await ReadFileAsync("res://data.txt")
-      ParseData(text)
+      Await GetTree().create_timer(1.0).timeout
+      Print "Loaded"
   End Sub
 
-  Async Function FetchScore() As Integer
-      Dim json As String = Await Http.Get("https://api.example.com/score")
-      FetchScore = Val(json)
-  End Function
+  Await is a statement and does not return a value. Await a task, then read its Result.
 
-USING — NOT PARSED
-  Do not emit Using … End Using. The parser does not accept it.
-  Close the resource yourself, or clean up in Try / Finally.
+USING
+  Using f = FileAccess.open(path, FileAccess.WRITE) … End Using releases f on every exit path.
+  It calls Dispose, else Close; a Node with neither is queue_freed. The variable becomes Nothing.
 
 CONTINUE — loop early-continue (VB6 lacked this)
   For i = 0 To 99
@@ -1022,8 +1019,6 @@ An interface declared in another file is only checked for the InterfaceName_ pre
 Module-level Implements IFoo uses the same rules against module Subs.
 
 Do not emit these — they are not the VG runtime:
-  * Using … End Using (not parsed; use Close or Try/Finally)
-  * ConnectSignal / DisconnectSignal (use Connect / Disconnect)
   * DataFile or LoadData as global function calls (they are statements)
 
   ' Instantiation and ArrayList collection pattern:
@@ -1681,7 +1676,7 @@ const SLIM_KNOWLEDGE := """
   dropdown lists only the open file. Included dropdown lists imported modules; pick a module, then
   the procedure, to open it. Ctrl+Click / Go To Definition on the Call name opens that file.
 - 5.4.0-beta2: Buffer type, Let block scope, Narcea Tier A/B, 916/916 tests; still 12/12 compute + 9/9 draw vs GDScript from beta1.
-- Interface … End Interface is signatures only. Same-file Implements matches Method, Interface_Method, or Implements IFace.Method. Do not emit Using … End Using (not parsed); use Close or Try/Finally. Connect/Disconnect, not ConnectSignal.
+- Interface … End Interface is signatures only. Same-file Implements matches Method, Interface_Method, or Implements IFace.Method. Using … End Using releases resources (Dispose/Close). Prefer Connect/Disconnect.
 - Python bridge: PyBridgeFacade + opt-in typed msgpack (`vg/python/use_typed_protocol`) for int args.
 - Causal chain: Code Navigator **Show Causal Chain** — static event→Sub→Call audit after AI edits.
 - Live debug capture: Project Settings `vg/narcea/live_debug_capture` + Vibe Code per-run checkbox;

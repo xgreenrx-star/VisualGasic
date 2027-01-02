@@ -1,0 +1,131 @@
+Attribute VB_Name = "TestConversionContracts"
+
+Sub Check(label As String, passed As Boolean)
+	If passed Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function RuntimeText(value As String) As String
+	RuntimeText = value
+End Function
+
+Function AsBoolean(value As Boolean) As Variant
+	AsBoolean = value
+End Function
+
+Function AsLong(value As Long) As Variant
+	AsLong = value
+End Function
+
+Sub CheckInvalidConversions()
+	Dim text As String = RuntimeText("42 cats")
+	Dim result As Variant
+	Dim caught As Boolean = False
+	Try
+		result = CInt(text)
+	Catch ex
+		caught = ex.Number = 13
+	End Try
+	Check("CInt/invalid-text", caught)
+	caught = False
+	Try
+		result = CLng(text)
+	Catch ex
+		caught = ex.Number = 13
+	End Try
+	Check("CLng/invalid-text", caught)
+	caught = False
+	Try
+		result = CDbl(text)
+	Catch ex
+		caught = ex.Number = 13
+	End Try
+	Check("CDbl/invalid-text", caught)
+	caught = False
+	Try
+		result = CSng(text)
+	Catch ex
+		caught = ex.Number = 13
+	End Try
+	Check("CSng/invalid-text", caught)
+	caught = False
+	Try
+		result = CDbl("42 cats")
+	Catch ex
+		caught = ex.Number = 13
+	End Try
+	Check("CDbl/invalid-literal-not-folded", caught)
+	caught = False
+	Try
+		result = CInt(2147483648)
+	Catch ex
+		caught = ex.Number = 6
+	End Try
+	Check("CInt/overflow-literal-not-folded", caught)
+	caught = False
+	Try
+		result = CLng(RuntimeText("9223372036854775808"))
+	Catch ex
+		caught = ex.Number = 6
+	End Try
+	Check("CLng/decimal-overflow", caught)
+End Sub
+
+Sub _Ready()
+	Dim text As String = RuntimeText(" &h2a cats")
+	Dim result As Variant = Val(text)
+	Check("Val/radix-prefix-runtime-text", result = 42 And TypeName(result) = "Double")
+	Check("Val/decimal-prefix-literal", Val("42 cats") = 42)
+	Check("Val/signed-exponent-prefix", Val("-2.5e-2 ms") = -0.025)
+	Check("Val/invalid-prefix", Val("cats 42") = 0 And Val("") = 0)
+
+	text = RuntimeText(" FaLsE ")
+	result = CBool(text)
+	Check("CBool/text-value-and-type", result = False And TypeName(result) = "Boolean")
+	Check("CBool/zero-forms", Not CBool("") And Not CBool("NO") And Not CBool("&H0"))
+	Check("CBool/nonzero-forms", CBool("Yes") And CBool("&H1") And CBool(-2))
+	Dim flag As Boolean = text
+	Check("CBool/typed-initializer", flag = False And TypeName(flag) = "Boolean")
+	flag = "yes"
+	flag = text
+	Check("CBool/typed-assignment", flag = False And TypeName(flag) = "Boolean")
+	result = AsBoolean(text)
+	Check("CBool/typed-parameter", result = False And TypeName(result) = "Boolean")
+
+	text = RuntimeText("&H2A")
+	result = CInt(text)
+	Check("CInt/radix-value-and-type", result = 42 And TypeName(result) = "Integer")
+	Check("CInt/half-even", CInt(2.5) = 2 And CInt(3.5) = 4 And CInt(-2.5) = -2 And CInt(-3.5) = -4)
+	Check("CInt/decimal-text", CInt("3.5") = 4)
+	Check("CInt/int32-boundaries", CInt("2147483647") = 2147483647 And CInt("-2147483648") = -2147483648)
+	text = RuntimeText("9007199254740993")
+	result = CLng(text)
+	Check("CLng/exact-integer-string", CStr(result) = "9007199254740993" And TypeName(result) = "Integer")
+	Check("CLng/exact-integer-literal", CStr(CLng(9007199254740993)) = "9007199254740993")
+	Check("CLng/signed-limits", CStr(CLng("-9223372036854775808")) = "-9223372036854775808" And CStr(CLng("+9223372036854775807")) = "9223372036854775807")
+	Check("CLng/half-even", CLng("2.5") = 2 And CLng("-3.5") = -4)
+	result = AsLong(text)
+	Check("CLng/typed-parameter", CStr(result) = "9007199254740993")
+	Check("CLngLng/alias", CStr(CLngLng(text)) = "9007199254740993")
+
+	text = RuntimeText("&O52")
+	result = CDbl(text)
+	Check("CDbl/radix-value-and-type", result = 42 And TypeName(result) = "Double")
+	Check("CDbl/boolean-and-exponent", CDbl(True) = 1 And CDbl(False) = 0 And CDbl("1.25e2") = 125)
+	result = CSng(RuntimeText("16777217"))
+	Check("CSng/rounds-to-single-precision", result = 16777216 And TypeName(result) = "Double")
+	Check("CSng/radix-text", CSng("&B101010") = 42)
+	Check("CByte/clamps", CByte(-1) = 0 And CByte(0) = 0 And CByte(255) = 255 And CByte(256) = 255)
+	result = CByte(RuntimeText("&H80"))
+	Check("CByte/radix-value-and-type", result = 128 And TypeName(result) = "Integer")
+	result = CStr(AsLong(42))
+	Check("CStr/integer-value-and-type", result = "42" And TypeName(result) = "String")
+	Check("CStr/booleans", CStr(True) = "True" And CStr(False) = "False")
+	Check("CDate/iso-date", CDate(RuntimeText("1970-01-02")) = 86400)
+	Check("CDate/numeric-seconds", CDate(86400) = 86400)
+	CheckInvalidConversions()
+	Print "TEST_COMPLETE"
+End Sub

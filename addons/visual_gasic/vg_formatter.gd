@@ -66,13 +66,13 @@ class FormatOptions:
 const INDENT_KEYWORDS: Array[String] = [
 	"Sub", "Function", "Property", "Class", "Type", "Enum", "Interface",
 	"If", "ElseIf", "Else", "For", "While", "Do", "Select Case",
-	"Try", "Catch", "Finally", "With", "Whenever"
+	"Try", "Catch", "Finally", "With", "Using", "Whenever"
 ]
 
 const DEDENT_KEYWORDS: Array[String] = [
 	"End Sub", "End Function", "End Property", "End Class", "End Type", "End Enum",
 	"End If", "Next", "Wend", "Loop", "End Select",
-	"End Try", "End With", "End Whenever", "End Class", "End Interface"
+	"End Try", "End With", "End Using", "End Whenever", "End Class", "End Interface"
 ]
 
 const DEDENT_BEFORE_KEYWORDS: Array[String] = [

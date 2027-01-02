@@ -227,6 +227,10 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
             raise_error("Static method cannot access instance variable '" + name + "'");
             return Variant();
         }
+
+        if (!variables.has(name) && find_module_property(name, PropertyDefinition::PROP_GET)) {
+            return call_property_get(name, Array());
+        }
         
         // ── VB6 Intrinsic Constants ──
         if (name.nocasecmp_to("vbCrLf") == 0) return String("\r\n");
@@ -354,6 +358,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
             screen["TwipsPerPixelX"] = 1;
             screen["TwipsPerPixelY"] = 1;
             screen["MousePointer"] = 0;
+            screen["__vg_namespace"] = name; // Screen.Orientation, Screen.DPI, …
             return screen;
         }
         if (name.nocasecmp_to("Err") == 0) {
@@ -624,8 +629,19 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              if (ma->member_name.nocasecmp_to("Count") == 0) return d.size();
              if (ma->member_name.nocasecmp_to("Keys") == 0) return d.keys();
              if (ma->member_name.nocasecmp_to("Items") == 0) return d.values();
+             if (d.has("__vg_namespace") && ma->member_name.nocasecmp_to("Bus") == 0 &&
+                     String(d["__vg_namespace"]).nocasecmp_to("Speaker") == 0) {
+                 return d;
+             }
              if (d.has(ma->member_name)) return d[ma->member_name];
              if (d.has(STRUCT_TYPE_KEY_CSTR)) return record_member_ci(d, ma->member_name);
+             // Property-style namespace reads: GPS.Lat, Screen.Orientation.
+             if (d.has("__vg_namespace")) {
+                 bool ns_handled = false;
+                 const String fn = String(d["__vg_namespace"]).to_lower() + "_" + ma->member_name.to_lower();
+                 Variant ns_ret = VisualGasicBuiltins::call_builtin_expr_evaluated(this, fn, Array(), ns_handled);
+                 if (ns_handled) return ns_ret;
+             }
          }
          
          // Generic Variant Member Access (Object, Vector2, etc.)
@@ -890,11 +906,15 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                   String s = call_args[0]; int st = (int)call_args[1]-1; if(st<0)st=0; 
                   return (call_args.size()==3)?s.substr(st,call_args[2]):s.substr(st);
              }
-             if (func_name == "InStr" && call_args.size() == 2) {
-                 String s1 = call_args[0]; String s2 = call_args[1]; int pos = s1.find(s2);
-                 return (pos == -1) ? 0 : pos + 1;
+             const String builtin_name = func_name.to_lower();
+             if (builtin_name == "instr" || builtin_name == "instrrev" ||
+                 builtin_name == "replace" || builtin_name == "split" || builtin_name == "join" ||
+                 builtin_name == "round" || builtin_name == "rnd" || builtin_name == "randomize" ||
+                 builtin_name == "lbound" || builtin_name == "ubound") {
+                 bool handled = false;
+                 Variant result = VisualGasicBuiltins::call_builtin_expr_evaluated(this, func_name, call_args, handled);
+                 if (handled) return result;
              }
-             if (func_name == "Replace" && call_args.size() == 3) return String(call_args[0]).replace(call_args[1], call_args[2]);
              if (func_name == "UCase" && call_args.size() == 1) return String(call_args[0]).to_upper();
              if (func_name == "LCase" && call_args.size() == 1) return String(call_args[0]).to_lower();
              if (func_name == "Trim" && call_args.size() == 1) return String(call_args[0]).strip_edges();
@@ -926,38 +946,6 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              if (func_name.nocasecmp_to("Array") == 0) {
                  return call_args; 
              }
-             // TwinBasic / Extended String Functions
-             if (func_name == "Split" && call_args.size() >= 2) {
-                 String s = call_args[0];
-                 String delim = call_args[1];
-                 PackedStringArray psa = s.split(delim);
-                 Array ret;
-                 for(int i=0; i<psa.size(); i++) ret.push_back(psa[i]);
-                 return ret;
-             }
-             if (func_name == "Join" && call_args.size() >= 1) {
-                 Variant source = call_args[0];
-                 String delim = (call_args.size() >= 2) ? (String)call_args[1] : " ";
-                 if (source.get_type() == Variant::ARRAY) {
-                     Array arr = source;
-                     String res = "";
-                     for(int i=0; i<arr.size(); i++) {
-                         if(i>0) res += delim;
-                         res += String(arr[i]);
-                     }
-                     return res;
-                 }
-                 else if (source.get_type() == Variant::PACKED_STRING_ARRAY) {
-                     PackedStringArray psa = source;
-                     String res = "";
-                     for(int i=0; i<psa.size(); i++) {
-                         if(i>0) res += delim;
-                         res += psa[i];
-                     }
-                     return res;
-                 }
-                 return "";
-             }
              if (func_name == "Asc" && call_args.size() == 1) {
                  return VGStringBytes::to_byte(String(call_args[0]));
              }
@@ -975,21 +963,9 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
                  return UtilityFunctions::weakref(call_args[0]);
              }
              
-             // Array Helpers
-             if (func_name == "UBound" && call_args.size() >= 1) {
-                 Variant v = call_args[0];
-                 if (v.get_type() == Variant::ARRAY) return ((Array)v).size() - 1;
-                 if (v.get_type() == Variant::PACKED_STRING_ARRAY) return ((PackedStringArray)v).size() - 1;
-                 return -1; 
-             }
-             if (func_name == "LBound" && call_args.size() >= 1) {
-                 return 0; // Always 0 base
-             }
-
              // Math Helpers
              if (func_name == "Int" && call_args.size() == 1) return floor((double)call_args[0]);
              if (func_name == "Abs" && call_args.size() == 1) return abs((double)call_args[0]);
-             if (func_name == "Rnd" && (call_args.size() == 0 || call_args.size() == 1)) return UtilityFunctions::randf();
              if (func_name.nocasecmp_to("Min") == 0 && call_args.size() == 2) { double a = (double)call_args[0]; double b = (double)call_args[1]; return a < b ? a : b; }
              if (func_name.nocasecmp_to("Max") == 0 && call_args.size() == 2) { double a = (double)call_args[0]; double b = (double)call_args[1]; return a > b ? a : b; }
              
@@ -1279,7 +1255,7 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              return Vector2(call_args[0], call_args[1]);
         }
         // Handle all Godot type constructors (Vector2i, Rect2i, Vector3i, Color, etc.)
-        if (is_godot_type_constructor(call->method_name)) {
+        if (!call->base_object && is_godot_type_constructor(call->method_name)) {
             if (call->method_name.nocasecmp_to("Vector2i") == 0 || call->method_name.nocasecmp_to("Vector2") == 0) {
                 UtilityFunctions::print("[EXPR_CALL_HANDLER] Constructing: " + call->method_name + " with " + String::num_int64(call_args.size()) + " args");
             }
@@ -1372,6 +1348,13 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
 				if (try_call_enum_method(var_name, call->method_name, call_args, enum_ret)) {
 					return enum_ret;
 				}
+            }
+
+            {
+                Variant base_ret;
+                if (try_call_base_method(call->base_object, call->method_name, call_args, base_ret)) {
+                    return base_ret;
+                }
             }
 
             Variant base = evaluate_expression(call->base_object);
@@ -1756,22 +1739,13 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              Variant::Type t = call_args[0].get_type();
              return t == Variant::ARRAY || (t >= Variant::PACKED_BYTE_ARRAY && t <= Variant::PACKED_COLOR_ARRAY);
         }
-        if (call->method_name.nocasecmp_to("Round") == 0 && call_args.size() >= 1) {
-             double val = (double)call_args[0];
-             if (call_args.size() > 1) {
-                 int digits = (int)call_args[1];
-                 double step = pow(10.0, -digits);
-                 return Math::snapped(val, step);
-             }
-             return round(val);
-        }
         if (call->method_name.nocasecmp_to("RandRange") == 0 && call_args.size() == 2) {
              float min = (float)call_args[0];
              float max = (float)call_args[1];
              return min + UtilityFunctions::randf() * (max - min);
         }
         if (call->method_name.nocasecmp_to("CInt") == 0 && call_args.size() == 1) return VisualGasicBuiltins::builtin_cint(call_args[0], this);
-        if (call->method_name.nocasecmp_to("CDbl") == 0 && call_args.size() == 1) return vb_to_double(call_args[0]);
+        if (call->method_name.nocasecmp_to("CDbl") == 0 && call_args.size() == 1) return VisualGasicBuiltins::builtin_cdbl(call_args[0], this);
         if (call->method_name.nocasecmp_to("CBool") == 0 && call_args.size() == 1) return vb_to_bool(call_args[0]);
 
         // --- GAP FILLERS ---
@@ -1879,7 +1853,6 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              return 0;
         }
         if (call->method_name == "Int" && call_args.size() == 1) return UtilityFunctions::floor(call_args[0]); // Int usually floors
-        if (call->method_name == "Rnd") return UtilityFunctions::randf(); // 0..1
         if (call->method_name.nocasecmp_to("Min") == 0 && call_args.size() == 2) { double a = (double)call_args[0]; double b = (double)call_args[1]; return a < b ? a : b; }
         if (call->method_name.nocasecmp_to("Max") == 0 && call_args.size() == 2) { double a = (double)call_args[0]; double b = (double)call_args[1]; return a > b ? a : b; }
         
@@ -1903,10 +1876,6 @@ Variant VisualGasicInstance::evaluate_expression(ExpressionNode* expr) {
              }
              raise_error("Too many files open");
              return 0;
-        }
-        if (call->method_name == "Randomize") {
-            UtilityFunctions::randomize();
-            return Variant();
         }
 
         // Date and Time Library

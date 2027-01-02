@@ -1,0 +1,37 @@
+' MAX_FRAMES: 5
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub _Ready()
+    Dim reached As Boolean = False
+    Vibrate 10
+    Vibrate 10, 0.5
+    reached = True
+    Check("Vibrate/desktop-no-op", reached)
+
+    Screen.KeepOn True
+    Dim kept As Boolean = DisplayServer.screen_is_kept_on()
+    Screen.KeepOn False
+    Dim ok As Boolean = Not DisplayServer.screen_is_kept_on()
+    If DisplayServer.get_name() <> "headless" Then ok = ok And kept
+    Check("Screen.KeepOn/toggles-display-server", ok)
+
+    Steps.Reset()
+    Check("Steps.Reset/desktop-no-op-keeps-zero", Steps.Total = 0 And Steps.Today() = 0)
+
+    Permission.Request "camera"
+    Check("Permission.Request/desktop-keeps-granted", Permission.Has("camera"))
+
+    Dim orientation As String = Screen.Orientation
+    Check("Screen.Orientation/bare-property-read", orientation = Screen.Orientation() And Len(orientation) > 0)
+    Check("GPS.Lat/bare-property-read", TypeName(GPS.Lat) = TypeName(GPS.Lat()))
+    Print "TEST_COMPLETE"
+End Sub

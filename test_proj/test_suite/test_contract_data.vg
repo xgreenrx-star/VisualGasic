@@ -1,0 +1,510 @@
+' MAX_FRAMES: 5
+' Section helpers use the documented legacy current-pointer signatures.
+Extends Node2D
+Attribute VB_Name = "TestDataContracts"
+
+Dim spriteRaw As Variant
+Dim drew As Boolean = False
+Dim pathCalls As Integer = 0
+
+Sub Check(label As String, passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub CheckValue(label As String, actual As Variant, expected As Variant)
+    If actual = expected Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label & ": expected " & CStr(expected) & ", got " & CStr(actual)
+    End If
+End Sub
+
+Sub CheckArray(label As String, actual As Variant, expected As Variant)
+    Dim passed As Boolean = TypeName(actual) = "Array"
+    Dim i As Integer
+    If passed Then
+        passed = UBound(actual) = UBound(expected)
+        If passed Then
+            For i = 0 To UBound(expected)
+                If expected(i) Is Nothing Then
+                    If Not (actual(i) Is Nothing) Then passed = False
+                Else
+                    If actual(i) <> expected(i) Then passed = False
+                End If
+            Next
+        End If
+    End If
+    Check(label, passed)
+End Sub
+
+Function HasLabel(labels As Variant, wanted As String) As Boolean
+    Dim i As Integer
+    HasLabel = False
+    For i = 0 To UBound(labels)
+        If labels(i) = wanted Then HasLabel = True
+    Next
+End Function
+
+Function RuntimeText(value As String) As String
+    RuntimeText = value
+End Function
+
+Function LoadData() As Integer
+    LoadData = 314
+End Function
+
+Function RuntimeDataPath() As String
+    pathCalls = pathCalls + 1
+    RuntimeDataPath = "res://test_data/command_contract_data.csv"
+End Function
+
+Function ExpectedTape() As Variant
+    ExpectedTape = Array(10, 20, 30, -7, 0, 42, 2.5, "alpha", "comma,inside", "", "quote ""inside""", 1, Nothing, 3, "tail", Nothing, 99, "1280", "2.5", "True", "False", 91, 17, "local", -8, 2.5, "comma,field", "quoted ""word""", 41, 2, 2, 0, 0, 0, 1, 2, 0, 8, 8, 1, "LINE", 0, 0, 7, 7, 255, 255, 255, 255, 1, "RECT", 1, 2, 6, 7, 10, 20, 30, 255, 0, "POLYLINE", 3, 0, 0, 4, 7, 7, 0, 40, 50, 60, 255, 2, 88, 99)
+End Function
+
+Sub CheckInlineAndRead()
+    CheckValue("DataCount/initial-tape-excludes-binary-grid", DataCount(), 75)
+    CheckValue("DataPointer/initial-zero", DataPointer(), 0)
+    CheckValue("DataRemain/initial-whole-tape", DataRemain(), 75)
+    CheckValue("DataCount/numbers-section", DataCount("Numbers"), 4)
+    CheckValue("DataCount/case-insensitive-runtime-label", DataCount(RuntimeText("wOrDs")), 4)
+    CheckValue("DataCount/sparse-slots-count", DataCount("Sparse"), 6)
+    CheckValue("DataCount/final-section", DataCount("Tail"), 2)
+
+    Dim a As Variant
+    Dim b As Variant
+    Dim c As Variant
+    Read a, b, c
+    CheckArray("Data/preamble-literal-values", Array(a, b, c), Array(10, 20, 30))
+    CheckArray("Read/multiple-targets-in-order", Array(a, b, c), Array(10, 20, 30))
+    CheckValue("DataPointer/after-multiple-read", DataPointer(), 3)
+    CheckValue("DataRemain/after-multiple-read", DataRemain(), 72)
+    Read a
+    CheckValue("Read/continues-across-section-boundary", a, -7)
+    CheckValue("DataPointer/after-next-read", DataPointer(), 4)
+    CheckArray("Data/numeric-literals", DataToArray("Numbers"), Array(-7, 0, 42, 2.5))
+    CheckArray("Data/quoted-comma-empty-and-escaped-quote", DataToArray("Words"), Array("alpha", "comma,inside", "", "quote ""inside"""))
+    CheckArray("Data/empty-slots-are-nothing", DataToArray("Sparse"), Array(1, Nothing, 3, "tail", Nothing, 99))
+
+    Restore Sparse
+    Dim d As Variant
+    Dim e As Variant
+    Dim f As Variant
+    Read a, b, c, d, e, f
+    CheckArray("Read/sparse-values-and-nothing", Array(a, b, c, d, e, f), Array(1, Nothing, 3, "tail", Nothing, 99))
+    CheckValue("DataPointer/after-sparse-read", DataPointer(), 17)
+
+    Restore TypedValues
+    Read a As Integer
+    Check("Read/typed-integer-value-and-type", a = 1280 And TypeName(a) = "Integer")
+    Read b As Double
+    Check("Read/typed-double-value-and-type", b = 2.5 And TypeName(b) = "Double")
+    Read c As Boolean
+    Check("Read/typed-true-value-and-type", c = True And TypeName(c) = "Boolean")
+    Read d As Boolean
+    Check("Read/typed-false-value-and-type", d = False And TypeName(d) = "Boolean")
+    Read e As String
+    Check("Read/typed-string-value-and-type", e = "91" And TypeName(e) = "String")
+    CheckValue("DataPointer/typed-read-advances-once-per-target", DataPointer(), 22)
+End Sub
+
+Sub CheckRestoreAndSections()
+    Restore
+    CheckValue("Restore/no-argument-rewinds", DataPointer(), 0)
+    CheckValue("DataSectionName/unlabeled-preamble", DataSectionName(), "")
+    CheckValue("DataSectionCount/preamble-item-count", DataSectionCount(), 3)
+    CheckValue("DataSectionRemain/preamble-unread-count", DataSectionRemain(), 3)
+    Dim value As Variant
+    Read value
+    CheckValue("Restore/rewound-read-value", value, 10)
+    CheckValue("DataSectionRemain/preamble-partially-consumed", DataSectionRemain(), 2)
+
+    Restore nUmBeRs
+    CheckValue("Restore/bare-label-case-insensitive", DataPointer(), 3)
+    CheckValue("DataSectionName/at-label-start", DataSectionName(), "numbers")
+    CheckValue("DataSectionCount/current-section-not-label-count", DataSectionCount(), 4)
+    CheckValue("DataSectionRemain/at-label-start", DataSectionRemain(), 4)
+    Read value
+    CheckValue("DataSectionCount/unchanged-by-read", DataSectionCount(), 4)
+    CheckValue("DataSectionRemain/partially-consumed", DataSectionRemain(), 3)
+    SetDataPointer 6
+    CheckValue("DataSectionRemain/last-item-unread", DataSectionRemain(), 1)
+    Read value
+    CheckValue("Read/last-item-before-next-label", value, 2.5)
+    CheckValue("DataSectionName/exact-next-boundary", DataSectionName(), "words")
+    CheckValue("DataSectionRemain/next-section-full-count", DataSectionRemain(), 4)
+
+    Restore "WORDS"
+    CheckValue("Restore/string-literal-label", DataPointer(), 7)
+    Restore "Typed" & RuntimeText("Values")
+    CheckValue("Restore/runtime-concatenated-label", DataPointer(), 17)
+    Dim Numbers As String = "Words"
+    Restore Numbers
+    CheckValue("Restore/bare-label-wins-over-variable", DataPointer(), 3)
+    Read value
+    CheckValue("Restore/bare-label-read-value", value, -7)
+    Restore Tail
+    CheckValue("DataSectionName/final-section", DataSectionName(), "tail")
+    CheckValue("DataSectionCount/final-section-item-count", DataSectionCount(), 2)
+    SetDataPointer 75
+    CheckValue("DataSectionRemain/end-of-tape-zero", DataSectionRemain(), 0)
+
+    Dim labels As Variant = DataLabels()
+    Check("DataLabels/exact-label-count", TypeName(labels) = "Array" And UBound(labels) = 8)
+    Check("DataLabels/lowercase-names-including-binary", HasLabel(labels, "numbers") And HasLabel(labels, "words") And HasLabel(labels, "sparse") And HasLabel(labels, "typedvalues") And HasLabel(labels, "csvvalues") And HasLabel(labels, "binarygrid") And HasLabel(labels, "tinysprite") And HasLabel(labels, "arrowvector") And HasLabel(labels, "tail"))
+    CheckValue("DataLabels/does-not-move-pointer", DataPointer(), 75)
+End Sub
+
+Sub CheckPointersAndArrays()
+    SetDataPointer -5
+    CheckValue("SetDataPointer/negative-clamped-to-zero", DataPointer(), 0)
+    SetDataPointer 99999
+    CheckValue("SetDataPointer/high-clamped-to-count", DataPointer(), 75)
+    CheckValue("DataRemain/end-of-tape-zero", DataRemain(), 0)
+    SetDataPointer 4
+    CheckValue("SetDataPointer/absolute-position", DataPointer(), 4)
+    Dim value As Variant
+    Read value
+    CheckValue("SetDataPointer/next-read-uses-position", value, 0)
+    CheckValue("DataPointer/read-after-explicit-position", DataPointer(), 5)
+    CheckValue("PeekData/absolute-first", PeekData(0), 10)
+    CheckValue("PeekData/absolute-last", PeekData(74), 99)
+    CheckValue("PeekData/absolute-across-sections", PeekData(7), "alpha")
+    CheckValue("PeekData/label-offset-zero", PeekData("Numbers", 0), -7)
+    CheckValue("PeekData/runtime-label-and-offset", PeekData(RuntimeText("wOrDs"), 1), "comma,inside")
+    value = PeekData("Sparse", 1)
+    Check("PeekData/sparse-slot-nothing", value Is Nothing)
+    CheckValue("PeekData/label-last-offset", PeekData("Words", 3), "quote ""inside""")
+    CheckValue("PeekData/does-not-advance-pointer", DataPointer(), 5)
+
+    Dim all As Variant = DataToArray()
+    CheckArray("DataToArray/whole-tape-all-literal-values", all, ExpectedTape())
+    Check("DataToArray/whole-tape-zero-based-bounds", LBound(all) = 0 And UBound(all) = 74)
+    Check("DataToArray/whole-tape-exact-endpoints", all(0) = 10 And all(74) = 99)
+    CheckValue("DataToArray/whole-tape-does-not-move-pointer", DataPointer(), 5)
+    CheckArray("DataToArray/labeled-section-exact-values", DataToArray("Numbers"), Array(-7, 0, 42, 2.5))
+    CheckArray("DataToArray/runtime-case-insensitive-label", DataToArray(RuntimeText("wOrDs")), Array("alpha", "comma,inside", "", "quote ""inside"""))
+    CheckArray("DataToArray/sparse-section-preserves-nothing", DataToArray("Sparse"), Array(1, Nothing, 3, "tail", Nothing, 99))
+    CheckValue("DataToArray/labeled-section-does-not-move-pointer", DataPointer(), 5)
+    CheckArray("DataToArray/count-crosses-section-boundary", DataToArray(4), Array(42, 2.5, "alpha", "comma,inside"))
+    CheckValue("DataToArray/count-does-not-move-pointer", DataPointer(), 5)
+    CheckArray("DataToArray/zero-count-empty", DataToArray(0), Array())
+    SetDataPointer 74
+    CheckArray("DataToArray/count-clamped-to-remaining", DataToArray(5), Array(99))
+    CheckValue("DataToArray/clamped-count-preserves-pointer", DataPointer(), 74)
+    SetDataPointer 75
+    CheckArray("DataToArray/count-at-end-empty", DataToArray(1), Array())
+    CheckArray("DataToArray/no-argument-still-whole-tape-at-end", DataToArray(), ExpectedTape())
+    Dim snapshot As Variant = DataToArray("Numbers")
+    snapshot(0) = 999
+    CheckValue("DataToArray/snapshot-mutation-does-not-change-tape", PeekData("Numbers", 0), -7)
+End Sub
+
+Sub CheckFilesAndAssets()
+    Dim csv As Variant = DataToArray("CsvValues")
+    CheckValue("DataFile/csv-section-count", DataCount("CsvValues"), 7)
+    CheckArray("DataFile/csv-exact-values", csv, Array(17, "local", -8, 2.5, "comma,field", "quoted ""word""", 41))
+    CheckValue("DataFile/multiline-csv-all-rows", DataCount("CsvValues"), 7)
+    CheckValue("DataFile/multiline-csv-array-length", UBound(csv) + 1, 7)
+    CheckValue("DataFile/multiline-csv-first-row", PeekData("CsvValues", 2), -8)
+    Restore CsvValues
+    Dim a As Variant
+    Dim b As Variant
+    Dim c As Variant
+    Read a, b, c
+    CheckArray("DataFile/csv-read-on-shared-tape", Array(a, b, c), Array(17, "local", -8))
+    CheckValue("DataFile/csv-read-absolute-pointer", DataPointer(), 25)
+    Read a
+    CheckValue("DataFile/multiline-read-continues-next-row", a, 2.5)
+    SetDataPointer 25
+    CheckValue("DataFile/binary-grid-cell-count", DataCount("BinaryGrid"), 16)
+    CheckValue("PeekData/binary-grid-first-cell", PeekData("BinaryGrid", 0), 0)
+    CheckValue("PeekData/binary-grid-row-boundary", PeekData("BINARYGRID", 4), 4)
+    CheckValue("PeekData/binary-grid-final-cell", PeekData("BinaryGrid", 15), 15)
+    CheckArray("DataToArray/binary-grid-exact-cells", DataToArray("BinaryGrid"), Array(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15))
+    Dim buffer As Object = DataBuffer(RuntimeText("bInArYgRiD"))
+    Check("DataBuffer/binary-buffer-present", Not (buffer Is Nothing))
+    If Not (buffer Is Nothing) Then
+        CheckValue("DataBuffer/exact-payload-size", buffer.Size, 16)
+        Dim bytesMatch As Boolean = True
+        Dim i As Integer
+        For i = 0 To 15
+            If buffer.PeekByte(i) <> i Then bytesMatch = False
+        Next
+        Check("DataBuffer/exact-payload-bytes", bytesMatch)
+    End If
+    CheckValue("DataBuffer/does-not-move-tape-pointer", DataPointer(), 25)
+
+    spriteRaw = DataToArray("TinySprite")
+    CheckArray("Sprite Data/header-and-row-major-pixels", spriteRaw, Array(2, 2, 0, 0, 0, 1, 2, 0))
+    CheckValue("Sprite Data/exact-section-length", DataCount("TinySprite"), 8)
+    Dim vectorRaw As Variant = DataToArray("ArrowVector")
+    CheckArray("Vector Data/all-shapes-and-fields", vectorRaw, Array(8, 8, 1, "LINE", 0, 0, 7, 7, 255, 255, 255, 255, 1, "RECT", 1, 2, 6, 7, 10, 20, 30, 255, 0, "POLYLINE", 3, 0, 0, 4, 7, 7, 0, 40, 50, 60, 255, 2))
+    CheckValue("Vector Data/exact-section-length", DataCount("ArrowVector"), 36)
+    Restore ArrowVector
+    Read a, b, c
+    Read a
+    CheckValue("Vector Data/read-bare-shape-token-as-string", a, "LINE")
+
+    Dim img As Object = SpriteDataToImage(spriteRaw)
+    Check("SpriteDataToImage/image-present", Not (img Is Nothing))
+    If Not (img Is Nothing) Then
+        Check("SpriteDataToImage/exact-dimensions", ImageWidth(img) = 2 And ImageHeight(img) = 2)
+        Dim pixel As Color = GetImagePixel(img, 0, 0)
+        CheckValue("SpriteDataToImage/transparent-key-alpha", pixel.a, 0)
+        pixel = GetImagePixel(img, 1, 0)
+        Check("SpriteDataToImage/nes-index-one-exact-rgba", pixel.r = 0 And pixel.g = 0 And Abs(pixel.b - 252.0 / 255.0) < 0.000001 And pixel.a = 1)
+        pixel = GetImagePixel(img, 0, 1)
+        Check("SpriteDataToImage/row-major-index-two", pixel.r = 0 And pixel.g = 0 And Abs(pixel.b - 188.0 / 255.0) < 0.000001 And pixel.a = 1)
+        pixel = GetImagePixel(img, 1, 1)
+        CheckValue("SpriteDataToImage/final-transparent-pixel", pixel.a, 0)
+    End If
+    img = SpriteDataToImage(Array(1, 1, 0, 1, 1))
+    Dim green As Color = GetImagePixel(img, 0, 0)
+    Check("SpriteDataToImage/gameboy-palette-exact-rgba", Abs(green.r - 48.0 / 255.0) < 0.000001 And Abs(green.g - 98.0 / 255.0) < 0.000001 And Abs(green.b - 48.0 / 255.0) < 0.000001 And green.a = 1)
+    img = SpriteDataToImage(Array(1, 1, 0, 2, 1))
+    green = GetImagePixel(img, 0, 0)
+    Check("SpriteDataToImage/c64-palette-exact-rgba", green.r = 1 And green.g = 1 And green.b = 1 And green.a = 1)
+    img = SpriteDataToImage(Array(1, 1, 0, 3, 1))
+    green = GetImagePixel(img, 0, 0)
+    Check("SpriteDataToImage/cga-palette-exact-rgba", green.r = 0 And green.g = 0 And Abs(green.b - 170.0 / 255.0) < 0.000001 And green.a = 1)
+End Sub
+
+Sub CheckLoadDataVariable()
+    Dim LoadData As String
+    LoadData = "still an identifier"
+    CheckValue("LoadData/variable-assignment-kept", LoadData, "still an identifier")
+End Sub
+
+Sub CheckRuntimeAppend()
+    CheckValue("LoadData/user-procedure-call-kept", LoadData(), 314)
+    CheckLoadDataVariable()
+    SetDataPointer 75
+    Dim caught As Boolean = False
+    Try
+        LoadData "res://test_data/command_contract_data.csv"
+    Catch ex
+        caught = True
+    End Try
+    CheckValue("LoadData/literal-existing-file-no-error", caught, False)
+    CheckValue("LoadData/literal-appended-count", DataCount(), 82)
+    CheckValue("LoadData/literal-preserves-pointer", DataPointer(), 75)
+    CheckValue("LoadData/literal-remaining-count", DataRemain(), 7)
+    CheckArray("LoadData/multiline-csv-all-values", DataToArray(7), Array(17, "local", -8, 2.5, "comma,field", "quoted ""word""", 41))
+    Dim a As Variant
+    Dim b As Variant
+    Dim c As Variant
+    Read a, b, c
+    CheckArray("LoadData/read-starts-at-appended-values", Array(a, b, c), Array(17, "local", -8))
+    CheckValue("LoadData/read-advances-through-append", DataPointer(), 78)
+    Dim path As String = "res://test_data/" & RuntimeText("command_contract_data.csv")
+    caught = False
+    Try
+        LoadData path
+    Catch ex
+        caught = True
+    End Try
+    CheckValue("LoadData/runtime-existing-file-no-error", caught, False)
+    CheckValue("LoadData/repeated-load-appended-count", DataCount(), 89)
+    CheckValue("LoadData/repeated-load-preserves-pointer", DataPointer(), 78)
+    CheckValue("LoadData/repeated-load-first-value", PeekData(82), 17)
+    CheckValue("LoadData/repeated-load-final-value", PeekData(88), 41)
+    LoadData RuntimeDataPath()
+    CheckValue("LoadData/path-expression-evaluated-once", pathCalls, 1)
+    CheckValue("LoadData/function-expression-appended-count", DataCount(), 96)
+    CheckValue("LoadData/function-expression-preserves-pointer", DataPointer(), 78)
+    CheckValue("LoadData/preserves-original-tape-last-value", PeekData(74), 99)
+    CheckValue("LoadData/does-not-add-labels", UBound(DataLabels()) + 1, 9)
+
+    path = "user://vg_contract_data_rows.txt"
+    Dim file As Integer = FreeFile()
+    Open path For Output As #file
+    Print #file, "5,," & vbCrLf & vbCrLf & "' local comment" & vbCrLf & ",8"
+    Close #file
+    LoadData path
+    CheckValue("LoadData/crlf-blank-comments-and-empty-fields-count", DataCount(), 101)
+    CheckValue("LoadData/crlf-preserves-pointer", DataPointer(), 78)
+    SetDataPointer 96
+    CheckArray("LoadData/crlf-leading-and-trailing-empty-values", DataToArray(5), Array(5, Nothing, Nothing, Nothing, 8))
+    SetDataPointer 78
+
+    Open path For Output As #file
+    Close #file
+    LoadData path
+    CheckValue("LoadData/empty-file-does-not-append", DataCount(), 101)
+    CheckValue("LoadData/empty-file-preserves-pointer", DataPointer(), 78)
+
+    Open path For Output As #file
+    Print #file, "101,102"
+    Print #file, """unterminated"
+    Close #file
+    caught = False
+    Try
+        LoadData path
+    Catch ex
+        caught = ex.Number = 5 And InStr(ex.Description, "line 2") > 0
+    End Try
+    Check("LoadData/malformed-second-row-error-five", caught)
+    CheckValue("LoadData/malformed-second-row-no-partial-append", DataCount(), 101)
+    CheckValue("LoadData/malformed-second-row-preserves-pointer", DataPointer(), 78)
+
+    Open path For Output As #file
+    Print #file, "101,102"
+    Print #file, "103 missingcomma"
+    Close #file
+    caught = False
+    Try
+        LoadData path
+    Catch ex
+        caught = ex.Number = 5 And InStr(ex.Description, "line 2") > 0
+    End Try
+    Check("LoadData/unconsumed-row-text-rejected", caught)
+    CheckValue("LoadData/unconsumed-row-text-no-partial-append", DataCount(), 101)
+    Kill path
+
+    caught = False
+    Try
+        LoadData "res://test_data/no_such_data_contract_file.txt"
+    Catch ex
+        caught = ex.Number = 200
+    End Try
+    Check("LoadData/missing-file-error-two-hundred", caught)
+    CheckValue("LoadData/missing-file-does-not-append", DataCount(), 101)
+    CheckValue("LoadData/missing-file-preserves-pointer", DataPointer(), 78)
+    On Error Resume Next
+    LoadData "res://test_data/no_such_data_contract_file.txt"
+    Dim errorNumber As Integer = Err.Number
+    On Error GoTo 0
+    CheckValue("LoadData/resume-next-records-error", errorNumber, 200)
+    CheckValue("LoadData/resume-next-does-not-append", DataCount(), 101)
+    CheckValue("LoadData/resume-next-preserves-pointer", DataPointer(), 78)
+
+    DataFromString "7,," & Chr(10) & "-4,True"
+    CheckValue("DataCount/datafromstring-multirow-shared-parser", DataCount(), 106)
+    CheckValue("DataPointer/datafromstring-shared-parser-preserves-position", DataPointer(), 78)
+    SetDataPointer 101
+    CheckArray("DataToArray/datafromstring-multirow-and-trailing-slots", DataToArray(5), Array(7, Nothing, Nothing, -4, True))
+    caught = False
+    Try
+        DataFromString "111" & Chr(10) & """unterminated"
+    Catch ex
+        caught = ex.Number = 5
+    End Try
+    Check("DataCount/datafromstring-invalid-row-caught", caught)
+    CheckValue("DataCount/datafromstring-invalid-row-no-partial-append", DataCount(), 106)
+    CheckValue("DataPointer/datafromstring-invalid-row-preserves-position", DataPointer(), 101)
+    Restore
+    CheckValue("Restore/after-runtime-append-rewinds-whole-tape", DataPointer(), 0)
+    CheckValue("DataRemain/after-runtime-append-and-rewind", DataRemain(), 106)
+    Read a
+    CheckValue("Read/after-runtime-append-original-first-value", a, 10)
+    SetDataPointer 75
+End Sub
+
+Sub CheckErrors()
+    SetDataPointer 5
+    Dim value As Variant
+    Dim caught As Boolean = False
+    Try
+        Restore "NoSuchDataContractLabel"
+    Catch ex
+        caught = ex.Number = 5
+    End Try
+    Check("Restore/missing-label-error-five", caught)
+    CheckValue("Restore/missing-label-preserves-pointer", DataPointer(), 5)
+    caught = False
+    Try
+        value = PeekData(-1)
+    Catch ex
+        caught = True
+    End Try
+    Check("PeekData/negative-index-rejected", caught)
+    caught = False
+    Try
+        value = PeekData(75)
+    Catch ex
+        caught = True
+    End Try
+    Check("PeekData/index-at-count-rejected", caught)
+    caught = False
+    Try
+        value = PeekData("NoSuchDataContractLabel", 0)
+    Catch ex
+        caught = True
+    End Try
+    Check("PeekData/missing-label-rejected", caught)
+    caught = False
+    Try
+        value = DataToArray("NoSuchDataContractLabel")
+    Catch ex
+        caught = True
+    End Try
+    Check("DataToArray/missing-label-rejected", caught)
+    caught = False
+    Try
+        value = DataBuffer("CsvValues")
+    Catch ex
+        caught = True
+    End Try
+    Check("DataBuffer/text-section-rejected", caught)
+    CheckValue("PeekData/errors-preserve-pointer", DataPointer(), 5)
+    SetDataPointer 75
+    value = "sentinel"
+    caught = False
+    Try
+        Read value
+    Catch ex
+        caught = InStr(ex.Description, "Out of Data") > 0
+    End Try
+    Check("Read/end-of-tape-catchable-error", caught)
+    CheckValue("Read/end-of-tape-preserves-target", value, "sentinel")
+    CheckValue("DataPointer/end-of-tape-error-does-not-advance", DataPointer(), 75)
+End Sub
+
+Sub _Ready()
+    CheckInlineAndRead()
+    CheckRestoreAndSections()
+    CheckPointersAndArrays()
+    CheckFilesAndAssets()
+    CheckErrors()
+    CheckRuntimeAppend()
+    queue_redraw()
+End Sub
+
+Sub _Draw()
+    If drew Then Exit Sub
+    drew = True
+    CheckValue("DrawDataSprite/default-scale-opaque-count", DrawDataSprite(spriteRaw, 0, 0), 2)
+    CheckValue("DrawDataSprite/translated-scaled-opaque-count", DrawDataSprite(spriteRaw, 8, 12, 3), 2)
+    CheckValue("DrawDataSprite/does-not-change-read-pointer", DataPointer(), 75)
+    Print "TEST_COMPLETE"
+End Sub
+
+Data 10, 20, 30
+Numbers:
+Data -7, 0, 42, 2.5
+Words:
+Data "alpha", "comma,inside", "", "quote ""inside"""
+Sparse:
+Data 1,,3,"tail",,99
+TypedValues:
+Data "1280", "2.5", "True", "False", 91
+CsvValues:
+DataFile "res://test_data/command_contract_data.csv"
+BinaryGrid:
+DataFile "res://test_data/sample_map.vgd"
+TinySprite:
+Data 2, 2, 0, 0
+Data 0, 1
+Data 2, 0
+ArrowVector:
+Data 8, 8, 1
+Data LINE, 0, 0, 7, 7, 255, 255, 255, 255, 1
+Data RECT, 1, 2, 6, 7, 10, 20, 30, 255, 0
+Data POLYLINE, 3, 0, 0, 4, 7, 7, 0, 40, 50, 60, 255, 2
+Tail:
+Data 88, 99

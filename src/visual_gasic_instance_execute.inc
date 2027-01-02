@@ -1,6 +1,10 @@
 void VisualGasicInstance::execute_statement(Statement* stmt) {
     if (!stmt) return;
     if (ast_join_pending) return;
+    if (application_ended) {
+        error_state.mode = ErrorState::EXIT_SUB;
+        return;
+    }
 
     // Keep the debugger's line tracker in sync during tree-walk execution.
     // `debug_state.current_line` (read by raise_error() for error messages)
@@ -1268,6 +1272,12 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                      }
                  }
                  
+                {
+                    Variant base_ret;
+                    if (try_call_base_method(s->base_object, s->method_name, call_args, base_ret)) {
+                        break;
+                    }
+                }
                 Variant base = evaluate_expression(s->base_object);
 
                     // Let builtins handle dictionary/object cases first
@@ -1508,8 +1518,9 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
                 }
 
                 if (s->method_name.nocasecmp_to("Randomize") == 0) {
-                    UtilityFunctions::randomize();
-                    break;
+                    bool handled = false;
+                    VisualGasicBuiltins::call_builtin_expr_evaluated(this, s->method_name, call_args, handled);
+                    if (handled) break;
                 }
                 if (s->method_name.nocasecmp_to("Beep") == 0) {
                     if (owner && Object::cast_to<Node>(owner)) {
@@ -2680,15 +2691,22 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
         case STMT_RAISE: {
              RaiseStatement* s = (RaiseStatement*)stmt;
              Variant v_code = evaluate_expression(s->error_code);
+             if (error_state.has_error) break;
+             String source;
+             if (s->source) {
+                 source = String(evaluate_expression(s->source));
+                 if (error_state.has_error) break;
+             }
              int code = 0;
              String msg;
              if (s->message) {
                  code = (int)v_code;
                  msg = (String)evaluate_expression(s->message);
+                 if (error_state.has_error) break;
              } else {
                  vg_exception_from_operand(v_code, msg, code);
              }
-             raise_error(msg, code);
+             raise_error(msg, code, source);
              break;
         }
         case STMT_WHENEVER_SECTION: {
@@ -3026,37 +3044,12 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
         case STMT_LOAD_DATA: {
             LoadDataStatement* s = (LoadDataStatement*)stmt;
             Variant v_val = evaluate_expression(s->path_expression);
-            String content;
-            
+            if (error_state.has_error) break;
             if (s->is_from_string) {
-                // DataFromString — use expression result directly as CSV data
-                content = v_val;
+                append_data_from_text(String(v_val), "DataFromString");
             } else {
-                // LoadData — expression is a file path
-                String path = v_val;
-                if (!FileAccess::file_exists(path)) {
-                     raise_error("LoadData: File not found: " + path, 200);
-                     break;
-                }
-                Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
-                if (file.is_null()) {
-                    raise_error("LoadData: Could not open file: " + path, 201);
-                    break;
-                }
-                content = file->get_as_text();
-                file->close();
+                load_data_file(String(v_val));
             }
-            
-            // Parse using static helper
-            Vector<ExpressionNode*> new_data = VisualGasicParser::parse_data_values_from_text(content);
-            
-            // Append to data_segments
-            for(int i=0; i<new_data.size(); i++) {
-                data_segments.push_back(new_data[i]);
-                runtime_data_nodes.push_back(new_data[i]);
-            }
-            build_data_flat_cache();
-            
             break;
         }
         case STMT_CLEAR_DATA: {
@@ -3166,50 +3159,16 @@ void VisualGasicInstance::execute_statement(Statement* stmt) {
         }
         case STMT_RAISE_EVENT: {
             RaiseEventStatement* s = (RaiseEventStatement*)stmt;
+            Array args;
+            for (int i = 0; i < s->arguments.size(); i++) {
+                args.push_back(evaluate_expression(s->arguments[i]));
+            }
+            if (raise_class_event(s->expression_name, args)) {
+                break;
+            }
             if (owner) {
-                // Check if signal exists on script?
-                // Actually emit_signal checks this.
-                // We need to pass args.
-                // Godot's emit_signal takes variadic, but in C++ it's emit_signal(name, val1, val2...)
-                // We have a version taking an array of variants? No?
-                // We must use callv or similar?
-                // Object::emit_signal is vararg.
-                // But we can call "emit_signal" via call() which takes varargs?
-                // Actually internal emit_signal takes a const Variant **p_args, int p_argcount.
-                
-                // Let's assume max args or use a helper. 
-                // Using call("emit_signal", "name", arg1...) is clumsy.
-                // AccessObject::get_internal_ptr(owner)->emit_signal(...)
-                
-                // Workaround: Use 'emit_signal' method dynamic call.
-                // It requires arguments.
-                
-                Array args;
-                args.push_back(s->expression_name);
-                for(int i=0; i<s->arguments.size(); i++) {
-                     args.push_back(evaluate_expression(s->arguments[i]));
-                }
-                
-                bool err=false;
-                // We can't easily call emit_signal with array without callv, but Object doesn't expose callv for everything.
-                // Actually Object::emit_signal acts like a method.
-                // But wait! There is no 'callv' on Object in C++.
-                // We can use emit_signal exposed in godot-cpp, but it is variadic template.
-                // We can't spread an array.
-                
-                // Fallback: Use 'emit_signal' via call()? No, emit_signal is not a script method usually.
-                // However, GDScript `emit_signal` IS a method.
-                // Correct way in GDExtension:
-                int argc = args.size() - 1; // First is name
-                StringName sname = s->expression_name;
-                
-                if (argc == 0) owner->emit_signal(sname);
-                else if (argc == 1) owner->emit_signal(sname, args[1]);
-                else if (argc == 2) owner->emit_signal(sname, args[1], args[2]);
-                else if (argc == 3) owner->emit_signal(sname, args[1], args[2], args[3]);
-                else if (argc == 4) owner->emit_signal(sname, args[1], args[2], args[3], args[4]);
-                else if (argc == 5) owner->emit_signal(sname, args[1], args[2], args[3], args[4], args[5]);
-                // Limit 5 args for now.
+                args.push_front(StringName(s->expression_name));
+                owner->callv("emit_signal", args);
             }
             break;
         }

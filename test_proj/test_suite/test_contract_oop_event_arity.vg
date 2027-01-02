@@ -1,0 +1,20 @@
+Attribute VB_Name = "ContractOopEventArity"
+Option Explicit
+Event Many(a As Integer, b As Integer, c As Integer, d As Integer, e As Integer, f As Integer)
+Dim received As Integer
+Sub Handler(a As Integer, b As Integer, c As Integer, d As Integer, e As Integer, f As Integer)
+    received = a + b + c + d + e + f
+End Sub
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Me.connect("Many", Callable(Me, "Handler"))
+    RaiseEvent Many(1, 2, 3, 4, 5, 6)
+    Check("RaiseEvent/six-arguments", received = 21)
+    Print "TEST_COMPLETE"
+End Sub

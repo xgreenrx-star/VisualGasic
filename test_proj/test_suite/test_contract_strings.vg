@@ -1,0 +1,195 @@
+' MAX_FRAMES: 30
+' String contract: documented VG behavior and labeled VB6 compatibility cases.
+Option Explicit
+
+Sub CheckValue(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant, ByVal expectedType As String)
+	Dim actualType As String = TypeName(actual)
+	If actualType = expectedType And actual = expected Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label & ": expected [" & expected & "] " & expectedType & ", got [" & actual & "] " & actualType
+	End If
+End Sub
+
+Sub CheckParts(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant)
+	If TypeName(actual) <> "Array" Then
+		Print "FAIL: " & label & ": expected Array, got " & TypeName(actual)
+		Exit Sub
+	End If
+	If actual.size() <> expected.size() Then
+		Print "FAIL: " & label & ": expected size " & expected.size() & ", got " & actual.size()
+		Exit Sub
+	End If
+	Dim i As Integer
+	For i = 0 To expected.size() - 1
+		If TypeName(actual(i)) <> "String" Or actual(i) <> expected(i) Then
+			Print "FAIL: " & label & ": item " & i & " expected [" & expected(i) & "] String, got [" & actual(i) & "] " & TypeName(actual(i))
+			Exit Sub
+		End If
+	Next
+	Print "PASS: " & label
+End Sub
+
+Sub CheckValueResult(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant, ByVal expectedType As String, ByVal errorNumber As Integer)
+	If errorNumber <> 0 Then
+		Print "FAIL: " & label & ": runtime error " & errorNumber
+	Else
+		CheckValue(label, actual, expected, expectedType)
+	End If
+End Sub
+
+Sub CheckPartsResult(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant, ByVal errorNumber As Integer)
+	If errorNumber <> 0 Then
+		Print "FAIL: " & label & ": runtime error " & errorNumber
+	Else
+		CheckParts(label, actual, expected)
+	End If
+End Sub
+
+Sub _Ready()
+	Dim text As String = "banana"
+	Dim euro As String = ChrW(8364)
+	Dim face As String = ChrW(128512)
+	Dim parts As Variant
+	Dim result As Variant
+	Dim errorNumber As Integer
+
+	CheckValue("Len/literal", Len("hello"), 5, "Integer")
+	CheckValue("Len/empty", Len(""), 0, "Integer")
+	CheckValue("Len/unicode-codepoints", Len("A" & euro & face), 3, "Integer")
+	CheckValue("Left/literal", Left("hello", 2), "he", "String")
+	CheckValue("Left/zero", Left(text, 0), "", "String")
+	CheckValue("Left/long", Left(text, 20), "banana", "String")
+	CheckValue("Right/literal", Right("hello", 2), "lo", "String")
+	CheckValue("Right/zero", Right(text, 0), "", "String")
+	CheckValue("Right/long", Right(text, 20), "banana", "String")
+	CheckValue("Mid/remainder", Mid(text, 3), "nana", "String")
+	CheckValue("Mid/length", Mid(text, 2, 3), "ana", "String")
+	CheckValue("Mid/zero-length", Mid(text, 2, 0), "", "String")
+	CheckValue("Mid/past-end", Mid(text, 8), "", "String")
+	CheckValue("Mid/unicode", Mid("A" & euro & face, 2, 1), euro, "String")
+
+	CheckValue("InStr/first", InStr(text, "ana"), 2, "Integer")
+	CheckValue("InStr/from-start", InStr(3, text, "ana"), 4, "Integer")
+	CheckValue("InStr/missing", InStr(text, "xyz"), 0, "Integer")
+	CheckValue("InStr/case", InStr(text, "ANA"), 0, "Integer")
+	CheckValue("InStr/empty-search", InStr(text, ""), 1, "Integer")
+	CheckValue("InStr/empty-search-start", InStr(3, text, ""), 3, "Integer")
+	CheckValue("InStr/empty-input", InStr("", ""), 0, "Integer")
+	CheckValue("InStr/past-end", InStr(7, text, ""), 0, "Integer")
+	CheckValue("InStr/zero-start-legacy", InStr(0, text, "a"), 2, "Integer")
+	CheckValue("InStr/unicode", InStr("A" & euro & face, face), 3, "Integer")
+	CheckValue("InStr/vb6-text-compare", InStr(1, text, "ANA", 1), 2, "Integer")
+	CheckValue("InStrRev/help-example", InStrRev("abcabc", "c"), 6, "Integer")
+	CheckValue("InStrRev/help-first-char", InStrRev("abcabc", "a"), 4, "Integer")
+	CheckValue("InStrRev/last", InStrRev(text, "ana"), 4, "Integer")
+	CheckValue("InStrRev/suffix", InStrRev("abcabc", "abc"), 4, "Integer")
+	CheckValue("InStrRev/explicit-end", InStrRev("abcabc", "abc", 6), 4, "Integer")
+	CheckValue("InStrRev/missing", InStrRev(text, "xyz"), 0, "Integer")
+	CheckValue("InStrRev/empty-search", InStrRev(text, "", 3), 3, "Integer")
+	CheckValue("InStrRev/zero-start", InStrRev(text, "a", 0), 0, "Integer")
+	CheckValue("InStrRev/past-end", InStrRev(text, "a", 7), 0, "Integer")
+	CheckValue("InStrRev/overlapping", InStrRev("aaaa", "aa"), 3, "Integer")
+	CheckValue("InStrRev/unicode", InStrRev(euro & "a" & euro, euro), 3, "Integer")
+	' VB6: start bounds the end of the match; compare mode 1 ignores case.
+	CheckValue("InStrRev/vb6-start", InStrRev(text, "ana", 4), 2, "Integer")
+	CheckValue("InStrRev/vb6-text-compare", InStrRev("aBA", "ba", -1, 1), 2, "Integer")
+
+	CheckValue("Replace/all", Replace(text, "ana", "X"), "bXna", "String")
+	CheckValue("Replace/multiple", Replace("a-a-a", "a", "xy"), "xy-xy-xy", "String")
+	CheckValue("Replace/remove", Replace("a-a", "-", ""), "aa", "String")
+	CheckValue("Replace/missing", Replace(text, "z", "X"), text, "String")
+	CheckValue("Replace/empty-find", Replace(text, "", "X"), text, "String")
+	On Error Resume Next
+	Err.Clear
+	result = Replace("a-a-a", "a", "x", 1, 1)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValueResult("Replace/count", result, "x-a-a", "String", errorNumber)
+	On Error Resume Next
+	Err.Clear
+	result = Replace("abcabc", "b", "X", 4)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValueResult("Replace/start", result, "aXc", "String", errorNumber)
+	On Error Resume Next
+	Err.Clear
+	result = Replace("a-A-a", "a", "x", 1, -1, 1)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValueResult("Replace/vb6-text-compare", result, "x-x-x", "String", errorNumber)
+	On Error Resume Next
+	Err.Clear
+	result = Replace("abcabc", "b", "X", 4, 0)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValueResult("Replace/zero-count", result, "abc", "String", errorNumber)
+	On Error Resume Next
+	Err.Clear
+	result = Replace("abc", "b", "X", 0)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValue("Replace/invalid-start-error", errorNumber, 5, "Integer")
+	CheckValue("Trim/spaces", Trim("  a b  "), "a b", "String")
+	CheckValue("LTrim/spaces", LTrim("  a  "), "a  ", "String")
+	CheckValue("RTrim/spaces", RTrim("  a  "), "  a", "String")
+	CheckValue("Trim/all-spaces", Trim("   "), "", "String")
+	' VG historically strips edge whitespace, including tabs.
+	CheckValue("Trim/tabs", Trim(Chr(9) & " a " & Chr(9)), "a", "String")
+	CheckValue("LTrim/tabs", LTrim(Chr(9) & " a"), "a", "String")
+	CheckValue("RTrim/tabs", RTrim("a " & Chr(9)), "a", "String")
+	CheckValue("UCase/basic", UCase("Abc"), "ABC", "String")
+	CheckValue("LCase/basic", LCase("AbC"), "abc", "String")
+	CheckValue("StrReverse/unicode", StrReverse("a" & euro & "b"), "b" & euro & "a", "String")
+	CheckValue("Space/basic", Space(3), "   ", "String")
+	CheckValue("Space/zero", Space(0), "", "String")
+	CheckValue("String/repeat", String(3, "xy"), "xxx", "String")
+
+	CheckValue("StrComp/equal", StrComp("abc", "abc"), 0, "Integer")
+	CheckValue("StrComp/less", StrComp("abc", "abd"), -1, "Integer")
+	CheckValue("StrComp/greater", StrComp("abd", "abc"), 1, "Integer")
+	CheckValue("StrComp/binary", StrComp("ABC", "abc", 0), -1, "Integer")
+	CheckValue("StrComp/text", StrComp("ABC", "abc", 1), 0, "Integer")
+
+	parts = Split("a,,b,", ",")
+	CheckParts("Split/empty-fields", parts, Array("a", "", "b", ""))
+	On Error Resume Next
+	Err.Clear
+	result = Split("a b c")
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckPartsResult("Split/default-delimiter", result, Array("a", "b", "c"), errorNumber)
+	CheckValue("Join/empty-fields", Join(parts, "-"), "a--b-", "String")
+	CheckParts("Split/multichar", Split("a::b::c", "::"), Array("a", "b", "c"))
+	CheckParts("Split/missing-delimiter", Split("abc", ","), Array("abc"))
+	CheckParts("Split/vb6-empty-string", Split("", ","), Array())
+	CheckParts("Split/vb6-empty-delimiter", Split("abc", ""), Array("abc"))
+	CheckValue("Join/one", Join(Array("abc"), ","), "abc", "String")
+	CheckValue("Join/empty", Join(Array(), ","), "", "String")
+	CheckValue("Join/empty-delimiter", Join(Array("a", "b"), ""), "ab", "String")
+	On Error Resume Next
+	Err.Clear
+	result = Join(Array("a", "b"))
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValueResult("Join/default-delimiter", result, "a b", "String", errorNumber)
+	CheckParts("Split/limit", Split("a,b,c", ",", 2), Array("a", "b,c"))
+	CheckParts("Split/limit-zero", Split("a,b,c", ",", 0), Array())
+	CheckParts("Split/limit-one", Split("a,b,c", ",", 1), Array("a,b,c"))
+	CheckParts("Split/vb6-text-compare", Split("aXbxc", "x", -1, 1), Array("a", "b", "c"))
+	On Error Resume Next
+	Err.Clear
+	result = Split("a,b", ",", -2)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	CheckValue("Split/invalid-limit-error", errorNumber, 5, "Integer")
+
+	CheckValue("Asc/ascii", Asc("ABC"), 65, "Integer")
+	CheckValue("Chr/ascii", Chr(65), "A", "String")
+	CheckValue("Asc/latin1-roundtrip", Asc(Chr(233)), 233, "Integer")
+	CheckValue("ChrW/ascii", ChrW(65), "A", "String")
+	CheckValue("AscW/euro", AscW(euro), 8364, "Integer")
+	CheckValue("AscW/supplementary", AscW(face), 128512, "Integer")
+
+	Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,22 @@
+Option Explicit
+Inherits Node2D
+
+Sub SetLocalPosition()
+	SetPosition 12, 24
+End Sub
+
+Sub SetWorldPosition()
+	SetGlobalPosition 130, 260
+End Sub
+
+Function HasLocalPosition(ByVal x As Single, ByVal y As Single) As Boolean
+	Return GetPosition().x = x And GetPosition().y = y
+End Function
+
+Function HasWorldPosition(ByVal x As Single, ByVal y As Single) As Boolean
+	Return GetGlobalPosition().x = x And GetGlobalPosition().y = y
+End Function
+
+Function HasExpectedParent(ByVal expected As Object) As Boolean
+	Return GetParent() = expected
+End Function

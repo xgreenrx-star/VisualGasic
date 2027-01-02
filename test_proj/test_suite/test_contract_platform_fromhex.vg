@@ -1,0 +1,17 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Dim expected As Variant = "hello".to_utf8_buffer()
+    Dim raw As Variant = Crypto.FromHex("68656C6C6F")
+    Check("Crypto.FromHex/raw-bytes", TypeName(raw) = TypeName(expected) And raw = expected)
+    Dim spaced As Variant = Crypto.FromHex("68 65 6C 6C 6F")
+    Check("Crypto.FromHex/whitespace-ignored", Crypto.Base64Encode(spaced) = "aGVsbG8=")
+    Print "TEST_COMPLETE"
+End Sub

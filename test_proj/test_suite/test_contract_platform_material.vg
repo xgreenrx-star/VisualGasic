@@ -1,0 +1,32 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+	Dim code As String = "shader_type canvas_item; uniform float glow = 0.5; void fragment() { COLOR = vec4(glow, 0.0, 0.0, 1.0); }"
+	Dim created As Object = Material.New(code)
+	Dim baseShader As Object = ClassDB.Instantiate("Shader")
+	baseShader.set_code(code)
+	Dim mat As Object = ClassDB.Instantiate("ShaderMaterial")
+	mat.set_shader(baseShader)
+	Dim createdShader As Object = created.get_shader()
+	Dim shaderCode As String = ""
+	If Not (createdShader Is Nothing) Then shaderCode = createdShader.get_code()
+	Check("Material.New/shader-code", shaderCode = code)
+	Shader.Param mat, "glow", 0.75
+	Check("Shader.Param/native-parameter", Abs(mat.get_shader_parameter("glow") - 0.75) < 0.0001)
+	Check("Shader.GetParam/parameter", Abs(Shader.GetParam(mat, "glow") - 0.75) < 0.0001)
+	Shader.Set mat, "glow", 0.25
+	Check("Shader.Set/native-parameter", Abs(mat.get_shader_parameter("glow") - 0.25) < 0.0001)
+	Check("Shader.Get/parameter", Abs(Shader.Get(mat, "glow") - 0.25) < 0.0001)
+	Dim replacementShader As Object = ClassDB.Instantiate("Shader")
+	replacementShader.set_code("shader_type canvas_item; void fragment() { COLOR = vec4(1.0); }")
+	Material.SetShader mat, replacementShader
+	Check("Material.SetShader/replacement", mat.get_shader() = replacementShader)
+	Print "TEST_COMPLETE"
+End Sub

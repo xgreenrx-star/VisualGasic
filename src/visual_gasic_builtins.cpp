@@ -6,8 +6,14 @@
 #include "vg_godot_owner_builtins.h"
 #include "vg_input_edge.h"
 #include "vg_sprite_data_runtime.h"
+#include "vg_array_bound_contracts.h"
+#include "vg_math_contracts.h"
+#include "vg_string_contracts.h"
+#include "vg_date_contracts.h"
 #include <cstring>
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #ifdef VG_HAS_OPENMPT
@@ -92,6 +98,7 @@
 #include <godot_cpp/classes/physics_ray_query_parameters3d.hpp>
 #include <godot_cpp/classes/physics_server2d.hpp>
 #include <godot_cpp/classes/physics_server3d.hpp>
+#include <godot_cpp/classes/physics_material.hpp>
 #include <godot_cpp/classes/world2d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/animation.hpp>
@@ -326,7 +333,7 @@ String native_input_box(const String &p_prompt, const String &p_title, const Str
         Array output;
         int64_t exit_code = OS::get_singleton()->execute("zenity", args, output);
         if (exit_code == 0) {
-            return (output.size() > 0) ? String(output[0]).strip_edges() : String("");
+            return (output.size() > 0) ? String(output[0]).trim_suffix("\n").trim_suffix("\r") : String("");
         }
         // Distinguish "user cancelled" (zenity exists) from "not installed".
         PackedStringArray w;
@@ -348,7 +355,7 @@ String native_input_box(const String &p_prompt, const String &p_title, const Str
         Array output;
         int64_t exit_code = OS::get_singleton()->execute("kdialog", args, output);
         if (exit_code == 0) {
-            return (output.size() > 0) ? String(output[0]).strip_edges() : String("");
+            return (output.size() > 0) ? String(output[0]).trim_suffix("\n").trim_suffix("\r") : String("");
         }
         PackedStringArray w;
         w.push_back("kdialog");
@@ -377,58 +384,63 @@ static String variant_to_cstr(const Variant &src) {
     return VisualGasicInstance::vb_display_string(src);
 }
 
-Variant builtin_cint(const Variant &v, VisualGasicInstance *instance) {
+static Variant checked_integer_conversion(const Variant &v, VisualGasicInstance *instance, bool narrow) {
+    auto fail = [&](const char *message, int code) {
+        if (instance) instance->raise_runtime_error(String(message) + (narrow ? "CInt" : "CLng"), code);
+        return Variant();
+    };
+    int64_t value = 0;
     if (v.get_type() == Variant::STRING) {
-        String s = v;
-        int64_t radix = 0;
-        if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
-            return (int)radix;
+        const String s = String(v).strip_edges();
+        if (!s.is_empty()) {
+            const CharString bytes = s.utf8();
+            const char *begin = bytes.get_data();
+            const char *end = begin + bytes.length();
+            if (*begin == '+' && begin + 1 != end && begin[1] >= '0' && begin[1] <= '9') ++begin;
+            const auto parsed = std::from_chars(begin, end, value);
+            if (parsed.ptr == end && parsed.ec == std::errc::result_out_of_range) return fail("Overflow: ", 6);
+            if (parsed.ptr != end || parsed.ec != std::errc{}) {
+                if (s.is_valid_float()) {
+                    const double d = s.to_float();
+                    if (!(d >= -0x1p63 && d < 0x1p63)) return fail("Overflow: ", 6);
+                    value = VisualGasicInstance::vb_round_half_even(d);
+                } else if (!VisualGasicInstance::vb_parse_radix_string(s, value)) {
+                    return fail("Type mismatch: ", 13);
+                }
+            }
+        } else {
+            return fail("Type mismatch: ", 13);
         }
-        if (!s.is_valid_int() && !s.is_valid_float()) {
-            if (instance) instance->raise_runtime_error("Type mismatch: CInt");
-            return Variant();
-        }
-        if (s.is_valid_int()) {
-            return (int)s.to_int();
-        }
-        return (int)VisualGasicInstance::vb_round_half_even(s.to_float());
+    } else if (v.get_type() == Variant::FLOAT) {
+        const double d = v;
+        if (!(d >= -0x1p63 && d < 0x1p63)) return fail("Overflow: ", 6);
+        value = VisualGasicInstance::vb_round_half_even(d);
+    } else {
+        value = VisualGasicInstance::vb_to_integer(v);
     }
-    switch (v.get_type()) {
-        case Variant::INT:
-        case Variant::FLOAT:
-        case Variant::BOOL:
-            return (int)VisualGasicInstance::vb_round_half_even((double)v);
-        default:
-            break;
+    if (narrow && (value < INT32_MIN || value > INT32_MAX)) {
+        return fail("Overflow: ", 6);
     }
-    return (int)v;
+    return value;
+}
+
+Variant builtin_cint(const Variant &v, VisualGasicInstance *instance) {
+    return checked_integer_conversion(v, instance, true);
 }
 
 Variant builtin_clng(const Variant &v, VisualGasicInstance *instance) {
-    if (v.get_type() == Variant::STRING) {
-        String s = v;
-        int64_t radix = 0;
-        if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
-            return radix;
-        }
-        if (!s.is_valid_int() && !s.is_valid_float()) {
-            if (instance) instance->raise_runtime_error("Type mismatch: CLng");
-            return Variant();
-        }
-        return VisualGasicInstance::vb_to_integer(v);
-    }
-    return VisualGasicInstance::vb_to_integer(v);
+    return checked_integer_conversion(v, instance, false);
 }
 
 Variant builtin_cdbl(const Variant &v, VisualGasicInstance *instance) {
     if (v.get_type() == Variant::STRING) {
-        String s = v;
+        const String s = String(v).strip_edges();
         int64_t radix = 0;
         if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
             return (double)radix;
         }
         if (!s.is_valid_float() && !s.is_valid_int()) {
-            if (instance) instance->raise_runtime_error("Type mismatch: CDbl");
+            if (instance) instance->raise_runtime_error("Type mismatch: CDbl", 13);
             return Variant();
         }
         return s.to_float();
@@ -438,13 +450,13 @@ Variant builtin_cdbl(const Variant &v, VisualGasicInstance *instance) {
 
 Variant builtin_csng(const Variant &v, VisualGasicInstance *instance) {
     if (v.get_type() == Variant::STRING) {
-        String s = v;
+        const String s = String(v).strip_edges();
         int64_t radix = 0;
         if (VisualGasicInstance::vb_parse_radix_string(s, radix)) {
             return (float)radix;
         }
         if (!s.is_valid_float() && !s.is_valid_int()) {
-            if (instance) instance->raise_runtime_error("Type mismatch: CSng");
+            if (instance) instance->raise_runtime_error("Type mismatch: CSng", 13);
             return Variant();
         }
         return (float)s.to_float();
@@ -706,6 +718,35 @@ static bool vg_is_array_like(const Variant &v) {
 // In VB6 this prints the current form to the default printer.
 // In Godot we capture the viewport to an image and save it as PNG.
 // Usage: PrintForm [optional form reference]
+// Shake and Bounce tween the camera offset (h_offset/v_offset in 3D)
+// and return it to where it was before the effect started.
+static void tween_camera_offset(Node *cam_node, const std::vector<std::pair<Vector2, double>> &steps) {
+    Camera2D *c2 = Object::cast_to<Camera2D>(cam_node);
+    Camera3D *c3 = Object::cast_to<Camera3D>(cam_node);
+    if (!c2 && !c3) return;
+    if (cam_node->has_meta("__vg_offset_tween")) {
+        Ref<Tween> previous = cam_node->get_meta("__vg_offset_tween");
+        if (previous.is_valid()) previous->kill();
+    }
+    const Vector2 base = cam_node->has_meta("__vg_offset_base")
+            ? Vector2(cam_node->get_meta("__vg_offset_base"))
+            : (c2 ? c2->get_offset() : Vector2(c3->get_h_offset(), c3->get_v_offset()));
+    Ref<Tween> tw = cam_node->create_tween();
+    if (!tw.is_valid()) return;
+    cam_node->set_meta("__vg_offset_base", base);
+    cam_node->set_meta("__vg_offset_tween", tw);
+    for (const std::pair<Vector2, double> &step : steps) {
+        const Vector2 to = base + step.first;
+        if (c2) {
+            tw->tween_property(cam_node, "offset", to, step.second);
+        } else {
+            tw->tween_property(cam_node, "h_offset", to.x, step.second);
+            tw->parallel()->tween_property(cam_node, "v_offset", to.y, step.second);
+        }
+    }
+    tw->tween_callback(Callable(cam_node, "remove_meta").bind("__vg_offset_base"));
+}
+
 static bool _handle_print_form(VisualGasicInstance *instance, const Array &p_args) {
     if (!instance || !instance->get_owner()) return false;
     Node *owner_node = Object::cast_to<Node>(instance->get_owner());
@@ -735,6 +776,12 @@ bool call_builtin(VisualGasicInstance *instance, const String &p_method, const A
 
     if (!instance) return false;
 
+    if (p_method == "__VgDispose" && p_args.size() == 1) {
+        r_found = true;
+        instance->dispose_resource(p_args[0]);
+        return true;
+    }
+
     if (VGQbScreen::handle_statement(instance, p_method, p_args, r_found)) {
         return true;
     }
@@ -743,12 +790,12 @@ bool call_builtin(VisualGasicInstance *instance, const String &p_method, const A
         return true;
     }
 
-    if (p_method.nocasecmp_to("Connect") == 0) {
+    if (p_method.nocasecmp_to("Connect") == 0 || p_method.nocasecmp_to("ConnectSignal") == 0) {
         r_found = true;
         r_ret = VisualGasicConnect::builtin_connect(instance, p_args);
         return true;
     }
-    if (p_method.nocasecmp_to("Disconnect") == 0) {
+    if (p_method.nocasecmp_to("Disconnect") == 0 || p_method.nocasecmp_to("DisconnectSignal") == 0) {
         r_found = true;
         r_ret = VisualGasicConnect::builtin_disconnect(instance, p_args);
         return true;
@@ -824,6 +871,7 @@ bool call_builtin(VisualGasicInstance *instance, const String &p_method, const A
         if (node) {
             SceneTree *tree = node->get_tree();
             if (tree) {
+                VisualGasicInstance::application_ended = true;
                 tree->quit();
             }
         }
@@ -972,56 +1020,12 @@ Variant call_builtin_expr(VisualGasicInstance *instance, CallExpression *call, c
     if (METHOD_IS("rad2deg") && args.size() == 1) { r_handled = true; return Math::rad_to_deg((float)(double)args[0]); }
     if (name == "Val" && args.size() == 1) { r_handled = true; return _vg_val(args[0]); }
     if (METHOD_IS("strcomp") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int mode = (args.size() >= 3) ? (int)args[2] : 0; int cmp = (mode == 1) ? s1.nocasecmp_to(s2) : s1.casecmp_to(s2); if (cmp < 0) return (int64_t)-1; if (cmp > 0) return (int64_t)1; return (int64_t)0; }
-    if (METHOD_IS("instr") && args.size() >= 2) { r_handled = true; if (args.size() == 2) { String s1 = args[0]; String s2 = args[1]; int pos = s1.find(s2); if (pos==-1) return 0; return pos+1; } else { int start = (int)args[0]; String s1 = args[1]; String s2 = args[2]; if (start < 1) start = 1; if (start > s1.length()) return 0; int pos = s1.find(s2, start - 1); if (pos==-1) return 0; return pos+1; } }
-    if (METHOD_IS("instrrev") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int start = (args.size() >= 3) ? (int)args[2] - 1 : s1.length() - 1; if (start < 0 || start >= s1.length()) start = s1.length() - 1; int pos = s1.rfind(s2, start); if (pos == -1) return 0; return pos + 1; }
-    if (METHOD_IS("replace") && args.size() == 3) { r_handled = true; return String(args[0]).replace(String(args[1]), String(args[2])); }
     if (METHOD_IS("trim") && args.size() == 1) { r_handled = true; return String(args[0]).strip_edges(); }
     if (METHOD_IS("ltrim") && args.size() == 1) { r_handled = true; return String(args[0]).strip_edges(true,false); }
     if (METHOD_IS("rtrim") && args.size() == 1) { r_handled = true; return String(args[0]).strip_edges(false,true); }
     if (METHOD_IS("strreverse") && args.size() == 1) { r_handled = true; String s = args[0]; String res=""; for(int i=s.length()-1;i>=0;i--) res += s[i]; return res; }
     if (METHOD_IS("hex") && args.size() == 1) { r_handled = true; int64_t val = (int64_t)args[0]; return String::num_int64(val,16).to_upper(); }
     if (METHOD_IS("oct") && args.size() == 1) { r_handled = true; int64_t val = (int64_t)args[0]; return String::num_int64(val,8); }
-    if (METHOD_IS("split") && args.size() >= 2) { r_handled = true; PackedStringArray psa = String(args[0]).split(String(args[1])); Array ret; for (int i = 0; i < psa.size(); i++) { ret.push_back(psa[i]); } return ret; }
-    if (METHOD_IS("join") && args.size() == 2) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::PACKED_STRING_ARRAY) {
-            PackedStringArray psa = v;
-            return String(args[1]).join(psa);
-        }
-        if (v.get_type() == Variant::ARRAY) {
-            Array arr = v;
-            PackedStringArray psa;
-            for (int i = 0; i < arr.size(); i++) {
-                Variant elem = arr[i];
-                if (elem.get_type() == Variant::FLOAT) {
-                    double d = (double)elem;
-                    if (Math::is_finite(d) && d == Math::floor(d) && d >= (double)INT64_MIN && d <= (double)INT64_MAX)
-                        psa.push_back(String::num_int64((int64_t)d));
-                    else
-                        psa.push_back((String)elem);
-                } else {
-                    psa.push_back((String)elem);
-                }
-            }
-            return String(args[1]).join(psa);
-        }
-        return String();
-    }
-
-    // Array Helpers
-    if (METHOD_IS("ubound") && args.size() >= 1) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::ARRAY) return ((Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_STRING_ARRAY) return ((PackedStringArray)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_INT32_ARRAY) return ((PackedInt32Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_FLOAT32_ARRAY) return ((PackedFloat32Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_INT64_ARRAY) return ((PackedInt64Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_FLOAT64_ARRAY) return ((PackedFloat64Array)v).size() - 1;
-        return -1;
-    }
-    if (METHOD_IS("lbound") && args.size() >= 1) { r_handled = true; return 0; }
 
     // DATA Introspection Functions
     if (METHOD_IS("datacount")) {
@@ -1169,7 +1173,6 @@ Variant call_builtin_expr(VisualGasicInstance *instance, CallExpression *call, c
     if (METHOD_IS("freefile")) { r_handled = true; int range = 0; if (args.size()>0) range = (int)args[0]; return instance->file_free(range); }
     if (METHOD_IS("filelen") && args.size() == 1) { r_handled = true; return instance->file_len(String(args[0])); }
     if (METHOD_IS("dir")) { r_handled = true; return instance->file_dir(args); }
-    if (METHOD_IS("randomize")) { r_handled = true; instance->randomize_seed(); return Variant(); }
 
     // ---- VB6 File/Directory Management ----
     if (METHOD_IS("mkdir") && args.size() >= 1) {
@@ -1348,11 +1351,11 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         lam["__vg_captures"] = captures;
         return lam;
     }
-    if (p_method.nocasecmp_to("Connect") == 0) {
+    if (p_method.nocasecmp_to("Connect") == 0 || p_method.nocasecmp_to("ConnectSignal") == 0) {
         r_handled = true;
         return VisualGasicConnect::builtin_connect(instance, p_args);
     }
-    if (p_method.nocasecmp_to("Disconnect") == 0) {
+    if (p_method.nocasecmp_to("Disconnect") == 0 || p_method.nocasecmp_to("DisconnectSignal") == 0) {
         r_handled = true;
         return VisualGasicConnect::builtin_disconnect(instance, p_args);
     }
@@ -1366,7 +1369,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     }
     if (p_method.nocasecmp_to("RemoveAt") == 0 && p_args.size() == 2 && p_args[0].get_type() == Variant::ARRAY) {
         r_handled = true;
-        Array arr = p_args[0];
+        Array arr = Array(p_args[0]).duplicate();
         int64_t idx = (int64_t)p_args[1];
         int size = arr.size();
         if (idx < 0) {
@@ -1388,6 +1391,18 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     const CharString _method_utf8 = lowercase_name.utf8();
     const char *_method_cstr = _method_utf8.get_data() ? _method_utf8.get_data() : "";
 #define METHOD_IS(literal) (std::strcmp(_method_cstr, literal) == 0)
+
+    if (METHOD_IS("instr") || METHOD_IS("instrrev") || METHOD_IS("replace") ||
+        METHOD_IS("split") || METHOD_IS("join")) {
+        Variant result;
+        String error;
+        const auto status = VGStringContracts::dispatch(lowercase_name, args, result, error);
+        r_handled = true;
+        if (status == VGStringContracts::Status::InvalidArgument && instance) {
+            instance->raise_runtime_error(error, 5);
+        }
+        return result;
+    }
 
     if (METHOD_IS("createnode") && args.size() == 1) {
         r_handled = true;
@@ -1738,18 +1753,18 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             Node *cam_node = Object::cast_to<Node>(cam);
             if (!cam_node) return Variant();
 
-            // Clear any existing follow link tagged with metadata "__vg_follow"
-            Node *prev_rt_owner = nullptr;
-            if (cam_node->has_meta("__vg_follow_remote_path")) {
-                NodePath p = cam_node->get_meta("__vg_follow_remote_path");
-                if (cam_node->is_inside_tree()) {
-                    Node *rt = cam_node->get_node_or_null(p);
-                    if (rt) prev_rt_owner = rt;
+            // Remove any previous follow link, wherever its target sits in the tree.
+            if (cam_node->has_meta("__vg_follow_rt")) {
+                const int64_t rt_id = cam_node->get_meta("__vg_follow_rt");
+                Object *rt = ObjectDB::get_instance(ObjectID((uint64_t)rt_id));
+                if (RemoteTransform2D *rt2 = Object::cast_to<RemoteTransform2D>(rt)) {
+                    rt2->set_remote_node(NodePath());
+                    rt2->queue_free();
+                } else if (RemoteTransform3D *rt3 = Object::cast_to<RemoteTransform3D>(rt)) {
+                    rt3->set_remote_node(NodePath());
+                    rt3->queue_free();
                 }
-            }
-            if (prev_rt_owner) {
-                prev_rt_owner->queue_free();
-                cam_node->remove_meta("__vg_follow_remote_path");
+                cam_node->remove_meta("__vg_follow_rt");
             }
 
             // Stop following if target is Nil
@@ -1766,7 +1781,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
                 rt->set_update_scale(false);
                 tgt->add_child(rt);
                 rt->set_remote_node(cam_node->get_path());
-                cam_node->set_meta("__vg_follow_remote_path", NodePath("../" + String(tgt->get_name()) + "/__vg_follow_rt"));
+                cam_node->set_meta("__vg_follow_rt", (int64_t)rt->get_instance_id());
             } else if (cam->is_class("Camera3D") && tgt->is_class("Node3D")) {
                 RemoteTransform3D *rt = memnew(RemoteTransform3D);
                 rt->set_name("__vg_follow_rt");
@@ -1774,12 +1789,11 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
                 rt->set_update_scale(false);
                 tgt->add_child(rt);
                 rt->set_remote_node(cam_node->get_path());
-                cam_node->set_meta("__vg_follow_remote_path", NodePath("../" + String(tgt->get_name()) + "/__vg_follow_rt"));
+                cam_node->set_meta("__vg_follow_rt", (int64_t)rt->get_instance_id());
             }
             return Variant();
         }
-        // Camera.Shake(intensity, duration[, h]) — quick stub: jitter offset
-        // for `duration` seconds via a tween on the camera's offset property.
+        // Camera.Shake(intensity, duration[, h])
         if (METHOD_IS("camera_shake") && args.size() >= 2) {
             r_handled = true;
             Variant override_h = (args.size() >= 3) ? args[args.size() - 1] : Variant();
@@ -1788,19 +1802,16 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             if (!cam_node) return Variant();
             double intensity = (double)args[0];
             double duration  = (double)args[1];
-            Ref<Tween> tw = cam_node->create_tween();
-            if (tw.is_valid()) {
-                // 8 random pokes spread over duration; final settles to (0,0)
-                int steps = MAX(2, (int)(duration * 30.0));
-                double step_dur = duration / steps;
-                for (int i = 0; i < steps - 1; i++) {
-                    Vector2 r(
-                        ((double)rand() / RAND_MAX - 0.5) * 2.0 * intensity,
-                        ((double)rand() / RAND_MAX - 0.5) * 2.0 * intensity);
-                    tw->tween_property(cam_node, "offset", r, step_dur);
-                }
-                tw->tween_property(cam_node, "offset", Vector2(0, 0), step_dur);
+            const int count = MAX(2, (int)(duration * 30.0));
+            std::vector<std::pair<Vector2, double>> steps;
+            for (int i = 0; i < count - 1; i++) {
+                Vector2 r(
+                    ((double)rand() / RAND_MAX - 0.5) * 2.0 * intensity,
+                    ((double)rand() / RAND_MAX - 0.5) * 2.0 * intensity);
+                steps.push_back({ r, duration / count });
             }
+            steps.push_back({ Vector2(), duration / count });
+            tween_camera_offset(cam_node, steps);
             return Variant();
         }
 
@@ -2700,14 +2711,30 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         if (METHOD_IS("animation_pause") && args.size() == 1) {
             r_handled = true;
             AnimationPlayer *p = resolve_anim(args[0]);
-            if (p) p->pause();
+            if (p) {
+                // Remember the per-play speed, which Godot does not restore on resume.
+                if (p->is_playing() && p->get_speed_scale() != 0.0f) {
+                    Array saved;
+                    saved.push_back(p->get_assigned_animation());
+                    saved.push_back(p->get_playing_speed() / p->get_speed_scale());
+                    p->set_meta("_vg_paused_speed", saved);
+                }
+                p->pause();
+            }
             return Variant();
         }
         if (METHOD_IS("animation_resume") && args.size() == 1) {
             r_handled = true;
             AnimationPlayer *p = resolve_anim(args[0]);
             // Godot has no "resume"; replay current anim from its position.
-            if (p) p->play(p->get_assigned_animation(), -1.0f, p->get_speed_scale(), false);
+            if (p) {
+                double speed = 1.0;
+                const Array saved = p->get_meta("_vg_paused_speed", Array());
+                if (saved.size() == 2 && String(saved[0]) == p->get_assigned_animation()) {
+                    speed = saved[1];
+                }
+                p->play(p->get_assigned_animation(), -1.0f, (float)speed, false);
+            }
             return Variant();
         }
         if (METHOD_IS("animation_seek") && args.size() >= 2) {
@@ -2786,12 +2813,9 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
                 return out;
             }
             if (args[0].get_type() == Variant::VECTOR3) {
-                Node3D *n3 = Object::cast_to<Node3D>(owner_node);
-                // Need a Node3D context to fetch the 3D world; walk up if needed
-                Node *n = owner_node;
-                while (n && !n3) { n = n->get_parent(); n3 = Object::cast_to<Node3D>(n); }
-                if (!n3) { out["Hit"] = false; return out; }
-                Ref<World3D> w = n3->get_world_3d();
+                Viewport *vp3 = owner_node->get_viewport();
+                if (!vp3) { out["Hit"] = false; return out; }
+                Ref<World3D> w = vp3->find_world_3d();
                 if (!w.is_valid()) { out["Hit"] = false; return out; }
                 PhysicsDirectSpaceState3D *ss = PhysicsServer3D::get_singleton()->space_get_direct_state(w->get_space());
                 if (!ss) { out["Hit"] = false; return out; }
@@ -3000,8 +3024,34 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         }
         if (METHOD_IS("nav_distance") && args.size() == 1) {
             r_handled = true;
-            NavigationAgent2D *a2 = nav2(args[0]); if (a2) return (double)a2->distance_to_target();
-            NavigationAgent3D *a3 = nav3(args[0]); if (a3) return (double)a3->distance_to_target();
+            NavigationAgent2D *a2 = nav2(args[0]);
+            if (a2) {
+                Node2D *body = Object::cast_to<Node2D>(a2->get_parent());
+                if (a2->get_current_navigation_path().is_empty()) a2->get_next_path_position();
+                const PackedVector2Array path = a2->get_current_navigation_path();
+                if (!body || path.is_empty()) return (double)a2->distance_to_target();
+                Vector2 at = body->get_global_position();
+                double total = 0.0;
+                for (int i = MAX(0, (int)a2->get_current_navigation_path_index()); i < path.size(); i++) {
+                    total += at.distance_to(path[i]);
+                    at = path[i];
+                }
+                return total;
+            }
+            NavigationAgent3D *a3 = nav3(args[0]);
+            if (a3) {
+                Node3D *body = Object::cast_to<Node3D>(a3->get_parent());
+                if (a3->get_current_navigation_path().is_empty()) a3->get_next_path_position();
+                const PackedVector3Array path = a3->get_current_navigation_path();
+                if (!body || path.is_empty()) return (double)a3->distance_to_target();
+                Vector3 at = body->get_global_position();
+                double total = 0.0;
+                for (int i = MAX(0, (int)a3->get_current_navigation_path_index()); i < path.size(); i++) {
+                    total += at.distance_to(path[i]);
+                    at = path[i];
+                }
+                return total;
+            }
             return 0.0;
         }
         if (METHOD_IS("nav_reached") && args.size() == 1) {
@@ -3399,7 +3449,10 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             Ref<HashingContext> hc;
             hc.instantiate();
             hc->start(t);
-            hc->update(to_bytes(input));
+            PackedByteArray data = to_bytes(input);
+            if (data.size() > 0) {
+                hc->update(data);
+            }
             return bytes_to_hex(hc->finish());
         };
 
@@ -3421,7 +3474,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         }
         if (METHOD_IS("crypto_hmac") && args.size() >= 2) {
             r_handled = true;
-            // Crypto.HMAC(key, msg [, "sha256"|"sha1"])
+            // Crypto.HMAC(key, msg [, "sha256"|"sha1"|"md5"])
             Ref<Crypto> c;
             c.instantiate();
             HashingContext::HashType t = HashingContext::HASH_SHA256;
@@ -3429,6 +3482,29 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
                 String alg = String(args[2]).to_lower();
                 if (alg == "sha1") t = HashingContext::HASH_SHA1;
                 else if (alg == "md5") t = HashingContext::HASH_MD5;
+            }
+            if (t == HashingContext::HASH_MD5) {
+                // Godot's Crypto.hmac_digest has no MD5, so build RFC 2104 here.
+                PackedByteArray key = to_bytes(args[0]);
+                auto md5 = [](const PackedByteArray &data) {
+                    Ref<HashingContext> hc;
+                    hc.instantiate();
+                    hc->start(HashingContext::HASH_MD5);
+                    if (data.size() > 0) {
+                        hc->update(data);
+                    }
+                    return hc->finish();
+                };
+                if (key.size() > 64) key = md5(key);
+                PackedByteArray inner, outer;
+                for (int i = 0; i < 64; i++) {
+                    const uint8_t k = i < key.size() ? key[i] : 0;
+                    inner.push_back(k ^ 0x36);
+                    outer.push_back(k ^ 0x5c);
+                }
+                inner.append_array(to_bytes(args[1]));
+                outer.append_array(md5(inner));
+                return bytes_to_hex(md5(outer));
             }
             PackedByteArray sig = c->hmac_digest(t, to_bytes(args[0]), to_bytes(args[1]));
             return bytes_to_hex(sig);
@@ -3652,15 +3728,20 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         }
         if (METHOD_IS("bone_lookat") && args.size() == 3) {
             r_handled = true;
-            // Bone.LookAt(skel, idx, targetPos) — points the bone's +Y at target.
-            // Simplified: compute world-space direction in the skeleton's local
-            // frame and apply as a pose rotation.
+            // Bone.LookAt(skel, idx, targetPos) — points the bone's +Y at a
+            // world-space target.
             Skeleton3D *s = as_skel(args[0]);
             if (!s) return Variant();
             int idx = (int)args[1];
             Vector3 target = args[2];
-            Vector3 here = s->get_bone_global_pose(idx).origin;
-            Vector3 dir = (target - here).normalized();
+            const Transform3D world = s->is_inside_tree() ? s->get_global_transform() : s->get_transform();
+            const Vector3 here = s->get_bone_global_pose(idx).origin;
+            Vector3 dir = world.affine_inverse().xform(target) - here;
+            const int parent = s->get_bone_parent(idx);
+            if (parent >= 0) {
+                dir = s->get_bone_global_pose(parent).basis.orthonormalized().inverse().xform(dir);
+            }
+            dir = dir.normalized();
             if (dir.length_squared() < 1e-8f) return Variant();
             // Quat that rotates +Y to dir
             Vector3 up(0, 1, 0);
@@ -3769,10 +3850,13 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             if (tw.is_valid()) tw->tween_property(cn, "position", args[0], dur);
             return Variant();
         }
-        // Camera.Bounce(amount[, h]) — quick vertical bounce on camera offset.
+        // Camera.Bounce(direction, strength[, h]). Camera.Bounce(amount[, h])
+        // still bounces vertically.
         if (METHOD_IS("camera_bounce") && args.size() >= 1) {
             r_handled = true;
-            Variant override_h = (args.size() >= 2) ? args[args.size() - 1] : Variant();
+            const bool directed = args[0].get_type() == Variant::VECTOR2 || args[0].get_type() == Variant::VECTOR3;
+            const int handle_index = directed ? 2 : 1;
+            Variant override_h = (args.size() > handle_index) ? args[handle_index] : Variant();
             Object *cam = nullptr;
             if (override_h.get_type() == Variant::OBJECT) {
                 Object *o = override_h;
@@ -3789,12 +3873,15 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             }
             Node *cn = Object::cast_to<Node>(cam);
             if (!cn) return Variant();
-            double amt = (double)args[0];
-            Ref<Tween> tw = cn->create_tween();
-            if (tw.is_valid()) {
-                tw->tween_property(cn, "offset", Vector2(0.0, amt), 0.08);
-                tw->tween_property(cn, "offset", Vector2(0.0, 0.0), 0.12);
+            Vector2 push(0.0, (double)args[0]);
+            if (directed) {
+                const Vector3 direction = args[0].get_type() == Variant::VECTOR3
+                        ? Vector3(args[0])
+                        : Vector3(Vector2(args[0]).x, Vector2(args[0]).y, 0);
+                const double strength = args.size() >= 2 ? (double)args[1] : 1.0;
+                push = Vector2(direction.x, direction.y).normalized() * (float)strength;
             }
+            tween_camera_offset(cn, { { push, 0.08 }, { Vector2(), 0.12 } });
             return Variant();
         }
         // Camera.FlashColor(color[, duration]) — fade a fullscreen ColorRect.
@@ -3824,11 +3911,12 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             return Variant();
         }
 
-        // Crypto.Hex(s) / Crypto.FromHex(s) — string ↔ hex round-trip.
+        // Crypto.Hex(bytes or text) / Crypto.FromHex(hex) → PackedByteArray.
         if (METHOD_IS("crypto_hex") && args.size() >= 1) {
             r_handled = true;
-            String s = args[0];
-            PackedByteArray b = s.to_utf8_buffer();
+            PackedByteArray b = args[0].get_type() == Variant::PACKED_BYTE_ARRAY
+                    ? PackedByteArray(args[0])
+                    : String(args[0]).to_utf8_buffer();
             String out;
             const char *hex = "0123456789abcdef";
             for (int i = 0; i < b.size(); i++) {
@@ -3840,7 +3928,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         }
         if (METHOD_IS("crypto_fromhex") && args.size() >= 1) {
             r_handled = true;
-            String s = String(args[0]).to_lower();
+            String s = String(args[0]).to_lower().replace(" ", "").replace("\t", "").replace("\r", "").replace("\n", "");
             PackedByteArray b;
             for (int i = 0; i + 1 < s.length(); i += 2) {
                 char32_t hi = s[i], lo = s[i + 1];
@@ -3853,7 +3941,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
                 if (h < 0 || l < 0) continue;
                 b.push_back((uint8_t)((h << 4) | l));
             }
-            return String::utf8((const char *)b.ptr(), b.size());
+            return b;
         }
         // Crypto.Base64(s) — short alias for Crypto.Base64Encode(s).
         if (METHOD_IS("crypto_base64") && args.size() >= 1) {
@@ -3866,97 +3954,98 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             return m->utf8_to_base64(String(args[0]));
         }
 
-        // Physics.Gravity(vec) — set global gravity vector + magnitude.
-        //   Vector2 → 2D ProjectSettings; Vector3 → 3D ProjectSettings.
-        // Physics.Bounce(value) — set global default bounce on world boundary.
-        //   Value 0.0..1.0; sets PhysicsMaterial restitution on a runtime-
-        //   reachable default material (best-effort; persistent set via
-        //   ProjectSettings would require a reload).
+        // Physics.Gravity(value[, body]) — a number or Vector2/Vector3 sets the
+        // world gravity; with a body, a number sets that body's gravity_scale.
+        // Physics.Bounce(value, body) — sets the body's bounciness (0..1).
         if ((METHOD_IS("physics_gravity") || METHOD_IS("physics_gravityv2") || METHOD_IS("physics_gravityv3")) && args.size() >= 1) {
             r_handled = true;
+            if (args.size() >= 2 && args[1].get_type() == Variant::OBJECT) {
+                Object *body = args[1];
+                if (args[0].get_type() != Variant::INT && args[0].get_type() != Variant::FLOAT) {
+                    if (instance) instance->raise_runtime_error("Physics.Gravity: per-body gravity takes a number");
+                } else if (body) {
+                    body->set("gravity_scale", (double)args[0]);
+                }
+                return Variant();
+            }
             ProjectSettings *ps = ProjectSettings::get_singleton();
             if (!ps) return Variant();
-            if (args[0].get_type() == Variant::VECTOR2) {
-                Vector2 g = args[0];
-                double mag = g.length();
-                Vector2 dir = (mag > 0.0) ? (g / mag) : Vector2(0, 1);
-                ps->set_setting("physics/2d/default_gravity_vector", dir);
-                ps->set_setting("physics/2d/default_gravity", mag);
-            } else if (args[0].get_type() == Variant::VECTOR3) {
-                Vector3 g = args[0];
-                double mag = g.length();
-                Vector3 dir = (mag > 0.0) ? (g / mag) : Vector3(0, -1, 0);
+            Node *owner_node = instance ? Object::cast_to<Node>(instance->get_owner()) : nullptr;
+            Viewport *vp = owner_node && owner_node->is_inside_tree() ? owner_node->get_viewport() : nullptr;
+            const bool vector3 = args[0].get_type() == Variant::VECTOR3;
+            const bool vector2 = args[0].get_type() == Variant::VECTOR2;
+            const bool scalar = !vector2 && !vector3;
+            const bool use_3d = vector3 || (scalar && Object::cast_to<Node3D>(owner_node));
+            if (use_3d) {
+                const Vector3 g = vector3 ? Vector3(args[0]) : Vector3(0, -(double)args[0], 0);
+                const double mag = g.length();
+                const Vector3 dir = (mag > 0.0) ? (g / mag) : Vector3(0, -1, 0);
                 ps->set_setting("physics/3d/default_gravity_vector", dir);
                 ps->set_setting("physics/3d/default_gravity", mag);
+                Ref<World3D> world = vp ? vp->find_world_3d() : Ref<World3D>();
+                if (world.is_valid()) {
+                    PhysicsServer3D::get_singleton()->area_set_param(world->get_space(), PhysicsServer3D::AREA_PARAM_GRAVITY_VECTOR, dir);
+                    PhysicsServer3D::get_singleton()->area_set_param(world->get_space(), PhysicsServer3D::AREA_PARAM_GRAVITY, mag);
+                }
+            } else {
+                const Vector2 g = vector2 ? Vector2(args[0]) : Vector2(0, (double)args[0]);
+                const double mag = g.length();
+                const Vector2 dir = (mag > 0.0) ? (g / mag) : Vector2(0, 1);
+                ps->set_setting("physics/2d/default_gravity_vector", dir);
+                ps->set_setting("physics/2d/default_gravity", mag);
+                Ref<World2D> world = vp ? vp->find_world_2d() : Ref<World2D>();
+                if (world.is_valid()) {
+                    PhysicsServer2D::get_singleton()->area_set_param(world->get_space(), PhysicsServer2D::AREA_PARAM_GRAVITY_VECTOR, dir);
+                    PhysicsServer2D::get_singleton()->area_set_param(world->get_space(), PhysicsServer2D::AREA_PARAM_GRAVITY, mag);
+                }
             }
             return Variant();
         }
         if (METHOD_IS("physics_bounce") && args.size() >= 1) {
             r_handled = true;
-            ProjectSettings *ps = ProjectSettings::get_singleton();
-            if (!ps) return Variant();
-            double b = CLAMP((double)args[0], 0.0, 1.0);
-            // No global Godot "default bounce" setting — store it in a
-            // VG-private key so user code can introspect.  Per-body
-            // PhysicsMaterial is still the supported mechanism.
-            ps->set_setting("visual_gasic/physics/default_bounce", b);
+            const double bounce = CLAMP((double)args[0], 0.0, 1.0);
+            Object *body = args.size() >= 2 && args[1].get_type() == Variant::OBJECT ? (Object *)args[1] : nullptr;
+            if (body) {
+                Ref<PhysicsMaterial> material = body->get("physics_material_override");
+                if (material.is_valid()) {
+                    material = material->duplicate();
+                } else {
+                    material.instantiate();
+                }
+                material->set_bounce((float)bounce);
+                body->set("physics_material_override", material);
+            } else if (ProjectSettings *ps = ProjectSettings::get_singleton()) {
+                ps->set_setting("visual_gasic/physics/default_bounce", bounce);
+            }
             return Variant();
         }
 
-        // Ray.Cast2D(from2, to2[, mask]) / Ray.Cast3D(from3, to3[, mask]) —
-        // one-shot raycast that returns the same Dictionary shape as
-        // Physics.Ray.  Reuses physics_ray's machinery by re-dispatching.
+        // Ray.Cast2D(from, to[, mask]) / Ray.Cast3D(from, to[, mask]) — returns
+        // Godot's hit Dictionary (position, normal, collider, ...) or an empty one.
         if ((METHOD_IS("ray_cast2d") || METHOD_IS("ray_cast3d")) && args.size() >= 2) {
             r_handled = true;
-            if (!instance || !instance->get_owner()) return Dictionary();
-            Node *owner_node = Object::cast_to<Node>(instance->get_owner());
-            if (!owner_node) return Dictionary();
-            uint32_t mask = (args.size() >= 3) ? (uint32_t)(int)args[2] : 0xFFFFFFFFu;
-            Dictionary out;
-            bool is_2d = METHOD_IS("ray_cast2d");
-            if (is_2d) {
-                Viewport *vp = owner_node->get_viewport();
-                if (!vp) { out["Hit"] = false; return out; }
+            Node *owner_node = instance ? Object::cast_to<Node>(instance->get_owner()) : nullptr;
+            Viewport *vp = owner_node && owner_node->is_inside_tree() ? owner_node->get_viewport() : nullptr;
+            if (!vp) return Dictionary();
+            const uint32_t mask = (args.size() >= 3) ? (uint32_t)(int64_t)args[2] : 0xFFFFFFFFu;
+            if (METHOD_IS("ray_cast2d")) {
                 Ref<World2D> w = vp->find_world_2d();
-                if (!w.is_valid()) { out["Hit"] = false; return out; }
-                PhysicsDirectSpaceState2D *ss = PhysicsServer2D::get_singleton()->space_get_direct_state(w->get_space());
-                if (!ss) { out["Hit"] = false; return out; }
+                PhysicsDirectSpaceState2D *ss = w.is_valid() ? PhysicsServer2D::get_singleton()->space_get_direct_state(w->get_space()) : nullptr;
+                if (!ss) return Dictionary();
                 Ref<PhysicsRayQueryParameters2D> q; q.instantiate();
                 q->set_from((Vector2)args[0]);
                 q->set_to((Vector2)args[1]);
                 q->set_collision_mask(mask);
-                Dictionary r = ss->intersect_ray(q);
-                if (r.is_empty()) { out["Hit"] = false; return out; }
-                out["Hit"]      = true;
-                out["Collider"] = r.get("collider", Variant());
-                out["Point"]    = r.get("position", Variant());
-                out["Normal"]   = r.get("normal", Variant());
-                Vector2 from2 = args[0], pt2 = r.get("position", Vector2());
-                out["Distance"] = (double)from2.distance_to(pt2);
-                return out;
-            } else {
-                Node *n = owner_node;
-                Node3D *n3 = Object::cast_to<Node3D>(owner_node);
-                while (n && !n3) { n = n->get_parent(); n3 = Object::cast_to<Node3D>(n); }
-                if (!n3) { out["Hit"] = false; return out; }
-                Ref<World3D> w = n3->get_world_3d();
-                if (!w.is_valid()) { out["Hit"] = false; return out; }
-                PhysicsDirectSpaceState3D *ss = PhysicsServer3D::get_singleton()->space_get_direct_state(w->get_space());
-                if (!ss) { out["Hit"] = false; return out; }
-                Ref<PhysicsRayQueryParameters3D> q; q.instantiate();
-                q->set_from((Vector3)args[0]);
-                q->set_to((Vector3)args[1]);
-                q->set_collision_mask(mask);
-                Dictionary r = ss->intersect_ray(q);
-                if (r.is_empty()) { out["Hit"] = false; return out; }
-                out["Hit"]      = true;
-                out["Collider"] = r.get("collider", Variant());
-                out["Point"]    = r.get("position", Variant());
-                out["Normal"]   = r.get("normal", Variant());
-                Vector3 from3 = args[0], pt3 = r.get("position", Vector3());
-                out["Distance"] = (double)from3.distance_to(pt3);
-                return out;
+                return ss->intersect_ray(q);
             }
+            Ref<World3D> w = vp->find_world_3d();
+            PhysicsDirectSpaceState3D *ss = w.is_valid() ? PhysicsServer3D::get_singleton()->space_get_direct_state(w->get_space()) : nullptr;
+            if (!ss) return Dictionary();
+            Ref<PhysicsRayQueryParameters3D> q; q.instantiate();
+            q->set_from((Vector3)args[0]);
+            q->set_to((Vector3)args[1]);
+            q->set_collision_mask(mask);
+            return ss->intersect_ray(q);
         }
 
         // Joypad.IsConnected(idx) — alias of Joypad.Connected.
@@ -3965,31 +4054,48 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             Input *in = Input::get_singleton();
             return in ? in->is_joy_known((int)args[0]) : false;
         }
-        // Joypad.Stick("left"|"right", idx) → Vector2(axisX, axisY).
+        // Joypad.Stick(device, side) with side 0/"left" or 1/"right".
+        // The older ("left"|"right", device) order is still accepted.
         if (METHOD_IS("joypad_stick") && args.size() == 2) {
             r_handled = true;
             Input *in = Input::get_singleton();
             if (!in) return Vector2();
-            String side = String(args[0]).to_lower();
-            int dev = (int)args[1];
-            int ax_x = (side == "right") ? (int)JOY_AXIS_RIGHT_X : (int)JOY_AXIS_LEFT_X;
-            int ax_y = (side == "right") ? (int)JOY_AXIS_RIGHT_Y : (int)JOY_AXIS_LEFT_Y;
+            const bool side_first = args[0].get_type() == Variant::STRING;
+            const Variant side = side_first ? args[0] : args[1];
+            int dev = (int)(side_first ? args[1] : args[0]);
+            const bool right = side.get_type() == Variant::STRING
+                    ? String(side).to_lower() == "right"
+                    : (int)side == 1;
+            int ax_x = right ? (int)JOY_AXIS_RIGHT_X : (int)JOY_AXIS_LEFT_X;
+            int ax_y = right ? (int)JOY_AXIS_RIGHT_Y : (int)JOY_AXIS_LEFT_Y;
             return Vector2(
                 (real_t)in->get_joy_axis(dev, (JoyAxis)ax_x),
                 (real_t)in->get_joy_axis(dev, (JoyAxis)ax_y));
         }
 
-        // Animation.Loop(player, name, bool) — set loop mode of an Animation
-        // resource on the given AnimationPlayer.
-        if (METHOD_IS("animation_loop") && args.size() == 3) {
+        // Animation.Loop(name, looped [, player]). Without a player, the first
+        // AnimationPlayer below the owner is used. (player, name, looped) is also accepted.
+        if (METHOD_IS("animation_loop") && (args.size() == 2 || args.size() == 3)) {
             r_handled = true;
-            if (args[0].get_type() != Variant::OBJECT) return Variant();
-            AnimationPlayer *p = Object::cast_to<AnimationPlayer>((Object *)args[0]);
-            if (!p) return Variant();
-            String name = args[1];
+            const bool player_first = args.size() == 3 && args[0].get_type() == Variant::OBJECT;
+            AnimationPlayer *p = nullptr;
+            if (player_first) {
+                p = Object::cast_to<AnimationPlayer>((Object *)args[0]);
+            } else if (args.size() == 3) {
+                p = args[2].get_type() == Variant::OBJECT ? Object::cast_to<AnimationPlayer>((Object *)args[2]) : nullptr;
+            } else if (instance && Object::cast_to<Node>(instance->get_owner())) {
+                TypedArray<Node> players = Object::cast_to<Node>(instance->get_owner())->find_children("*", "AnimationPlayer", true, false);
+                if (!players.is_empty()) p = Object::cast_to<AnimationPlayer>(players[0]);
+            }
+            if (!p) {
+                if (instance) instance->raise_runtime_error("Animation.Loop: no AnimationPlayer found");
+                return Variant();
+            }
+            const String name = args[player_first ? 1 : 0];
+            const bool looped = args[player_first ? 2 : 1];
             Ref<Animation> a = p->get_animation(StringName(name));
             if (a.is_valid()) {
-                a->set_loop_mode(((bool)args[2]) ? Animation::LOOP_LINEAR : Animation::LOOP_NONE);
+                a->set_loop_mode(looped ? Animation::LOOP_LINEAR : Animation::LOOP_NONE);
             }
             return Variant();
         }
@@ -4001,8 +4107,35 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             return in ? in->get_magnetometer() : Vector3();
         }
 
-        // Theme.Set(ctl, key, value) / Theme.Get(ctl, key) — auto-pick the
-        // theme override category from the value's type.
+        // Theme.Set(ctl, kind, name, value) / Theme.Get(ctl, kind, name).
+        if ((METHOD_IS("theme_set") && args.size() == 4) || (METHOD_IS("theme_get") && args.size() == 3)) {
+            r_handled = true;
+            Control *c = args[0].get_type() == Variant::OBJECT ? Object::cast_to<Control>((Object *)args[0]) : nullptr;
+            if (!c) return Variant();
+            const String kind = String(args[1]).to_lower();
+            const StringName key = StringName(String(args[2]));
+            const bool write = args.size() == 4;
+            if (kind == "color") {
+                if (!write) return c->get_theme_color(key);
+                c->add_theme_color_override(key, (Color)args[3]);
+            } else if (kind == "constant") {
+                if (!write) return (int64_t)c->get_theme_constant(key);
+                c->add_theme_constant_override(key, (int)args[3]);
+            } else if (kind == "font_size") {
+                if (!write) return (int64_t)c->get_theme_font_size(key);
+                c->add_theme_font_size_override(key, (int)args[3]);
+            } else if (kind == "font") {
+                if (!write) return Variant(c->get_theme_font(key));
+                Ref<Font> f = args[3].get_type() == Variant::OBJECT ? Object::cast_to<Font>((Object *)args[3]) : nullptr;
+                if (f.is_valid()) c->add_theme_font_override(key, f);
+            } else if (kind == "style") {
+                if (!write) return Variant(c->get_theme_stylebox(key));
+                Ref<StyleBox> sb = args[3].get_type() == Variant::OBJECT ? Object::cast_to<StyleBox>((Object *)args[3]) : nullptr;
+                if (sb.is_valid()) c->add_theme_stylebox_override(key, sb);
+            }
+            return Variant();
+        }
+        // Short forms: Theme.Set(ctl, key, value) picks the category from the value.
         if (METHOD_IS("theme_set") && args.size() == 3) {
             r_handled = true;
             if (args[0].get_type() != Variant::OBJECT) return Variant();
@@ -4120,7 +4253,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         if (h > 4096) h = 4096;
         Ref<Image> img = Image::create_empty(w, h, false, Image::FORMAT_RGBA8);
         if (img.is_valid()) {
-            Color fill_col = Color(1, 1, 1, 1); // white by default
+            Color fill_col = Color(0, 0, 0, 0);
             if (args.size() > 2) fill_col = (Color)args[2];
             img->fill(fill_col);
         }
@@ -4144,7 +4277,7 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             if (w > 4096) w = 4096; if (h > 4096) h = 4096;
             Ref<Image> img = Image::create_empty(w, h, false, Image::FORMAT_RGBA8);
             if (img.is_valid()) {
-                Color fill_col = Color(1, 1, 1, 1);
+                Color fill_col = Color(0, 0, 0, 0);
                 if (args.size() > 2) fill_col = (Color)args[2];
                 img->fill(fill_col);
                 Ref<ImageTexture> tex = ImageTexture::create_from_image(img);
@@ -4314,17 +4447,6 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         int btn = args[0];
         return Input::get_singleton()->is_mouse_button_pressed((MouseButton)btn);
     }
-    if (METHOD_IS("rnd") && args.size() == 0) {
-        r_handled = true;
-        return UtilityFunctions::randf();
-    }
-    if (METHOD_IS("rnd") && args.size() == 1) {
-        r_handled = true;
-        // VB6 Rnd() - if arg <= 0, returns 0 or reseeds, otherwise returns random
-        double arg = (double)args[0];
-        if (arg <= 0) return 0.0;
-        return UtilityFunctions::randf();
-    }
     if (METHOD_IS("randomize") && args.size() == 0) {
         r_handled = true;
         // Use current time as seed
@@ -4390,42 +4512,12 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     if (METHOD_IS("cstr") && args.size() == 1) { r_handled = true; return variant_to_cstr(args[0]); }
     if (METHOD_IS("val") && args.size() == 1) { r_handled = true; return _vg_val(args[0]); }
     if (METHOD_IS("strcomp") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int mode = (args.size() >= 3) ? (int)args[2] : 0; int cmp = (mode == 1) ? s1.nocasecmp_to(s2) : s1.casecmp_to(s2); if (cmp < 0) return (int64_t)-1; if (cmp > 0) return (int64_t)1; return (int64_t)0; }
-    if (METHOD_IS("instr") && args.size() >= 2) { r_handled = true; if (args.size() == 2) { String s1 = args[0]; String s2 = args[1]; int pos = s1.find(s2); if (pos==-1) return 0; return pos+1; } else { int start = (int)args[0]; String s1 = args[1]; String s2 = args[2]; if (start < 1) start = 1; if (start > s1.length()) return 0; int pos = s1.find(s2, start - 1); if (pos==-1) return 0; return pos+1; } }
-    if (METHOD_IS("instrrev") && args.size() >= 2) { r_handled = true; String s1 = args[0]; String s2 = args[1]; int start = (args.size() >= 3) ? (int)args[2] - 1 : s1.length() - 1; if (start < 0 || start >= s1.length()) start = s1.length() - 1; int pos = s1.rfind(s2, start); if (pos == -1) return 0; return pos + 1; }
-    if (METHOD_IS("replace") && args.size() == 3) { r_handled = true; return String(args[0]).replace(String(args[1]), String(args[2])); }
     if (METHOD_IS("trim") && args.size() == 1) { r_handled = true; return String(args[0]).strip_edges(); }
     if (METHOD_IS("ltrim") && args.size() == 1) { r_handled = true; return String(args[0]).strip_edges(true,false); }
     if (METHOD_IS("rtrim") && args.size() == 1) { r_handled = true; return String(args[0]).strip_edges(false,true); }
     if (METHOD_IS("strreverse") && args.size() == 1) { r_handled = true; String s = args[0]; String res=""; for(int i=s.length()-1;i>=0;i--) res += s[i]; return res; }
     if (METHOD_IS("hex") && args.size() == 1) { r_handled = true; int64_t val = (int64_t)args[0]; return String::num_int64(val,16).to_upper(); }
     if (METHOD_IS("oct") && args.size() == 1) { r_handled = true; int64_t val = (int64_t)args[0]; return String::num_int64(val,8); }
-    if (METHOD_IS("split") && args.size() >= 2) { r_handled = true; PackedStringArray psa = String(args[0]).split(String(args[1])); Array ret; for (int i = 0; i < psa.size(); i++) { ret.push_back(psa[i]); } return ret; }
-    if (METHOD_IS("join") && args.size() == 2) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::PACKED_STRING_ARRAY) {
-            PackedStringArray psa = v;
-            return String(args[1]).join(psa);
-        }
-        if (v.get_type() == Variant::ARRAY) {
-            Array arr = v;
-            PackedStringArray psa;
-            for (int i = 0; i < arr.size(); i++) {
-                Variant elem = arr[i];
-                if (elem.get_type() == Variant::FLOAT) {
-                    double d = (double)elem;
-                    if (Math::is_finite(d) && d == Math::floor(d) && d >= (double)INT64_MIN && d <= (double)INT64_MAX)
-                        psa.push_back(String::num_int64((int64_t)d));
-                    else
-                        psa.push_back((String)elem);
-                } else {
-                    psa.push_back((String)elem);
-                }
-            }
-            return String(args[1]).join(psa);
-        }
-        return String();
-    }
 
     // Math Library
     if (METHOD_IS("sin") && args.size() == 1) { r_handled = true; return ::sin((double)args[0]); }
@@ -4444,20 +4536,17 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     }
     if (METHOD_IS("sgn") && args.size() == 1) { r_handled = true; double d = (double)args[0]; if (d>0) return (int64_t)1; if (d<0) return (int64_t)-1; return (int64_t)0; }
     if (METHOD_IS("int") && args.size() == 1) { r_handled = true; if (args[0].get_type() == Variant::INT) return (int64_t)args[0]; return (int64_t)floor((double)args[0]); }
-    if (METHOD_IS("rnd") && (args.size() == 0 || args.size() == 1)) { r_handled = true; return UtilityFunctions::randf(); }
-    if (METHOD_IS("randomize") && args.size() == 0) { r_handled = true; UtilityFunctions::randomize(); return Variant(); }
-    if (METHOD_IS("randomize") && args.size() == 1) { r_handled = true; UtilityFunctions::seed((int64_t)args[0]); return Variant(); }
+    if (METHOD_IS("rnd") && args.size() <= 1) {
+        r_handled = true;
+        const auto next_random = [] { return UtilityFunctions::randf(); };
+        return args.is_empty() ? VGMathContracts::rnd(next_random) :
+                                 VGMathContracts::rnd((double)args[0], next_random);
+    }
     if (METHOD_IS("fix") && args.size() == 1) { r_handled = true; double v = (double)args[0]; return v < 0 ? ceil(v) : floor(v); }
 
-    if (METHOD_IS("round") && args.size() >= 1) {
+    if (METHOD_IS("round") && (args.size() == 1 || args.size() == 2)) {
         r_handled = true;
-        double val = (double)args[0];
-        if (args.size() > 1) {
-            int digits = (int)args[1];
-            double step = pow(10.0, -digits);
-            return Math::snapped(val, step);
-        }
-        return round(val);
+        return VGMathContracts::round((double)args[0], args.size() == 2 ? (int)args[1] : 0);
     }
 
     if (METHOD_IS("randrange") && args.size() == 2) {
@@ -4467,11 +4556,10 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         return min + UtilityFunctions::randf() * (max - min);
     }
 
-    if (METHOD_IS("cint") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
-    if (METHOD_IS("clng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
-    if (METHOD_IS("clnglng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_integer(args[0]); }
-    if (METHOD_IS("csng") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_double(args[0]); }
-    if (METHOD_IS("cdbl") && args.size() == 1) { r_handled = true; return VisualGasicInstance::vb_to_double(args[0]); }
+    if (METHOD_IS("cint") && args.size() == 1) { r_handled = true; return builtin_cint(args[0], instance); }
+    if ((METHOD_IS("clng") || METHOD_IS("clnglng")) && args.size() == 1) { r_handled = true; return builtin_clng(args[0], instance); }
+    if (METHOD_IS("csng") && args.size() == 1) { r_handled = true; return builtin_csng(args[0], instance); }
+    if (METHOD_IS("cdbl") && args.size() == 1) { r_handled = true; return builtin_cdbl(args[0], instance); }
     if (METHOD_IS("cbool") && args.size() == 1) { r_handled = true; return builtin_cbool(args[0]); }
     if (METHOD_IS("cbyte") && args.size() == 1) { r_handled = true; int64_t v = args[0].get_type() == Variant::STRING ? (int64_t)VisualGasicInstance::vb_to_double(args[0]) : (int64_t)args[0]; if (v < 0) v = 0; if (v > 255) v = 255; return v; }
     if (METHOD_IS("cdate") && args.size() == 1) {
@@ -5110,40 +5198,8 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
     // IsDate - checks if value can be converted to a date
     if (METHOD_IS("isdate") && args.size() == 1) {
         r_handled = true;
-        Variant v = args[0];
-        // In VB6, IsDate returns True if the expression can be converted to a date
-        if (v.get_type() == Variant::NIL) return false;
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v).strip_edges();
-            if (s.is_empty()) return false;
-            // Try to parse common date formats
-            // VB6 accepts formats like "1/1/2000", "January 1, 2000", "2000-01-01"
-            // For simplicity, check if it contains date-like patterns
-            // Godot doesn't have built-in date parsing, so we'll do basic checks
-            if (s.contains("/") || s.contains("-")) {
-                // Check for numeric date pattern like 1/1/2000 or 2000-01-01
-                PackedStringArray parts;
-                if (s.contains("/")) parts = s.split("/");
-                else parts = s.split("-");
-                if (parts.size() >= 3) {
-                    bool all_numeric = true;
-                    for (int i = 0; i < parts.size() && i < 3; i++) {
-                        if (!parts[i].strip_edges().is_valid_int()) {
-                            all_numeric = false;
-                            break;
-                        }
-                    }
-                    return all_numeric;
-                }
-            }
-            return false;
-        }
-        // Godot doesn't have a native Date type, but INT/FLOAT could be Unix timestamps
-        if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            // Consider numbers as potentially valid date serials (VB6 stores dates as doubles)
-            return true;
-        }
-        return false;
+        VGDate::DateTime value;
+        return VGDate::parse(args[0], value);
     }
     
     // IsEmpty - checks if variable is uninitialized (Empty in VB6)
@@ -5273,457 +5329,169 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
                (second < 10 ? "0" : "") + String::num_int64(second) + " " + ampm;
     }
     
-    // Year(date) - extracts year from date string or serial
-    if (METHOD_IS("year") && args.size() == 1) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v);
-            // Try to parse MM/DD/YYYY or YYYY-MM-DD
-            if (s.contains("/")) {
-                PackedStringArray parts = s.split("/");
-                if (parts.size() >= 3) return (int64_t)parts[2].to_int();
-            } else if (s.contains("-")) {
-                PackedStringArray parts = s.split("-");
-                if (parts.size() >= 1) return (int64_t)parts[0].to_int();
-            }
-        } else if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            // Treat as Unix timestamp
-            int64_t ts = (int64_t)v;
-            Dictionary datetime = Time::get_singleton()->get_datetime_dict_from_unix_time(ts);
-            return (int64_t)(int)datetime["year"];
+    // Date inputs share one parser and Gregorian arithmetic implementation.
+    auto date_integer = [](const Variant &v, int64_t &out) {
+        double numeric = 0;
+        if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT || v.get_type() == Variant::BOOL) {
+            numeric = VisualGasicInstance::vb_to_double(v);
+        } else if (v.get_type() == Variant::STRING) {
+            String text = String(v).strip_edges();
+            int64_t radix = 0;
+            if (VisualGasicInstance::vb_parse_radix_string(text, radix)) numeric = static_cast<double>(radix);
+            else if (text.is_valid_int() || text.is_valid_float()) numeric = text.to_float();
+            else return false;
+        } else {
+            return false;
         }
-        return 0;
-    }
-    
-    // Month(date) - extracts month from date string or serial
-    if (METHOD_IS("month") && args.size() == 1) {
+        if (!std::isfinite(numeric) || numeric < -400000000000.0 || numeric > 400000000000.0) return false;
+        out = VisualGasicInstance::vb_round_half_even(numeric);
+        return true;
+    };
+    auto date_option = [&](int index, int maximum, int &out) {
+        out = 1;
+        if (args.size() <= index) return true;
+        int64_t value;
+        if (!date_integer(args[index], value) || value < 0 || value > maximum) return false;
+        if (value != 0) out = static_cast<int>(value);
+        return true;
+    };
+    if ((METHOD_IS("year") || METHOD_IS("month") || METHOD_IS("day") ||
+            METHOD_IS("hour") || METHOD_IS("minute") || METHOD_IS("second")) && args.size() == 1) {
         r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v);
-            if (s.contains("/")) {
-                PackedStringArray parts = s.split("/");
-                if (parts.size() >= 1) return (int64_t)parts[0].to_int();
-            } else if (s.contains("-")) {
-                PackedStringArray parts = s.split("-");
-                if (parts.size() >= 2) return (int64_t)parts[1].to_int();
-            }
-        } else if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            int64_t ts = (int64_t)v;
-            Dictionary datetime = Time::get_singleton()->get_datetime_dict_from_unix_time(ts);
-            return (int64_t)(int)datetime["month"];
+        VGDate::DateTime d;
+        if (!VGDate::parse(args[0], d)) {
+            if (instance) instance->raise_runtime_error("Type mismatch: " + p_method, 13);
+            else UtilityFunctions::push_error("Type mismatch: " + p_method);
+            return Variant();
         }
-        return 0;
+        if (METHOD_IS("year")) return (int64_t)d.year;
+        if (METHOD_IS("month")) return (int64_t)d.month;
+        if (METHOD_IS("day")) return (int64_t)d.day;
+        if (METHOD_IS("hour")) return (int64_t)d.hour;
+        if (METHOD_IS("minute")) return (int64_t)d.minute;
+        return (int64_t)d.second;
     }
-    
-    // Day(date) - extracts day from date string or serial
-    if (METHOD_IS("day") && args.size() == 1) {
+
+    if ((METHOD_IS("dateserial") || METHOD_IS("timeserial")) && args.size() == 3) {
         r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v);
-            if (s.contains("/")) {
-                PackedStringArray parts = s.split("/");
-                if (parts.size() >= 2) return (int64_t)parts[1].to_int();
-            } else if (s.contains("-")) {
-                PackedStringArray parts = s.split("-");
-                if (parts.size() >= 3) return (int64_t)parts[2].to_int();
-            }
-        } else if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            int64_t ts = (int64_t)v;
-            Dictionary datetime = Time::get_singleton()->get_datetime_dict_from_unix_time(ts);
-            return (int64_t)(int)datetime["day"];
+        VGDate::DateTime d;
+        int64_t a, b, c;
+        if (!date_integer(args[0], a) || !date_integer(args[1], b) || !date_integer(args[2], c)) {
+            if (instance) instance->raise_runtime_error("Invalid numeric argument: " + p_method, 13);
+            else UtilityFunctions::push_error("Invalid numeric argument: " + p_method);
+            return Variant();
         }
-        return 0;
-    }
-    
-    // Hour(time) - extracts hour from time string or serial
-    if (METHOD_IS("hour") && args.size() == 1) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v);
-            String time_part = s;
-            bool is_pm = s.to_upper().contains("PM");
-            bool is_am = s.to_upper().contains("AM");
-            
-            // Handle date/time combo like "6/15/2024 2:30:45 PM"
-            if (s.contains("/") && s.contains(" ")) {
-                PackedStringArray dt_parts = s.split(" ");
-                if (dt_parts.size() >= 2) {
-                    // Skip the date part, get time portion
-                    time_part = "";
-                    for (int i = 1; i < dt_parts.size(); i++) {
-                        if (dt_parts[i].contains(":")) {
-                            time_part = dt_parts[i];
-                            break;
-                        }
-                    }
-                }
-            }
-            // Handle standalone time with AM/PM like "3:45:30 PM"
-            else if (s.contains(":") && s.contains(" ")) {
-                time_part = s.split(" ")[0];  // Get the time portion before AM/PM
-            }
-            
-            // Parse HH:MM:SS
-            if (time_part.contains(":")) {
-                PackedStringArray parts = time_part.split(":");
-                if (parts.size() >= 1) {
-                    int h = parts[0].to_int();
-                    // Check for AM/PM
-                    if (is_pm && h != 12) h += 12;
-                    else if (is_am && h == 12) h = 0;
-                    return (int64_t)h;
-                }
-            }
-        } else if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            int64_t ts = (int64_t)v;
-            Dictionary datetime = Time::get_singleton()->get_datetime_dict_from_unix_time(ts);
-            return (int64_t)(int)datetime["hour"];
+        if (a < -32768 || a > 32767 || b < -32768 || b > 32767 || c < -32768 || c > 32767) {
+            if (instance) instance->raise_runtime_error("Overflow: " + p_method, 6);
+            else UtilityFunctions::push_error("Overflow: " + p_method);
+            return Variant();
         }
-        return 0;
-    }
-    
-    // Minute(time) - extracts minute from time string or serial
-    if (METHOD_IS("minute") && args.size() == 1) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v);
-            String time_part = s;
-            
-            // Handle date/time combo
-            if (s.contains("/") && s.contains(" ")) {
-                PackedStringArray dt_parts = s.split(" ");
-                for (int i = 1; i < dt_parts.size(); i++) {
-                    if (dt_parts[i].contains(":")) {
-                        time_part = dt_parts[i];
-                        break;
-                    }
-                }
-            }
-            // Handle standalone time with AM/PM
-            else if (s.contains(":") && s.contains(" ")) {
-                time_part = s.split(" ")[0];
-            }
-            
-            if (time_part.contains(":")) {
-                PackedStringArray parts = time_part.split(":");
-                if (parts.size() >= 2) return (int64_t)parts[1].to_int();
-            }
-        } else if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            int64_t ts = (int64_t)v;
-            Dictionary datetime = Time::get_singleton()->get_datetime_dict_from_unix_time(ts);
-            return (int64_t)(int)datetime["minute"];
+        const bool ok = METHOD_IS("dateserial") ? VGDate::serial(a, b, c, d) : VGDate::time_serial(a, b, c, d);
+        if (!ok) {
+            if (instance) instance->raise_runtime_error("Invalid date or time: " + p_method, 5);
+            else UtilityFunctions::push_error("Invalid date or time: " + p_method);
+            return Variant();
         }
-        return 0;
+        return VGDate::datetime_string(d);
     }
-    
-    // Second(time) - extracts second from time string or serial
-    if (METHOD_IS("second") && args.size() == 1) {
-        r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::STRING) {
-            String s = String(v);
-            String time_part = s;
-            
-            // Handle date/time combo
-            if (s.contains("/") && s.contains(" ")) {
-                PackedStringArray dt_parts = s.split(" ");
-                for (int i = 1; i < dt_parts.size(); i++) {
-                    if (dt_parts[i].contains(":")) {
-                        time_part = dt_parts[i];
-                        break;
-                    }
-                }
-            }
-            // Handle standalone time with AM/PM
-            else if (s.contains(":") && s.contains(" ")) {
-                time_part = s.split(" ")[0];
-            }
-            
-            if (time_part.contains(":")) {
-                PackedStringArray parts = time_part.split(":");
-                if (parts.size() >= 3) {
-                    return (int64_t)parts[2].to_int();
-                }
-            }
-        } else if (v.get_type() == Variant::INT || v.get_type() == Variant::FLOAT) {
-            int64_t ts = (int64_t)v;
-            Dictionary datetime = Time::get_singleton()->get_datetime_dict_from_unix_time(ts);
-            return (int64_t)(int)datetime["second"];
-        }
-        return 0;
-    }
-    
-    // DateSerial(year, month, day) - creates a date from components
-    if (METHOD_IS("dateserial") && args.size() == 3) {
-        r_handled = true;
-        int year = (int)args[0];
-        int month = (int)args[1];
-        int day = (int)args[2];
-        // Return as MM/DD/YYYY string (VB6 format)
-        return String::num_int64(month) + "/" + String::num_int64(day) + "/" + String::num_int64(year);
-    }
-    
-    // TimeSerial(hour, minute, second) - creates a time from components
-    if (METHOD_IS("timeserial") && args.size() == 3) {
-        r_handled = true;
-        int hour = (int)args[0];
-        int minute = (int)args[1];
-        int second = (int)args[2];
-        String ampm = hour >= 12 ? "PM" : "AM";
-        int hour12 = hour % 12;
-        if (hour12 == 0) hour12 = 12;
-        return String::num_int64(hour12) + ":" + (minute < 10 ? "0" : "") + String::num_int64(minute) + ":" + 
-               (second < 10 ? "0" : "") + String::num_int64(second) + " " + ampm;
-    }
-    
-    // DateAdd(interval, number, date) - adds interval to date
-    // Intervals: "yyyy" (year), "m" (month), "d" (day), "h" (hour), "n" (minute), "s" (second)
+
     if (METHOD_IS("dateadd") && args.size() == 3) {
         r_handled = true;
-        String interval = String(args[0]).to_lower();
-        int number = (int)args[1];
-        String date_str = String(args[2]);
-        
-        // Parse the date
-        int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
-        bool has_time = date_str.contains(":");
-        
-        // Parse date portion
-        String date_part = date_str;
-        String time_part = "";
-        if (has_time && date_str.contains(" ")) {
-            PackedStringArray dt_parts = date_str.split(" ");
-            date_part = dt_parts[0];
-            if (dt_parts.size() >= 2) time_part = dt_parts[1];
+        VGDate::DateTime d;
+        if (!VGDate::parse(args[2], d)) {
+            if (instance) instance->raise_runtime_error("Type mismatch: DateAdd", 13);
+            else UtilityFunctions::push_error("Type mismatch: DateAdd");
+            return Variant();
         }
-        
-        if (date_part.contains("/")) {
-            PackedStringArray parts = date_part.split("/");
-            if (parts.size() >= 3) {
-                month = parts[0].to_int();
-                day = parts[1].to_int();
-                year = parts[2].to_int();
-            }
-        } else if (date_part.contains("-")) {
-            PackedStringArray parts = date_part.split("-");
-            if (parts.size() >= 3) {
-                year = parts[0].to_int();
-                month = parts[1].to_int();
-                day = parts[2].to_int();
-            }
+        int64_t amount;
+        if (!date_integer(args[1], amount)) {
+            if (instance) instance->raise_runtime_error("Invalid numeric argument: DateAdd", 13);
+            else UtilityFunctions::push_error("Invalid numeric argument: DateAdd");
+            return Variant();
         }
-        
-        // Parse time if present
-        if (!time_part.is_empty() && time_part.contains(":")) {
-            PackedStringArray parts = time_part.split(":");
-            if (parts.size() >= 1) hour = parts[0].to_int();
-            if (parts.size() >= 2) minute = parts[1].to_int();
-            if (parts.size() >= 3) {
-                String sec_str = parts[2];
-                if (sec_str.contains(" ")) sec_str = sec_str.split(" ")[0];
-                second = sec_str.to_int();
-            }
-            // Handle AM/PM
-            if (time_part.to_upper().contains("PM") && hour != 12) hour += 12;
-            else if (time_part.to_upper().contains("AM") && hour == 12) hour = 0;
+        if (amount < INT32_MIN || amount > INT32_MAX) {
+            if (instance) instance->raise_runtime_error("Overflow: DateAdd", 6);
+            else UtilityFunctions::push_error("Overflow: DateAdd");
+            return Variant();
         }
-        
-        // Apply the interval
-        if (interval == "yyyy" || interval == "y") year += number;
-        else if (interval == "m") month += number;
-        else if (interval == "d") day += number;
-        else if (interval == "h") hour += number;
-        else if (interval == "n") minute += number;
-        else if (interval == "s") second += number;
-        
-        // Normalize using Godot's time functions
-        Dictionary dt;
-        dt["year"] = year;
-        dt["month"] = month;
-        dt["day"] = day;
-        dt["hour"] = hour;
-        dt["minute"] = minute;
-        dt["second"] = second;
-        int64_t unix_ts = Time::get_singleton()->get_unix_time_from_datetime_dict(dt);
-        Dictionary result = Time::get_singleton()->get_datetime_dict_from_unix_time(unix_ts);
-        
-        year = (int)result["year"];
-        month = (int)result["month"];
-        day = (int)result["day"];
-        hour = (int)result["hour"];
-        minute = (int)result["minute"];
-        second = (int)result["second"];
-        
-        if (has_time) {
-            String ampm = hour >= 12 ? "PM" : "AM";
-            int hour12 = hour % 12;
-            if (hour12 == 0) hour12 = 12;
-            return String::num_int64(month) + "/" + String::num_int64(day) + "/" + String::num_int64(year) + " " +
-                   String::num_int64(hour12) + ":" + (minute < 10 ? "0" : "") + String::num_int64(minute) + ":" + 
-                   (second < 10 ? "0" : "") + String::num_int64(second) + " " + ampm;
+        if (!VGDate::add(String(args[0]).to_lower(), amount, d)) {
+            if (instance) instance->raise_runtime_error("Invalid interval or date out of range: DateAdd", 5);
+            else UtilityFunctions::push_error("Invalid interval or date out of range: DateAdd");
+            return Variant();
         }
-        return String::num_int64(month) + "/" + String::num_int64(day) + "/" + String::num_int64(year);
-    }
-    
-    // DateDiff(interval, date1, date2) - returns difference between dates
-    if (METHOD_IS("datediff") && args.size() == 3) {
-        r_handled = true;
-        String interval = String(args[0]).to_lower();
-        String date1_str = String(args[1]);
-        String date2_str = String(args[2]);
-        
-        // Helper lambda to parse date to unix timestamp
-        auto parse_to_unix = [](const String& ds) -> int64_t {
-            int year = 0, month = 1, day = 1, hour = 0, minute = 0, second = 0;
-            String date_part = ds;
-            String time_part = "";
-            if (ds.contains(" ")) {
-                PackedStringArray dt_parts = ds.split(" ");
-                date_part = dt_parts[0];
-                if (dt_parts.size() >= 2) time_part = dt_parts[1];
-            }
-            
-            if (date_part.contains("/")) {
-                PackedStringArray parts = date_part.split("/");
-                if (parts.size() >= 3) {
-                    month = parts[0].to_int();
-                    day = parts[1].to_int();
-                    year = parts[2].to_int();
-                }
-            } else if (date_part.contains("-")) {
-                PackedStringArray parts = date_part.split("-");
-                if (parts.size() >= 3) {
-                    year = parts[0].to_int();
-                    month = parts[1].to_int();
-                    day = parts[2].to_int();
-                }
-            }
-            
-            if (!time_part.is_empty() && time_part.contains(":")) {
-                PackedStringArray parts = time_part.split(":");
-                if (parts.size() >= 1) hour = parts[0].to_int();
-                if (parts.size() >= 2) minute = parts[1].to_int();
-                if (parts.size() >= 3) {
-                    String sec_str = parts[2];
-                    if (sec_str.contains(" ")) sec_str = sec_str.split(" ")[0];
-                    second = sec_str.to_int();
-                }
-                if (time_part.to_upper().contains("PM") && hour != 12) hour += 12;
-                else if (time_part.to_upper().contains("AM") && hour == 12) hour = 0;
-            }
-            
-            Dictionary dt;
-            dt["year"] = year;
-            dt["month"] = month;
-            dt["day"] = day;
-            dt["hour"] = hour;
-            dt["minute"] = minute;
-            dt["second"] = second;
-            return Time::get_singleton()->get_unix_time_from_datetime_dict(dt);
-        };
-        
-        int64_t ts1 = parse_to_unix(date1_str);
-        int64_t ts2 = parse_to_unix(date2_str);
-        int64_t diff_seconds = ts2 - ts1;
-        
-        if (interval == "s") return diff_seconds;
-        if (interval == "n") return diff_seconds / 60;
-        if (interval == "h") return diff_seconds / 3600;
-        if (interval == "d") return diff_seconds / 86400;
-        if (interval == "m") return diff_seconds / (86400 * 30);  // Approximate
-        if (interval == "yyyy" || interval == "y") return diff_seconds / (86400 * 365);  // Approximate
-        
-        return diff_seconds;
-    }
-    
-    // DatePart(interval, date) - extracts part of a date
-    if (METHOD_IS("datepart") && args.size() == 2) {
-        r_handled = true;
-        String interval = String(args[0]).to_lower();
-        String date_str = String(args[1]);
-        
-        int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
-        String date_part = date_str;
-        String time_part = "";
-        if (date_str.contains(" ")) {
-            PackedStringArray dt_parts = date_str.split(" ");
-            date_part = dt_parts[0];
-            if (dt_parts.size() >= 2) time_part = dt_parts[1];
-        }
-        
-        if (date_part.contains("/")) {
-            PackedStringArray parts = date_part.split("/");
-            if (parts.size() >= 3) {
-                month = parts[0].to_int();
-                day = parts[1].to_int();
-                year = parts[2].to_int();
-            }
-        } else if (date_part.contains("-")) {
-            PackedStringArray parts = date_part.split("-");
-            if (parts.size() >= 3) {
-                year = parts[0].to_int();
-                month = parts[1].to_int();
-                day = parts[2].to_int();
-            }
-        }
-        
-        if (!time_part.is_empty() && time_part.contains(":")) {
-            PackedStringArray parts = time_part.split(":");
-            if (parts.size() >= 1) hour = parts[0].to_int();
-            if (parts.size() >= 2) minute = parts[1].to_int();
-            if (parts.size() >= 3) {
-                String sec_str = parts[2];
-                if (sec_str.contains(" ")) sec_str = sec_str.split(" ")[0];
-                second = sec_str.to_int();
-            }
-            if (time_part.to_upper().contains("PM") && hour != 12) hour += 12;
-            else if (time_part.to_upper().contains("AM") && hour == 12) hour = 0;
-        }
-        
-        if (interval == "yyyy" || interval == "y") return (int64_t)year;
-        if (interval == "m") return (int64_t)month;
-        if (interval == "d") return (int64_t)day;
-        if (interval == "h") return (int64_t)hour;
-        if (interval == "n") return (int64_t)minute;
-        if (interval == "s") return (int64_t)second;
-        
-        return 0;
+        return VGDate::datetime_string(d);
     }
 
-    // Weekday(date, [firstDayOfWeek]) — returns 1..7 (Sunday=1 by default, VB6 convention)
-    if (METHOD_IS("weekday") && args.size() >= 1) {
+    if (METHOD_IS("datediff") && args.size() >= 3 && args.size() <= 5) {
         r_handled = true;
-        String date_str = String(args[0]);
-        int first_dow = (args.size() >= 2) ? (int)args[1] : 1; // 1 = vbSunday
-        // Parse MM/DD/YYYY
-        PackedStringArray parts = date_str.split("/");
-        if (parts.size() >= 3) {
-            int m = parts[0].to_int(), d = parts[1].to_int(), y = parts[2].to_int();
-            // Tomohiko Sakamoto's algorithm — returns 0=Sunday..6=Saturday
-            static int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
-            if (m < 3) y -= 1;
-            int dow = (y + y/4 - y/100 + y/400 + t[m-1] + d) % 7; // 0=Sun
-            // VB6: Sunday=1 with offset by firstDayOfWeek
-            int result = ((dow - (first_dow - 1) + 7) % 7) + 1;
-            return result;
+        VGDate::DateTime a, b;
+        int first = 1, first_week = 1;
+        const bool valid_options = date_option(3, 7, first) && date_option(4, 3, first_week);
+        if (!VGDate::parse(args[1], a) || !VGDate::parse(args[2], b)) {
+            if (instance) instance->raise_runtime_error("Type mismatch: DateDiff", 13);
+            else UtilityFunctions::push_error("Type mismatch: DateDiff");
+            return Variant();
         }
-        return 1; // default Sunday
+        int64_t result = 0;
+        if (!valid_options ||
+                !VGDate::diff(String(args[0]).to_lower(), a, b, first, result)) {
+            if (instance) instance->raise_runtime_error("Invalid interval or week settings: DateDiff", 5);
+            else UtilityFunctions::push_error("Invalid interval or week settings: DateDiff");
+            return Variant();
+        }
+        return result;
     }
 
-    // WeekdayName(weekday, [abbreviate], [firstDayOfWeek])
-    if (METHOD_IS("weekdayname") && args.size() >= 1) {
+    if (METHOD_IS("datepart") && args.size() >= 2 && args.size() <= 4) {
         r_handled = true;
-        int wd = (int)args[0]; // 1-based (1=Sunday in VB6 default)
-        bool abbr = (args.size() >= 2) ? (bool)args[1] : false;
-        const char* names_full[] = {"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"};
-        const char* names_abbr[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
-        int idx = ((wd - 1) % 7 + 7) % 7;
-        return String(abbr ? names_abbr[idx] : names_full[idx]);
+        VGDate::DateTime d;
+        int first = 1, first_week = 1;
+        const bool valid_options = date_option(2, 7, first) && date_option(3, 3, first_week);
+        if (!VGDate::parse(args[1], d)) {
+            if (instance) instance->raise_runtime_error("Type mismatch: DatePart", 13);
+            else UtilityFunctions::push_error("Type mismatch: DatePart");
+            return Variant();
+        }
+        int64_t result = 0;
+        if (!valid_options ||
+                !VGDate::part(String(args[0]).to_lower(), d, first, first_week, result)) {
+            if (instance) instance->raise_runtime_error("Invalid interval or week settings: DatePart", 5);
+            else UtilityFunctions::push_error("Invalid interval or week settings: DatePart");
+            return Variant();
+        }
+        return result;
+    }
+
+    if (METHOD_IS("weekday") && args.size() >= 1 && args.size() <= 2) {
+        r_handled = true;
+        VGDate::DateTime d;
+        int first;
+        const bool valid_options = date_option(1, 7, first);
+        if (!VGDate::parse(args[0], d)) {
+            if (instance) instance->raise_runtime_error("Type mismatch: Weekday", 13);
+            else UtilityFunctions::push_error("Type mismatch: Weekday");
+            return Variant();
+        }
+        if (!valid_options) {
+            if (instance) instance->raise_runtime_error("Invalid first day of week: Weekday", 5);
+            else UtilityFunctions::push_error("Invalid first day of week: Weekday");
+            return Variant();
+        }
+        return (int64_t)VGDate::weekday(d, first);
+    }
+
+    if (METHOD_IS("weekdayname") && args.size() >= 1 && args.size() <= 3) {
+        r_handled = true;
+        int64_t day;
+        const bool abbreviated = args.size() >= 2 && (bool)args[1];
+        int first;
+        if (!date_integer(args[0], day) || day < 1 || day > 7 || !date_option(2, 7, first)) {
+            if (instance) instance->raise_runtime_error("Invalid weekday: WeekdayName", 5);
+            else UtilityFunctions::push_error("Invalid weekday: WeekdayName");
+            return Variant();
+        }
+        String result = VGDate::weekday_name(static_cast<int>((day + first - 2) % 7 + 1));
+        return abbreviated ? result.substr(0, 3) : result;
     }
 
     // MonthName(month, [abbreviate])
@@ -5748,104 +5516,12 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
             return VisualGasicInstance::vb_display_string(value);
         }
         
-        // Date/Time formatting
-        if (value.get_type() == Variant::STRING && (String(value).contains("/") || String(value).contains(":"))) {
-            String date_str = String(value);
-            int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
-            bool has_am_pm = date_str.to_upper().contains("AM") || date_str.to_upper().contains("PM");
-            bool is_pm = date_str.to_upper().contains("PM");
-            
-            String date_part = "";
-            String time_part = "";
-            
-            // Check if it's just a time string (no date, but has colons) like "3:45:30 PM"
-            if (!date_str.contains("/") && date_str.contains(":")) {
-                // It's a time-only string
-                if (date_str.contains(" ")) {
-                    time_part = date_str.split(" ")[0];  // Get "3:45:30" from "3:45:30 PM"
-                } else {
-                    time_part = date_str;
-                }
-            }
-            // Date and possibly time
-            else if (date_str.contains(" ") && date_str.contains("/")) {
-                PackedStringArray dt_parts = date_str.split(" ");
-                date_part = dt_parts[0];
-                // Find the time portion (part with colons)
-                for (int i = 1; i < dt_parts.size(); i++) {
-                    if (dt_parts[i].contains(":")) {
-                        time_part = dt_parts[i];
-                        break;
-                    }
-                }
-            } else {
-                date_part = date_str;
-            }
-            
-            if (!date_part.is_empty() && date_part.contains("/")) {
-                PackedStringArray parts = date_part.split("/");
-                if (parts.size() >= 3) {
-                    month = parts[0].to_int();
-                    day = parts[1].to_int();
-                    year = parts[2].to_int();
-                }
-            }
-            
-            if (!time_part.is_empty() && time_part.contains(":")) {
-                PackedStringArray parts = time_part.split(":");
-                if (parts.size() >= 1) hour = parts[0].to_int();
-                if (parts.size() >= 2) minute = parts[1].to_int();
-                if (parts.size() >= 3) {
-                    String sec_str = parts[2];
-                    if (sec_str.contains(" ")) sec_str = sec_str.split(" ")[0];
-                    second = sec_str.to_int();
-                }
-                if (is_pm && hour != 12) hour += 12;
-                else if (has_am_pm && !is_pm && hour == 12) hour = 0;
-            }
-            
-            // Common VB6 format strings
-            if (fmt.nocasecmp_to("Short Date") == 0) {
-                return String::num_int64(month) + "/" + String::num_int64(day) + "/" + String::num_int64(year);
-            }
-            if (fmt.nocasecmp_to("Long Date") == 0) {
-                static const char* months[] = {"", "January", "February", "March", "April", "May", "June",
-                                               "July", "August", "September", "October", "November", "December"};
-                if (month >= 1 && month <= 12) {
-                    return String(months[month]) + " " + String::num_int64(day) + ", " + String::num_int64(year);
-                }
-            }
-            if (fmt.nocasecmp_to("Short Time") == 0) {
-                String ampm = hour >= 12 ? "PM" : "AM";
-                int hour12 = hour % 12;
-                if (hour12 == 0) hour12 = 12;
-                return String::num_int64(hour12) + ":" + (minute < 10 ? "0" : "") + String::num_int64(minute) + " " + ampm;
-            }
-            if (fmt.nocasecmp_to("Long Time") == 0) {
-                String ampm = hour >= 12 ? "PM" : "AM";
-                int hour12 = hour % 12;
-                if (hour12 == 0) hour12 = 12;
-                return String::num_int64(hour12) + ":" + (minute < 10 ? "0" : "") + String::num_int64(minute) + ":" +
-                       (second < 10 ? "0" : "") + String::num_int64(second) + " " + ampm;
-            }
-            
-            // Custom format - basic substitution
-            String result = fmt;
-            result = result.replace("yyyy", String::num_int64(year));
-            result = result.replace("yy", String::num_int64(year % 100).pad_zeros(2));
-            result = result.replace("mm", String::num_int64(month).pad_zeros(2));
-            result = result.replace("m", String::num_int64(month));
-            result = result.replace("dd", String::num_int64(day).pad_zeros(2));
-            result = result.replace("d", String::num_int64(day));
-            result = result.replace("hh", String::num_int64(hour).pad_zeros(2));
-            result = result.replace("h", String::num_int64(hour));
-            result = result.replace("nn", String::num_int64(minute).pad_zeros(2));
-            result = result.replace("n", String::num_int64(minute));
-            result = result.replace("ss", String::num_int64(second).pad_zeros(2));
-            result = result.replace("s", String::num_int64(second));
-            return result;
+        // Only valid date/time strings enter this path; numeric formatting remains separate.
+        if (value.get_type() == Variant::STRING) {
+            VGDate::DateTime d;
+            if (VGDate::parse(value, d)) return VGDate::format(d, fmt);
         }
-        
+
         // Number formatting
         if (value.get_type() == Variant::INT || value.get_type() == Variant::FLOAT) {
             double num = (double)value;
@@ -6177,19 +5853,28 @@ Variant call_builtin_expr_evaluated(VisualGasicInstance *instance, const String 
         }
     }
 
-    // Array Helpers (duplicated here for bytecode access)
-    if (METHOD_IS("ubound") && args.size() >= 1) {
+    if (METHOD_IS("ubound") || METHOD_IS("lbound")) {
         r_handled = true;
-        Variant v = args[0];
-        if (v.get_type() == Variant::ARRAY) return ((Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_STRING_ARRAY) return ((PackedStringArray)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_INT32_ARRAY) return ((PackedInt32Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_FLOAT32_ARRAY) return ((PackedFloat32Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_INT64_ARRAY) return ((PackedInt64Array)v).size() - 1;
-        if (v.get_type() == Variant::PACKED_FLOAT64_ARRAY) return ((PackedFloat64Array)v).size() - 1;
-        return -1;
+        if (args.size() < 1 || args.size() > 2) {
+            if (instance) instance->raise_runtime_error(p_method + String(": expected an array and optional dimension"), 5);
+            return Variant();
+        }
+        int64_t size = 0;
+        const int64_t dimension = args.size() == 2 ? (int64_t)args[1] : 1;
+        if (dimension == 1 && args[0].get_type() == Variant::NIL) {
+            return METHOD_IS("ubound") ? int64_t(-1) : int64_t(0);
+        }
+        const auto result = vg_array_bounds::extent(args[0], dimension, size);
+        if (result != vg_array_bounds::Result::OK) {
+            if (instance) {
+                const bool type_mismatch = result == vg_array_bounds::Result::NOT_ARRAY;
+                instance->raise_runtime_error(p_method + String(type_mismatch ? ": expected an array" :
+                    ": no bound for the requested dimension"), type_mismatch ? 13 : 9);
+            }
+            return Variant();
+        }
+        return METHOD_IS("ubound") ? size - 1 : int64_t(0);
     }
-    if (METHOD_IS("lbound") && args.size() >= 1) { r_handled = true; return 0; }
 
     // DATA Introspection Functions (shared by tree-walk and bytecode)
     if (METHOD_IS("datacount")) {
@@ -7659,7 +7344,7 @@ bool call_builtin_for_base_variable(VisualGasicInstance *instance, const String 
         if (p_method == "TwipsPerPixelX" || p_method == "twipsperpixelx") { r_ret = 1; return true; }
         if (p_method == "TwipsPerPixelY" || p_method == "twipsperpixely") { r_ret = 1; return true; }
         if (p_method == "MousePointer" || p_method == "mousepointer") { r_ret = 0; return true; }
-        return false;
+        // Other Screen.* verbs are handled by the namespace forwarding below.
     }
 
     // ── Printer object (v3.5.0) ── VB6 Printer.Print, Printer.EndDoc, etc.
@@ -7795,17 +7480,9 @@ bool call_builtin_for_base_variable(VisualGasicInstance *instance, const String 
             r_ret = arr;
             return true;
         }
-        if (p_method.nocasecmp_to("RemoveAt") == 0 && p_args.size() >= 2) {
-            Array arr = p_args[0];
-            int64_t idx = (int64_t)p_args[1];
-            int size = arr.size();
-            if (idx < 0) {
-                idx += size;
-            }
-            if (idx >= 0 && idx < size) {
-                arr.remove_at((int)idx);
-            }
-            r_ret = arr;
+        if (p_method.nocasecmp_to("RemoveAt") == 0 && p_args.size() == 2 && p_args[0].get_type() == Variant::ARRAY) {
+            bool handled = false;
+            r_ret = call_builtin_expr_evaluated(instance, p_method, p_args, handled);
             return true;
         }
         if (p_method.nocasecmp_to("Transpose") == 0 && p_args.size() >= 1) {
@@ -7902,205 +7579,14 @@ bool call_builtin_for_base_variable(VisualGasicInstance *instance, const String 
     }
 
     // Err object — VB6 Err.Raise, Err.Clear, Err.Number, Err.Description
-    // ── SoundGen.* — real-time audio generator namespace ────────────────
-    if (p_base_name == "SoundGen") {
-        auto resolve_gen_pb = [&](const Variant &h) -> AudioStreamGeneratorPlayback* {
-            if (h.get_type() != Variant::INT) return nullptr;
-            int64_t id = (int64_t)h;
-            Object *o = ObjectDB::get_instance(ObjectID((uint64_t)id));
-            AudioStreamPlayer *p = Object::cast_to<AudioStreamPlayer>(o);
-            if (!p) return nullptr;
-            Ref<AudioStreamPlayback> pb = p->get_stream_playback();
-            if (!pb.is_valid()) return nullptr;
-            return Object::cast_to<AudioStreamGeneratorPlayback>(pb.ptr());
-        };
-        if (p_method == "Open" && p_args.size() >= 2) {
-            if (!instance || !instance->get_owner()) { r_ret = (int64_t)0; return true; }
-            Node *n = Object::cast_to<Node>(instance->get_owner());
-            if (!n) { r_ret = (int64_t)0; return true; }
-            float mix_rate = (float)(double)p_args[0];
-            float buf_len  = (float)(double)p_args[1];
-            Ref<AudioStreamGenerator> gen;
-            gen.instantiate();
-            gen->set_mix_rate(mix_rate);
-            gen->set_buffer_length(buf_len);
-            AudioStreamPlayer *player = memnew(AudioStreamPlayer);
-            player->set_stream(gen);
-            n->add_child(player);
-            player->play();
-            r_ret = (int64_t)(uint64_t)player->get_instance_id();
-            return true;
+    // SoundGen.* shares the compiled implementation so both paths behave alike.
+    if (p_base_name.nocasecmp_to("SoundGen") == 0) {
+        bool found = false;
+        Variant ret = call_builtin_expr_evaluated(instance, "soundgen_" + p_method.to_lower(), p_args, found);
+        if (found) {
+            r_ret = ret;
         }
-        if (p_method == "Close" && p_args.size() == 1) {
-            if (p_args[0].get_type() == Variant::INT) {
-                int64_t id = (int64_t)p_args[0];
-                Object *o = ObjectDB::get_instance(ObjectID((uint64_t)id));
-                AudioStreamPlayer *p = Object::cast_to<AudioStreamPlayer>(o);
-                if (p) { p->stop(); p->queue_free(); }
-            }
-            r_ret = Variant();
-            return true;
-        }
-        if (p_method == "Available" && p_args.size() == 1) {
-            AudioStreamGeneratorPlayback *pb = resolve_gen_pb(p_args[0]);
-            r_ret = pb ? (int)pb->get_frames_available() : 0;
-            return true;
-        }
-        if (p_method == "PushMono" && p_args.size() == 2) {
-            AudioStreamGeneratorPlayback *pb = resolve_gen_pb(p_args[0]);
-            if (pb) { float s = (float)(double)p_args[1]; pb->push_frame(Vector2(s, s)); }
-            r_ret = Variant();
-            return true;
-        }
-        if (p_method == "PushStereo" && p_args.size() == 3) {
-            AudioStreamGeneratorPlayback *pb = resolve_gen_pb(p_args[0]);
-            if (pb) { float l = (float)(double)p_args[1]; float r = (float)(double)p_args[2]; pb->push_frame(Vector2(l, r)); }
-            r_ret = Variant();
-            return true;
-        }
-        // SoundGen.FillVoices(h, sample_rate,
-        //   arp_phase, arp_freq,
-        //   kick_active, kick_dur,
-        //   noise_active, noise_t, noise_decay)
-        // → Array [new_arp_phase, new_kick_t, new_noise_t]
-        if (p_method == "FillVoices" && p_args.size() == 10) {
-            AudioStreamGeneratorPlayback *pb = resolve_gen_pb(p_args[0]);
-            PackedFloat32Array ret3;
-            ret3.resize(3);
-            float ap = (float)(double)p_args[2];
-            float kt = (float)(double)p_args[5];
-            float nt = (float)(double)p_args[8];
-            ret3[0] = ap; ret3[1] = kt; ret3[2] = nt;
-            if (!pb) { r_ret = ret3; return true; }
-
-            float sr          = (float)(double)p_args[1];
-            float arp_freq    = (float)(double)p_args[3];
-            bool  kick_active = (bool)p_args[4];
-            float kick_dur    = (float)(double)p_args[6];
-            bool  noise_act   = (bool)p_args[7];
-            float noise_decay = (float)(double)p_args[9];
-            float inv_sr      = 1.0f / sr;
-            float phase_inc   = arp_freq * inv_sr;
-            int   nf          = (int)pb->get_frames_available();
-            uint32_t rng      = 12345u + (uint32_t)(nt * sr);
-
-            for (int i = 0; i < nf; ++i) {
-                float toff = i * inv_sr;
-                ap += phase_inc;
-                if (ap >= 1.0f) ap -= 1.0f;
-                float s = (ap < 0.5f) ? 0.10f : -0.10f;
-                if (kick_active) {
-                    float k = kt + toff;
-                    float env = 1.0f - k / kick_dur;
-                    if (env < 0.0f) env = 0.0f;
-                    s += Math::sin(k * (120.0f - 80.0f * (k / kick_dur)) * Math_TAU) * env * 0.65f;
-                }
-                if (noise_act) {
-                    rng = rng * 1664525u + 1013904223u;
-                    float n01 = (float)(int32_t)rng / (float)0x7FFFFFFF;
-                    float env = Math::exp(-noise_decay * (nt + toff));
-                    s += n01 * env * 0.50f;
-                }
-                pb->push_frame(Vector2(s, s));
-            }
-            ret3[0] = ap;
-            ret3[1] = kt + nf * inv_sr;
-            ret3[2] = nt + nf * inv_sr;
-            r_ret = ret3;
-            return true;
-        }
-        // SoundGen.FillVoices4(h, sample_rate, lead_f, lead_phase, bass_f, bass_phase,
-        //                       arp_f, arp_phase, hihat_active, hihat_t, hihat_inv_sr)
-        // → PackedFloat32Array [new_lead_phase, new_bass_phase, new_arp_phase, new_hihat_t]
-        if (p_method == "FillVoices4" && (p_args.size() == 11 || p_args.size() == 14 || p_args.size() == 15)) {
-            AudioStreamGeneratorPlayback *pb = resolve_gen_pb(p_args[0]);
-            PackedFloat32Array ret4;
-            bool has_kick     = (p_args.size() >= 14);
-            bool has_note_age = (p_args.size() >= 15);
-            ret4.resize(has_kick ? 5 : 4);
-            float lp = (float)(double)p_args[3];
-            float bp = (float)(double)p_args[5];
-            float ap = (float)(double)p_args[7];
-            float ht = (float)(double)p_args[9];
-            bool  kick_on_  = has_kick && (bool)p_args[11];
-            float kick_t_   = has_kick ? (float)(double)p_args[12] : 0.0f;
-            float kick_dur_ = has_kick ? (float)(double)p_args[13] : 0.3f;
-            float note_age  = has_note_age ? (float)(double)p_args[14] : 0.1f;
-            ret4[0] = lp; ret4[1] = bp; ret4[2] = ap; ret4[3] = ht;
-            if (has_kick) ret4[4] = kick_t_;
-            if (!pb) { r_ret = ret4; return true; }
-
-            float sr        = (float)(double)p_args[1];
-            float lead_f    = (float)(double)p_args[2];
-            float bass_f    = (float)(double)p_args[4];
-            float arp_f     = (float)(double)p_args[6];
-            bool  hihat_on  = (bool)p_args[8];
-            float hihat_inv = (float)(double)p_args[10];
-            float inv_sr    = 1.0f / sr;
-            float lead_inc  = lead_f * inv_sr;
-            float bass_inc  = bass_f * inv_sr;
-            float arp_inc   = arp_f  * inv_sr;
-            int   nf        = (int)pb->get_frames_available();
-            uint32_t rng    = 12345u + (uint32_t)(ht * sr);
-            const float ATTACK_DUR = 0.004f;
-
-            PackedVector2Array out_frames4p;
-            out_frames4p.resize(nf);
-            for (int i = 0; i < nf; ++i) {
-                float s = 0.0f;
-                float nt  = note_age + (float)i * inv_sr;
-                float att = nt < ATTACK_DUR ? nt / ATTACK_DUR : 1.0f;
-                // Voice 1: 25% pulse lead with attack envelope
-                if (lead_f > 0.0f) {
-                    lp += lead_inc; if (lp >= 1.0f) lp -= 1.0f;
-                    s += ((lp < 0.25f) ? 0.12f : -0.04f) * att;
-                }
-                // Voice 2: sine bass with 5ms attack
-                if (bass_f > 0.0f) {
-                    bp += bass_inc; if (bp >= 1.0f) bp -= 1.0f;
-                    float batt = nt < 0.005f ? nt / 0.005f : 1.0f;
-                    s += Math::sin(bp * Math_TAU) * batt * 0.14f;
-                }
-                // Voice 3: 50% square arp
-                if (arp_f > 0.0f) {
-                    ap += arp_inc; if (ap >= 1.0f) ap -= 1.0f;
-                    s += (ap < 0.5f) ? 0.05f : -0.05f;
-                }
-                // Voice 4: noise hi-hat (exponential decay)
-                if (hihat_on) {
-                    rng = rng * 1664525u + 1013904223u;
-                    float n01 = (float)(int32_t)rng / (float)0x7FFFFFFF;
-                    float env = Math::exp(-ht * 100.0f);
-                    s += n01 * env * 0.040f;
-                    ht += hihat_inv;
-                    if (env < 0.001f) hihat_on = false;
-                }
-                // Voice 5: 808-style kick — φ(t)=55t+6.59*(1−exp(−22t)), 200→55Hz
-                if (kick_on_) {
-                    float kt = kick_t_ + i * inv_sr;
-                    if (kt < kick_dur_) {
-                        float e      = Math::exp(-22.0f * kt);
-                        float kphase = 55.0f * kt + 6.59f * (1.0f - e);
-                        float kenv   = Math::exp(-12.0f * kt);
-                        s += Math::cos(kphase * Math_TAU)        * kenv * 0.50f;
-                        s += Math::cos(kphase * 2.0f * Math_TAU) * kenv * 0.15f;
-                        if (kt < 0.010f) {
-                            uint32_t kh = (uint32_t)(kt * sr) ^ 0xCAFEBABEu;
-                            kh = kh * 2654435761u;
-                            s += ((float)(int32_t)kh / (float)0x7FFFFFFF) * (1.0f - kt / 0.010f) * 0.25f;
-                        }
-                    }
-                }
-                s = Math::tanh(s * 1.2f) / 1.2f;
-                out_frames4p[i] = Vector2(s, s);
-            }
-            pb->push_buffer(out_frames4p);
-            ret4[0] = lp; ret4[1] = bp; ret4[2] = ap; ret4[3] = ht;
-            if (has_kick) ret4[4] = kick_t_ + nf * inv_sr;
-            r_ret = ret4;
-            return true;
-        }
-        return false;
+        return found;
     }
 
     if (p_base_name == "Err") {

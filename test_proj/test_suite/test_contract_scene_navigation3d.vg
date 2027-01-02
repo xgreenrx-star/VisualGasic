@@ -1,0 +1,45 @@
+' MAX_FRAMES: 360
+Option Explicit
+Inherits Node3D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim region As Object = NavigationRegion3D.new()
+    Dim mesh As Object = NavigationMesh.new()
+    mesh.set_vertices(PackedVector3Array(Array(Vector3(0, 0, 0), Vector3(0, 0, 10), Vector3(10, 0, 10), Vector3(10, 0, 0))))
+    mesh.add_polygon(PackedInt32Array(Array(0, 1, 2)))
+    mesh.add_polygon(PackedInt32Array(Array(0, 2, 3)))
+    region.navigation_mesh = mesh
+    Me.add_child(region)
+    Dim unit As Object = Node3D.new()
+    unit.position = Vector3(1, 0, 1)
+    Dim agent As Object = NavigationAgent3D.new()
+    unit.add_child(agent)
+    Me.add_child(unit)
+    Await 0.3
+    Nav.SetTarget agent, Vector3(9, 0, 9)
+    Check("Nav.SetTarget/position-3d", agent.target_position = Vector3(9, 0, 9))
+    Dim next_point = Nav.NextPos(agent)
+    Dim path = Nav.Path(agent)
+    Dim route_ok = False
+    Dim next_ok = False
+    If path.size() >= 2 Then
+        route_ok = path(path.size() - 1).distance_to(Vector3(9, 0, 9)) < 0.1
+        next_ok = next_point.distance_to(path(1)) < 0.1
+    End If
+    Check("Nav.Path/route-3d", route_ok)
+    Check("Nav.NextPos/on-path-3d", next_ok)
+    Check("Nav.Distance/straight-path-3d", Abs(Nav.Distance(agent) - Sqr(128)) < 0.1)
+    Check("Nav.Reached/not-yet-3d", Not Nav.Reached(agent))
+    unit.position = Vector3(9, 0, 9)
+    Dim final_point = Nav.NextPos(agent)
+    Check("Nav.Reached/at-target-3d", Nav.Reached(agent))
+    Print "TEST_COMPLETE"
+End Sub

@@ -1374,7 +1374,9 @@ fl_call: { // OP_CALL [name lo] [name hi] [argc]
 	if (t == FL_INT) {
 		// Already an Integer. vb_to_integer returns it unchanged.
 	} else if (t == FL_FLOAT) {
-		fl_put_int(top, vb_round_half_even(fl_float(top)));
+		const double value = fl_float(top);
+		if (!(value >= -0x1p63 && value < 0x1p63)) goto fl_leave;
+		fl_put_int(top, vb_round_half_even(value));
 	} else if (t == FL_BOOL) {
 		fl_put_int(top, fl_bool(top) ? (int64_t)1 : (int64_t)0);
 	} else if (t == FL_NIL) {

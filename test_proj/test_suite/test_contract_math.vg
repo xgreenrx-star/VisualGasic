@@ -1,0 +1,168 @@
+' Numeric builtin contracts from the VisualGasic language reference.
+Attribute VB_Name = "TestContractMath"
+Option Explicit
+
+Sub CheckNumber(ByVal label As String, ByVal actual As Variant, ByVal expected As Double, ByVal tolerance As Double)
+    If Not IsNumeric(actual) Or TypeName(actual) = "String" Or TypeName(actual) = "Boolean" Then
+        Print "FAIL: " & label & " expected a number, got " & TypeName(actual)
+    ElseIf (actual >= expected - tolerance) And (actual <= expected + tolerance) Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label & " expected " & CStr(expected) & ", got " & CStr(actual) & " (" & TypeName(actual) & ")"
+    End If
+End Sub
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub _Ready()
+    Dim x As Double
+    Dim y As Double
+
+    CheckNumber("Abs/integer-negative", Abs(-7), 7, 0)
+    CheckNumber("Abs/integer-zero", Abs(0), 0, 0)
+    CheckNumber("Abs/fraction-negative", Abs(-2.75), 2.75, 0)
+    CheckNumber("Abs/fraction-positive", Abs(2.75), 2.75, 0)
+    x = -0.125
+    CheckNumber("Abs/variable", Abs(x), 0.125, 0)
+
+    CheckNumber("Int/negative-fraction", Int(-2.9), -3, 0)
+    CheckNumber("Int/negative-small", Int(-0.1), -1, 0)
+    CheckNumber("Int/negative-integral", Int(-2.0), -2, 0)
+    CheckNumber("Int/zero", Int(0), 0, 0)
+    CheckNumber("Int/positive-fraction", Int(2.9), 2, 0)
+    CheckNumber("Fix/negative-fraction", Fix(-2.9), -2, 0)
+    CheckNumber("Fix/negative-small", Fix(-0.1), 0, 0)
+    CheckNumber("Fix/negative-integral", Fix(-2.0), -2, 0)
+    CheckNumber("Fix/zero", Fix(0), 0, 0)
+    CheckNumber("Fix/positive-fraction", Fix(2.9), 2, 0)
+    x = -3.25
+    CheckNumber("Int/variable", Int(x), -4, 0)
+    CheckNumber("Fix/variable", Fix(x), -3, 0)
+    CheckNumber("Sgn/negative", Sgn(-0.5), -1, 0)
+    CheckNumber("Sgn/zero", Sgn(0), 0, 0)
+    CheckNumber("Sgn/positive", Sgn(0.5), 1, 0)
+
+    CheckNumber("Round/half-positive-even-down", Round(2.5), 2, 0)
+    CheckNumber("Round/half-positive-even-up", Round(3.5), 4, 0)
+    CheckNumber("Round/half-negative-even-up", Round(-2.5), -2, 0)
+    CheckNumber("Round/half-negative-even-down", Round(-3.5), -4, 0)
+    CheckNumber("Round/half-zero-positive", Round(0.5), 0, 0)
+    CheckNumber("Round/half-zero-negative", Round(-0.5), 0, 0)
+    CheckNumber("Round/below-half", Round(2.49), 2, 0)
+    CheckNumber("Round/above-half", Round(2.51), 3, 0)
+    CheckNumber("Round/decimals-positive", Round(3.14159, 2), 3.14, 0.000000001)
+    CheckNumber("Round/decimals-negative", Round(-3.14159, 2), -3.14, 0.000000001)
+    CheckNumber("Round/decimal-half-even-down", Round(1.25, 1), 1.2, 0.000000001)
+    CheckNumber("Round/decimal-half-even-up", Round(1.75, 1), 1.8, 0.000000001)
+    CheckNumber("Round/decimal-half-negative", Round(-1.25, 1), -1.2, 0.000000001)
+    CheckNumber("Round/decimal-half-negative-even-down", Round(-1.75, 1), -1.8, 0.000000001)
+    CheckNumber("Round/explicit-zero-places", Round(2.5, 0), 2, 0)
+    CheckNumber("Round/tens-half-even-down", Round(25, -1), 20, 0)
+    CheckNumber("Round/tens-half-even-up", Round(35, -1), 40, 0)
+    CheckNumber("Round/tens-negative-half-even", Round(-25, -1), -20, 0)
+    x = 2.5
+    CheckNumber("Round/variable-half", Round(x), 2, 0)
+    x = 1.25
+    CheckNumber("Round/variable-decimal-half", Round(x, 1), 1.2, 0.000000001)
+
+    CheckNumber("Sqr/zero", Sqr(0), 0, 0)
+    CheckNumber("Sqr/fraction", Sqr(0.25), 0.5, 0.000000001)
+    CheckNumber("Sqr/irrational", Sqr(2), 1.4142135623730951, 0.000000001)
+    CheckNumber("Sqr/perfect-square", Sqr(81), 9, 0)
+    x = 2
+    CheckNumber("Sqr/variable", Sqr(x), 1.4142135623730951, 0.000000001)
+    CheckNumber("Log/one", Log(1), 0, 0.000000001)
+    CheckNumber("Log/fraction", Log(0.5), -0.6931471805599453, 0.000000001)
+    CheckNumber("Log/e", Log(2.718281828459045), 1, 0.000000001)
+    CheckNumber("Exp/zero", Exp(0), 1, 0.000000001)
+    CheckNumber("Exp/positive", Exp(1), 2.718281828459045, 0.000000001)
+    CheckNumber("Exp/negative", Exp(-1), 0.3678794411714423, 0.000000001)
+
+    CheckNumber("Sin/zero", Sin(0), 0, 0.000000001)
+    CheckNumber("Sin/positive-quarter-turn", Sin(1.5707963267948966), 1, 0.000000001)
+    CheckNumber("Sin/negative-quarter-turn", Sin(-1.5707963267948966), -1, 0.000000001)
+    CheckNumber("Sin/half-turn", Sin(3.141592653589793), 0, 0.000000001)
+    CheckNumber("Cos/zero", Cos(0), 1, 0.000000001)
+    CheckNumber("Cos/quarter-turn", Cos(1.5707963267948966), 0, 0.000000001)
+    CheckNumber("Cos/negative-half-turn", Cos(-3.141592653589793), -1, 0.000000001)
+    CheckNumber("Tan/positive", Tan(0.7853981633974483), 1, 0.000000001)
+    CheckNumber("Tan/negative", Tan(-0.7853981633974483), -1, 0.000000001)
+    CheckNumber("Atn/positive", Atn(1), 0.7853981633974483, 0.000000001)
+    CheckNumber("Atn/negative", Atn(-1), -0.7853981633974483, 0.000000001)
+    x = -1.5707963267948966
+    CheckNumber("Sin/variable", Sin(x), -1, 0.000000001)
+
+    CheckNumber("Min/positive-order", Min(2, 7), 2, 0)
+    CheckNumber("Min/reversed-order", Min(7, 2), 2, 0)
+    CheckNumber("Min/signed-fraction", Min(-2.5, -1), -2.5, 0)
+    CheckNumber("Min/equal", Min(4, 4), 4, 0)
+    CheckNumber("Max/positive-order", Max(2, 7), 7, 0)
+    CheckNumber("Max/reversed-order", Max(7, 2), 7, 0)
+    CheckNumber("Max/signed-fraction", Max(-2.5, -1), -1, 0)
+    CheckNumber("Max/equal", Max(4, 4), 4, 0)
+    x = -2.5
+    y = 0.75
+    CheckNumber("Min/variables", Min(x, y), -2.5, 0)
+    CheckNumber("Max/variables", Max(x, y), 0.75, 0)
+    CheckNumber("Clamp/below", Clamp(-3, -2, 4), -2, 0)
+    CheckNumber("Clamp/lower-boundary", Clamp(-2, -2, 4), -2, 0)
+    CheckNumber("Clamp/inside", Clamp(1.5, -2, 4), 1.5, 0)
+    CheckNumber("Clamp/upper-boundary", Clamp(4, -2, 4), 4, 0)
+    CheckNumber("Clamp/above", Clamp(5, -2, 4), 4, 0)
+    CheckNumber("Clamp/equal-bounds", Clamp(7, 2, 2), 2, 0)
+    CheckNumber("Clamp/variable", Clamp(x, -2, 4), -2, 0)
+
+    Dim first As Variant
+    Dim second As Variant
+    Dim third As Variant
+    Randomize 12345
+    first = Rnd()
+    second = Rnd()
+    third = Rnd()
+    Check("Rnd/float-type", TypeName(first) = "Double")
+    Check("Rnd/default-range", first >= 0 And first < 1 And second >= 0 And second < 1 And third >= 0 And third < 1)
+    Randomize 12345
+    Check("Randomize/repeat-first", Rnd() = first)
+    Check("Randomize/repeat-second", Rnd() = second)
+    Check("Randomize/repeat-third", Rnd() = third)
+    CheckNumber("Rnd/zero-upper-bound", Rnd(0), 0, 0)
+    CheckNumber("Rnd/negative-upper-bound", Rnd(-1), 0, 0)
+    Randomize 12345
+    x = Rnd(0)
+    x = Rnd(-1)
+    CheckNumber("Rnd/nonpositive-preserves-sequence", Rnd(), first, 0)
+
+    Dim i As Integer
+    Dim smallRangeOK As Boolean = True
+    Dim largeRangeOK As Boolean = True
+    Randomize 42
+    For i = 1 To 64
+        x = Rnd(0.25)
+        If x < 0 Or x >= 0.25 Then smallRangeOK = False
+        y = Rnd(6)
+        If y < 0 Or y >= 6 Then largeRangeOK = False
+    Next
+    Check("Rnd/fractional-upper-bound", smallRangeOK)
+    Check("Rnd/six-upper-bound", largeRangeOK)
+    Randomize 42
+    x = Rnd()
+    Randomize 42
+    CheckNumber("Rnd/seeded-fractional-scale", Rnd(0.25), x * 0.25, 0.000000000001)
+    Randomize 42
+    CheckNumber("Rnd/seeded-six-scale", Rnd(6), x * 6, 0.000000000001)
+    CheckNumber("RandRange/equal-bounds", RandRange(2.5, 2.5), 2.5, 0)
+    Dim randRangeOK As Boolean = True
+    For i = 1 To 64
+        x = RandRange(-2, 3)
+        If x < -2 Or x > 3 Then randRangeOK = False
+    Next
+    Check("RandRange/signed-bounds", randRangeOK)
+
+    Print "TEST_COMPLETE"
+End Sub

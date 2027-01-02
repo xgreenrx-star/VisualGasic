@@ -395,6 +395,8 @@ bool VisualGasicInstance::get_object_member(int obj_id, const String& member_nam
                 }
             }
             
+            variables[member_name] = Variant();
+
             // Execute property body
             for (int i = 0; i < prop->body.size(); i++) {
                 execute_statement(prop->body[i]);
@@ -424,8 +426,17 @@ bool VisualGasicInstance::get_object_member(int obj_id, const String& member_nam
                 }
                 object_instances[obj_id] = obj_data;
             }
-            
-            variables = saved_vars;
+
+            Vector<String> shadowed;
+            shadowed.push_back(member_name);
+            if (cls) {
+                Vector<ClassDefinition*> scope_chain;
+                collect_class_hierarchy(cls, scope_chain);
+                for (int c = 0; c < scope_chain.size(); c++) {
+                    for (VariableDefinition *member : scope_chain[c]->members) shadowed.push_back(member->name);
+                }
+            }
+            restore_caller_scope(saved_vars, shadowed, prop->body);
             return true;
         }
     }
@@ -498,8 +509,13 @@ void VisualGasicInstance::set_object_member(int obj_id, const String& member_nam
                 }
             }
             object_instances[obj_id] = obj_data;
-            
-            variables = saved_vars;
+
+            Vector<String> shadowed;
+            for (const Parameter &parameter : prop->parameters) shadowed.push_back(parameter.name);
+            for (int c = 0; c < chain.size(); c++) {
+                for (VariableDefinition *member : chain[c]->members) shadowed.push_back(member->name);
+            }
+            restore_caller_scope(saved_vars, shadowed, prop->body);
             return;
         }
     }
@@ -544,6 +560,36 @@ Variant VisualGasicInstance::call_object_method(int obj_id, const String& method
     
     UtilityFunctions::print("Error: Method '", method_name, "' not found in class '", class_name, "' hierarchy");
     return Variant();
+}
+
+// End of a Using block: Dispose if defined, else Close; scene nodes are freed.
+void VisualGasicInstance::dispose_resource(const Variant &p_resource) {
+    if (p_resource.get_type() == Variant::INT) {
+        const int obj_id = (int)p_resource;
+        if (!object_instances.has(obj_id)) return;
+        Dictionary obj_data = object_instances[obj_id];
+        ClassDefinition *cls = get_class_def(obj_data["__class__"]);
+        if (!cls) return;
+        for (const char *name : { "Dispose", "Close" }) {
+            if (find_method_in_hierarchy(cls, name, 0)) {
+                call_object_method(obj_id, name, Array());
+                return;
+            }
+        }
+        return;
+    }
+    if (p_resource.get_type() != Variant::OBJECT) return;
+    Object *obj = p_resource.get_validated_object();
+    if (!obj) return;
+    for (const char *name : { "Dispose", "dispose", "close" }) {
+        if (obj->has_method(name)) {
+            obj->call(name);
+            return;
+        }
+    }
+    if (Node *node = Object::cast_to<Node>(obj)) {
+        node->queue_free();
+    }
 }
 
 static bool vg_verbose_init_logs_class() {
@@ -599,6 +645,20 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     // Set up method parameters
     for (int i = 0; i < method->parameters.size() && i < args.size(); i++) {
         variables[method->parameters[i].name] = args[i];
+    }
+    if (method->type == SubDefinition::TYPE_FUNCTION) {
+        variables[method->name] = Variant();
+    }
+
+    ClassDefinition *saved_method_class = current_method_class;
+    current_method_class = cls;
+    Vector<ClassDefinition*> owner_chain;
+    collect_class_hierarchy(cls, owner_chain);
+    for (int c = 0; c < owner_chain.size(); c++) {
+        if (owner_chain[c]->methods.has(method)) {
+            current_method_class = owner_chain[c];
+            break;
+        }
     }
     
     // Execute method body
@@ -732,6 +792,7 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     
     current_sub = saved_sub;
     current_object_id = saved_object_id;
+    current_method_class = saved_method_class;
     
     // Save modified members back to object (entire inheritance hierarchy)
     if (object_instances.has(obj_id)) {
@@ -758,7 +819,15 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
     }
     
     // Restore variable scope
-    variables = saved_vars;
+    Vector<String> shadowed;
+    for (const Parameter &parameter : method->parameters) shadowed.push_back(parameter.name);
+    shadowed.push_back(method->name);
+    Vector<ClassDefinition*> scope_chain;
+    collect_class_hierarchy(cls, scope_chain);
+    for (int c = 0; c < scope_chain.size(); c++) {
+        for (VariableDefinition *member : scope_chain[c]->members) shadowed.push_back(member->name);
+    }
+    restore_caller_scope(saved_vars, shadowed, method->statements);
 
     // Re-sync the object's just-persisted field values into the restored
     // scope if this was a nested same-object call (see comment above).
@@ -776,6 +845,116 @@ void VisualGasicInstance::execute_class_method(ClassDefinition* cls, SubDefiniti
             }
         }
     }
+}
+
+const PropertyDefinition *VisualGasicInstance::find_module_property(const String &name, PropertyDefinition::PropertyType type) const {
+    if (!script.is_valid() || !script->ast_root) return nullptr;
+    for (const PropertyDefinition *prop : script->ast_root->properties) {
+        if (prop && prop->property_type == type && prop->name.nocasecmp_to(name) == 0) {
+            return prop;
+        }
+    }
+    return nullptr;
+}
+
+// Procedures run against one flat scope that also holds module variables, so
+// their module-level writes must survive the caller's scope being restored.
+void VisualGasicInstance::restore_caller_scope(Dictionary &saved, Vector<String> shadowed, const Vector<Statement *> &body) {
+    vg_collect_declared_names(body, shadowed);
+    if (script.is_valid() && script->ast_root) {
+        for (const VariableDefinition *variable : script->ast_root->variables) {
+            if (!variable) continue;
+            bool hidden = false;
+            for (const String &name : shadowed) {
+                if (name.nocasecmp_to(variable->name) == 0) {
+                    hidden = true;
+                    break;
+                }
+            }
+            if (!hidden && variables.has(variable->name)) {
+                saved[variable->name] = variables[variable->name];
+            }
+        }
+    }
+    variables = saved;
+}
+
+void VisualGasicInstance::wire_with_events(const String &name, const Variant &old_value, const Variant &new_value) {
+    if (!owner || !script.is_valid() || !script->ast_root) return;
+    Object *old_object = old_value.get_type() == Variant::OBJECT ? old_value.get_validated_object() : nullptr;
+    Object *new_object = new_value.get_type() == Variant::OBJECT ? new_value.get_validated_object() : nullptr;
+    const String prefix = name + String("_");
+    for (const SubDefinition *handler : script->ast_root->subs) {
+        if (!handler->name.to_lower().begins_with(prefix.to_lower())) continue;
+        const String signal_name = handler->name.substr(prefix.length());
+        const Callable callable(owner, handler->name);
+        if (old_object && old_object != new_object && old_object->has_signal(signal_name) && old_object->is_connected(signal_name, callable)) {
+            old_object->disconnect(signal_name, callable);
+        }
+        if (new_object && new_object->has_signal(signal_name) && !new_object->is_connected(signal_name, callable)) {
+            new_object->connect(signal_name, callable);
+        }
+    }
+}
+
+// RaiseEvent inside a class method calls <var>_<Event> for every WithEvents
+// variable holding that instance.
+bool VisualGasicInstance::raise_class_event(const String &event_name, const Array &args) {
+    if (current_object_id < 0 || !current_method_class || !object_instances.has(current_object_id)) return false;
+    Dictionary obj_data = object_instances[current_object_id];
+    Vector<ClassDefinition*> chain;
+    collect_class_hierarchy(get_class_def(obj_data.get("__class__", String())), chain);
+    bool declared = false;
+    for (int c = 0; c < chain.size() && !declared; c++) {
+        for (const EventDefinition *event : chain[c]->events) {
+            if (event->name.nocasecmp_to(event_name) == 0) {
+                declared = true;
+                break;
+            }
+        }
+    }
+    if (!declared) return false;
+
+    const int source_id = current_object_id;
+    const Array names = with_events_vars.keys();
+    for (int i = 0; i < names.size(); i++) {
+        const String variable = names[i];
+        if (!variables.has(variable)) continue;
+        const Variant held = variables[variable];
+        if (held.get_type() != Variant::INT || (int)held != source_id) continue;
+        const String handler_name = variable + String("_") + event_name;
+        for (const SubDefinition *handler : script->ast_root->subs) {
+            if (handler->name.nocasecmp_to(handler_name) != 0) continue;
+            const int saved_id = current_object_id;
+            ClassDefinition *saved_class = current_method_class;
+            current_object_id = -1;
+            current_method_class = nullptr;
+            bool found = false;
+            call_internal(handler->name, args, found);
+            current_object_id = saved_id;
+            current_method_class = saved_class;
+            break;
+        }
+    }
+    return true;
+}
+
+bool VisualGasicInstance::try_call_base_method(const ExpressionNode *base, const String &method_name, const Array &args, Variant &r_ret) {
+    if (!base || current_object_id < 0 || !current_method_class) return false;
+    if (base->type != ExpressionNode::SUPER) {
+        if (base->type != ExpressionNode::VARIABLE) return false;
+        const String name = static_cast<const VariableNode *>(base)->name;
+        if (name.nocasecmp_to("MyBase") != 0 && name.nocasecmp_to("Super") != 0) return false;
+    }
+    ClassDefinition *parent = current_method_class->base_class.is_empty() ? nullptr : get_class_def(current_method_class->base_class);
+    SubDefinition *method = parent ? find_method_in_hierarchy(parent, method_name, args.size()) : nullptr;
+    r_ret = Variant();
+    if (!method) {
+        raise_error("MyBase: base class has no method '" + method_name + "'");
+        return true;
+    }
+    execute_class_method(parent, method, current_object_id, args, r_ret);
+    return true;
 }
 
 // Property accessors
@@ -826,6 +1005,8 @@ Variant VisualGasicInstance::call_property_get(const String& prop_name, const Ar
         variables[prop_def->parameters[i].name] = args[i];
     }
     
+    variables[prop_def->name] = Variant();
+
     // Execute property body
     for (int i = 0; i < prop_def->body.size(); i++) {
         execute_statement(prop_def->body[i]);
@@ -838,12 +1019,14 @@ Variant VisualGasicInstance::call_property_get(const String& prop_name, const Ar
     
     // Get return value (property name is the return variable in VB)
     Variant result;
-    if (variables.has(prop_name)) {
-        result = variables[prop_name];
+    if (variables.has(prop_def->name)) {
+        result = variables[prop_def->name];
     }
     
-    // Restore variables
-    variables = saved_vars;
+    Vector<String> shadowed;
+    for (const Parameter &parameter : prop_def->parameters) shadowed.push_back(parameter.name);
+    shadowed.push_back(prop_def->name);
+    restore_caller_scope(saved_vars, shadowed, prop_def->body);
     
     return result;
 }
@@ -892,8 +1075,9 @@ void VisualGasicInstance::call_property_let(const String& prop_name, const Array
         }
     }
     
-    // Restore variables
-    variables = saved_vars;
+    Vector<String> shadowed;
+    for (const Parameter &parameter : prop_def->parameters) shadowed.push_back(parameter.name);
+    restore_caller_scope(saved_vars, shadowed, prop_def->body);
 }
 
 void VisualGasicInstance::call_property_set(const String& prop_name, const Array& args, const Variant& value) {
@@ -939,8 +1123,9 @@ void VisualGasicInstance::call_property_set(const String& prop_name, const Array
         }
     }
     
-    // Restore variables
-    variables = saved_vars;
+    Vector<String> shadowed;
+    for (const Parameter &parameter : prop_def->parameters) shadowed.push_back(parameter.name);
+    restore_caller_scope(saved_vars, shadowed, prop_def->body);
 }
 
 // FFI / DLL Support

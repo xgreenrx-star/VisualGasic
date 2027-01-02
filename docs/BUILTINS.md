@@ -426,17 +426,19 @@ Data introspection helpers:
 - `DataCount()` — total number of items in the data tape
 - `DataCount("label")` — number of items in a named data section (case-insensitive)
 - `DataRemain()` — items remaining from current read pointer to end of tape
-- `DataSectionCount()` — total items in the current labeled section
-- `DataSectionRemain()` — items remaining in the current labeled section
+- `DataSectionCount()` — total items in the section containing the current pointer, including the unlabeled preamble (not the number of labels)
+- `DataSectionRemain()` — items remaining from the current pointer to the end of its section
 - `DataPointer()` — current read position (0-based index)
 - `PeekData(index)` — read a data value by absolute 0-based index without moving the pointer
 - `PeekData("label", offset)` — read a value at *label* + *offset* without moving the pointer
 - `SetDataPointer(n)` — set the read pointer to position *n* (clamped to valid range)
-- `DataLabels()` — returns an Array of all label names in the data tape
+- `DataLabels()` — returns a zero-based Array of lowercase label names; use it for label enumeration/counting
 - `DataSectionName()` — returns the label name of the section the pointer is currently in
-- `DataToArray()` — read the entire data tape into an Array
-- `DataToArray("label")` — read all items in a labeled section into an Array
-- `DataToArray(n)` — read *n* items from the current pointer into an Array
+- `DataToArray()` — copy the entire data tape into a zero-based Array without moving the pointer
+- `DataToArray("label")` — copy all items in a labeled section without moving the pointer
+- `DataToArray(n)` — copy up to *n* items from the current pointer without moving it
+
+All three `DataSection*()` helpers use the legacy no-argument, current-pointer signatures. `DataSectionName()` is not an indexed lookup; `DataSectionRemain()` does not take a section name. Use `DataLabels()` for indexed label enumeration and `DataCount("label")` for a named section's value count.
 
 Statement-level builtins (examples):
 - `MsgBox(message[, buttons, title])` — shows a dialog with VB6-style button/icon constants

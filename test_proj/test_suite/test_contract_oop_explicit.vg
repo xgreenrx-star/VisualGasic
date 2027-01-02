@@ -1,0 +1,24 @@
+Attribute VB_Name = "ContractOopExplicit"
+Option Explicit
+Class Box
+    Private amount As Integer
+    Property Get Value() As Integer
+        Value = amount
+    End Property
+    Property Let Value(value As Integer)
+        amount = value
+    End Property
+End Class
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Dim box = New Box
+    box.Value = 7
+    Check("Property/get-return-with-option-explicit", box.Value = 7)
+    Print "TEST_COMPLETE"
+End Sub

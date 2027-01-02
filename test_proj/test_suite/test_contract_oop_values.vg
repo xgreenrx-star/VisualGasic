@@ -1,0 +1,23 @@
+Attribute VB_Name = "ContractOopValues"
+Option Explicit
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Check("IsNumeric/integer-and-float", IsNumeric(12) And IsNumeric(-2.5))
+    Check("IsNumeric/trimmed-and-exponent", IsNumeric("  -3.25 ") And IsNumeric("1e3"))
+    Check("IsNumeric/invalid-text", Not IsNumeric("") And Not IsNumeric("12abc") And Not IsNumeric(" "))
+    Check("IsNumeric/radix", IsNumeric("&HFF") And IsNumeric("&O77"))
+    Check("Str/positive-no-leading-space", Str(42) = "42")
+    Check("Str/negative-and-zero", Str(-12) = "-12" And Str(0) = "0")
+    Check("Str/fraction", Str(1.25) = "1.25")
+    Check("StringFormat/documented-example", StringFormat("{0} is {1} years old", "Alice", 30) = "Alice is 30 years old")
+    Check("StringFormat/reordered-and-repeated", StringFormat("{1}-{0}-{1}", "a", "b") = "b-a-b")
+    Check("StringFormat/unused-placeholder", StringFormat("{0} {2}", "x") = "x {2}")
+    Check("StringFormat/no-placeholders", StringFormat("literal", 9) = "literal")
+    Print "TEST_COMPLETE"
+End Sub

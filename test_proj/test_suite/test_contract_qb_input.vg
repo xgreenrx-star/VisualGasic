@@ -1,0 +1,97 @@
+' MAX_FRAMES: 180
+' QB64-style input, sound, PLAY and the ScreenBox host control.
+Extends Node2D
+
+Dim keys As String
+
+Sub Check(label As String, passed As Boolean)
+	If passed Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub PushKey(code As Integer, unicode As Integer)
+	Dim ev As InputEventKey = InputEventKey.new()
+	ev.keycode = code
+	ev.unicode = unicode
+	ev.pressed = True
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+End Sub
+
+Sub _Input(ByVal event As Variant)
+End Sub
+
+Async Sub _Ready()
+	Dim box As TextureRect = TextureRect.new()
+	box.name = "ScreenBox1"
+	box.position = Vector2(0, 0)
+	box.size = Vector2(640, 400)
+	add_child(box)
+	Screen 13
+	Cls
+	PSet (10, 20), 15
+	_Display
+	Check("ScreenBox/screen-draws-into-control", box.texture <> Nothing)
+	Check("ScreenBox/texture-uses-mode-size", box.texture.get_width() = 320 And box.texture.get_height() = 200)
+	Check("ScreenBox/pixel-in-screen-buffer", Point(10, 20) = 15)
+	Dim other As Node = get_node_or_null("QbScreen")
+	Check("ScreenBox/no-fullscreen-overlay", other = Nothing)
+
+	Check("InKey$/empty-queue", InKey$ = "")
+	PushKey(KEY_A, 97)
+	PushKey(KEY_UP, 0)
+	Dim first As String = InKey$
+	Check("InKey$/printable-key", first = "a")
+	Dim k As String = InKey$
+	Dim scan As String = InKey$
+	Check("InKey$/extended-two-reads", Len(k) = 1 And Asc(k) = 0 And Asc(scan) = 72)
+	Check("InKey$/queued-once-per-event", InKey$ = "")
+
+	Dim mm As InputEventMouseMotion = InputEventMouseMotion.new()
+	mm.position = Vector2(200, 100)
+	Input.parse_input_event(mm)
+	Input.flush_buffered_events()
+	Check("_MouseX/maps-into-screenbox-buffer", _MouseX = 100 And _MouseY = 50)
+	Check("_MouseX/new-event-once", _MouseInput = -1 And _MouseInput = 0)
+	Dim mb As InputEventMouseButton = InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	mb.position = Vector2(200, 100)
+	mb.pressed = True
+	Input.parse_input_event(mb)
+	Input.flush_buffered_events()
+	Check("_MouseX/button-down", _MouseButton(1) = -1 And _MouseButton(2) = 0)
+
+	Dim screen_size As Vector2i = DisplayServer.screen_get_size()
+	Dim w As Integer = _DesktopWidth
+	Dim h As Integer = _DesktopHeight
+	Dim size_ok As Boolean = w > 0 And h > 0
+	If screen_size.x > 0 And screen_size.y > 0 Then size_ok = (w = screen_size.x And h = screen_size.y)
+	Check("_DesktopWidth/matches-screen-or-positive-headless", size_ok)
+
+	Dim wav As AudioStreamWAV = AudioStreamWAV.new()
+	Dim samples As PackedByteArray = PackedByteArray()
+	samples.resize(44100)
+	wav.data = samples
+	wav.mix_rate = 44100
+	ResourceSaver.save(wav, "user://qb_snd.tres")
+	Check("_SndOpen/missing-file-returns-zero", _SndOpen("user://does_not_exist.tres") = 0)
+	Dim snd As Integer = _SndOpen("user://qb_snd.tres")
+	Check("_SndOpen/valid-handle", snd > 0)
+	_SndPlay snd
+	Check("_SndOpen/playing-flag", _SndPlaying(snd) = -1)
+	_SndStop snd
+	Check("_SndOpen/stopped-flag", _SndPlaying(snd) = 0)
+	_SndClose snd
+
+	Dim before As Integer = get_child_count()
+	Play "T120 O3 L4 C D E F G"
+	Dim play_ok As Boolean = get_child_count() = before
+	If ClassDB.class_exists("SiONDriver") Then play_ok = get_node_or_null("QbPlay") <> Nothing
+	Check("PLAY (QB)/driver-matches-sion-availability", play_ok)
+	Screen 0
+	Await 0.3 ' let the audio server release closed playbacks
+	Print "TEST_COMPLETE"
+End Sub

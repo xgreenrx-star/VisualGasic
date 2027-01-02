@@ -1,0 +1,29 @@
+' MAX_FRAMES: 300
+Attribute VB_Name = "ContractOopBridge"
+Option Explicit
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Dim bridge As Object
+    Set bridge = New PyBridgeFacade
+    Check("PyBridgeFacade/construct-object", Not (bridge Is Nothing))
+    Dim started As Boolean = bridge.InitializeBridge()
+    Check("InitializeBridge/starts-python", started)
+    If started Then
+        Dim math As Variant = bridge.PyImport("math")
+        Check("PyImport/math-handle", Not IsEmpty(math))
+        Dim result As Variant = bridge.PyCall(math, "sqrt", Array(144.0))
+        Check("PyCall/sqrt-result", Abs(CDbl(result) - 12.0) < 0.0001)
+        Dim job As Variant = bridge.PyCallAsync(math, "sqrt", Array(256.0))
+        Await job
+        Check("PyCallAsync/await-result", Not job.IsFailed And Abs(CDbl(job.Result) - 16.0) < 0.0001)
+        bridge.shutdown()
+        Check("shutdown/worker-stopped", bridge.GetStatus() = "Python bridge shut down")
+    End If
+    Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,68 @@
+' Observe generated samples through Godot's audio capture bus effect.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaSamples"
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim audio As Object
+	Set audio = Engine.get_singleton("AudioServer")
+	audio.AddBus()
+	Dim bus As Integer
+	bus = audio.BusCount - 1
+	audio.SetBusName(bus, "ContractCapture")
+	Dim capture As Object
+	Set capture = ClassDB.Instantiate("AudioEffectCapture")
+	capture.BufferLength = 1.0
+	audio.AddBusEffect(bus, capture)
+	Dim h As Long
+	h = SoundGen.Open(44100, 0.2)
+	Dim player As Object
+	Set player = Me.GetChild(Me.GetChildCount() - 1)
+	player.Bus = "ContractCapture"
+	Dim n As Integer
+	n = SoundGen.Available(h)
+	Dim i As Integer
+	For i = 1 To n
+		SoundGen.PushMono h, 0.25
+	Next i
+	OS.delay_msec(300)
+	Dim samples As PackedVector2Array
+	samples = capture.GetBuffer(capture.GetFramesAvailable())
+	Dim frame As Vector2
+	Dim found As Boolean
+	For i = 0 To samples.size() - 1
+		frame = samples(i)
+		If Abs(frame.x - 0.25) < 0.03 And Abs(frame.y - 0.25) < 0.03 Then
+			found = True
+		End If
+	Next i
+	Call Check("SoundGen.PushMono/captured-channels", found)
+
+	n = SoundGen.Available(h)
+	For i = 1 To n
+		SoundGen.PushStereo h, 0.5, -0.25
+	Next i
+	OS.delay_msec(300)
+	samples = capture.GetBuffer(capture.GetFramesAvailable())
+	found = False
+	For i = 0 To samples.size() - 1
+		frame = samples(i)
+		If Abs(frame.x - 0.5) < 0.03 And Abs(frame.y + 0.25) < 0.03 Then
+			found = True
+		End If
+	Next i
+	Call Check("SoundGen.PushStereo/captured-channels", found)
+	SoundGen.Close h
+	audio.RemoveBus(bus)
+	OS.delay_msec(250)
+	Print "TEST_COMPLETE"
+End Sub

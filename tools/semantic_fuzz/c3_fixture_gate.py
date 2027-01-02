@@ -24,6 +24,7 @@ from .path_contract import (
     check_required_path_events,
     parse_path_event_line,
 )
+from .runner import isolate_user_data
 
 MODES = ("forced_ast", "interpreter", "default", "tier3")
 
@@ -575,14 +576,11 @@ def _run_one(
     user_dir: Path,
     timeout: float = 70.0,
 ) -> Tuple[str, int]:
-    user_dir.mkdir(parents=True, exist_ok=True)
     cmd = [
         str(godot),
         "--headless",
         "--path",
         str(project),
-        "--user-data-dir",
-        str(user_dir),
         "-s",
         "run_suite.gd",
         "--",
@@ -591,7 +589,7 @@ def _run_one(
     try:
         proc = subprocess.run(
             cmd,
-            env=_mode_env(mode),
+            env=isolate_user_data(_mode_env(mode), user_dir),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

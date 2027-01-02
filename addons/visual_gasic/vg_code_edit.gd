@@ -148,7 +148,7 @@ const VB6_KEYWORD_CASING: Dictionary = {
 	"select": "Select", "case": "Case", "for": "For", "to": "To",
 	"step": "Step", "next": "Next", "each": "Each", "in": "In",
 	"do": "Do", "loop": "Loop", "while": "While", "wend": "Wend",
-	"until": "Until", "with": "With", "exit": "Exit", "goto": "GoTo",
+	"until": "Until", "with": "With", "using": "Using", "exit": "Exit", "goto": "GoTo",
 	"gosub": "GoSub", "call": "Call", "return": "Return",
 	"and": "And", "or": "Or", "not": "Not", "xor": "Xor",
 	"mod": "Mod", "is": "Is", "like": "Like", "as": "As",
@@ -201,11 +201,11 @@ const CROSS_LANG_TRANSLATIONS: Dictionary = {
 # access modifiers (Public/Private/Static/Friend) before the keyword.
 var _block_start_keywords: Array[String] = [
 	"Sub", "Function", "Property", "Class", "Type", "Enum",
-	"For", "While", "Do", "Select Case", "With", "Try", "Whenever"
+	"For", "While", "Do", "Select Case", "With", "Using", "Try", "Whenever"
 ]
 var _dedent_triggers: Array[String] = [
 	"End Sub", "End Function", "End If", "Next", "Wend", "Loop",
-	"End Select", "End Class", "End Try", "End Whenever", "End With",
+	"End Select", "End Class", "End Try", "End Whenever", "End With", "End Using",
 	"End Property", "End Type", "End Enum",
 	"Else", "ElseIf", "Case", "Catch", "Finally"
 ]
@@ -832,7 +832,7 @@ func _is_indent_closer(stripped_line: String) -> bool:
 	var sl := VGFormatter._vg_stmt_upper(stripped_line).to_lower()
 	for trigger in ["end sub", "end function", "end if", "next", "wend", "loop",
 					 "end select", "end class", "end try", "end whenever",
-					 "end with", "end property", "end type", "end enum", "end interface"]:
+					 "end with", "end using", "end property", "end type", "end enum", "end interface"]:
 		if sl == trigger or sl.begins_with(trigger + " "):
 			return true
 	return false
@@ -1985,6 +1985,8 @@ func _get_block_closer(line: String) -> String:
 		return "End Select"
 	if work.begins_with("With ") or work == "With":
 		return "End With"
+	if work.begins_with("Using "):
+		return "End Using"
 	if work == "Try" or work.begins_with("Try "):
 		return "End Try"
 	if work.begins_with("Whenever ") or work == "Whenever":
@@ -4685,6 +4687,7 @@ func _go_to_matching_block() -> void:
 		"while ": "wend",
 		"select case ": "end select",
 		"with ": "end with",
+		"using ": "end using",
 		"enum ": "end enum",
 		"type ": "end type",
 	}
@@ -4717,6 +4720,7 @@ func _go_to_matching_block() -> void:
 		"wend": ["while "],
 		"end select": ["select case "],
 		"end with": ["with "],
+		"end using": ["using "],
 		"end enum": ["enum ", "public enum ", "private enum "],
 		"end type": ["type ", "public type ", "private type "],
 	}

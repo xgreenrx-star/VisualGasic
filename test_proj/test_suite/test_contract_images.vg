@@ -1,0 +1,246 @@
+' MAX_FRAMES: 5
+Extends Node2D
+Option Explicit
+
+Sub Check(label As String, passed As Boolean)
+	If passed Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function SameColor(actual As Color, expected As Color) As Boolean
+	SameColor = Abs(actual.r - expected.r) < 0.002 And Abs(actual.g - expected.g) < 0.002 And Abs(actual.b - expected.b) < 0.002 And Abs(actual.a - expected.a) < 0.002
+End Function
+
+Function Solid(image As Object, width As Integer, height As Integer, color As Color) As Boolean
+	Solid = False
+	If ImageWidth(image) <> width Or ImageHeight(image) <> height Then Exit Function
+	Dim x As Integer
+	Dim y As Integer
+	For y = 0 To height - 1
+		For x = 0 To width - 1
+			If Not SameColor(GetImagePixel(image, x, y), color) Then Exit Function
+		Next x
+	Next y
+	Solid = True
+End Function
+
+Function SameImage(actual As Object, expected As Object) As Boolean
+	SameImage = False
+	If ImageWidth(actual) <> ImageWidth(expected) Or ImageHeight(actual) <> ImageHeight(expected) Then Exit Function
+	Dim x As Integer
+	Dim y As Integer
+	For y = 0 To ImageHeight(expected) - 1
+		For x = 0 To ImageWidth(expected) - 1
+			If Not SameColor(GetImagePixel(actual, x, y), GetImagePixel(expected, x, y)) Then Exit Function
+		Next x
+	Next y
+	SameImage = True
+End Function
+
+Sub CheckColors()
+	Check("Color/normalized-default-alpha", SameColor(Color(0.25, 0.5, 0.75), Color(0.25, 0.5, 0.75, 1)))
+	Dim c As Color = Color(0.25, 0.5, 0.75, 0.125)
+	Check("Color/normalized-four-channels", c.r = 0.25 And c.g = 0.5 And c.b = 0.75 And c.a = 0.125)
+	c = Color8(17, 89, 201, 63)
+	Check("Color8/byte-rgba", SameColor(c, Color(17 / 255.0, 89 / 255.0, 201 / 255.0, 63 / 255.0)))
+	Check("Color8/default-opaque", SameColor(Color8(255, 0, 128), Color(1, 0, 128 / 255.0, 1)))
+	Check("RGB/byte-channels-not-packed-integer", SameColor(RGB(17, 89, 201), Color(17 / 255.0, 89 / 255.0, 201 / 255.0, 1)))
+	Check("ColorFromHSV/green-with-alpha", SameColor(ColorFromHSV(1 / 3.0, 1, 1, 0.25), Color(0, 1, 0, 0.25)))
+	Check("ColorFromHSV/zero-saturation", SameColor(ColorFromHSV(0.7, 0, 0.5), Color(0.5, 0.5, 0.5, 1)))
+	Dim parts As Variant = ColorToHSV(Color(0, 0, 1, 0.25))
+	Check("ColorToHSV/blue-components", Abs(parts.h - 2 / 3.0) < 0.00001 And parts.s = 1 And parts.v = 1 And parts.a = 0.25)
+	Check("ColorToHSV/component-round-trip", SameColor(ColorFromHSV(parts.h, parts.s, parts.v, parts.a), Color(0, 0, 1, 0.25)))
+	Check("Lighten/interpolates-rgb-preserves-alpha", SameColor(Lighten(Color(0.2, 0.4, 0.6, 0.25), 0.5), Color(0.6, 0.7, 0.8, 0.25)))
+	Check("Lighten/endpoints", SameColor(Lighten(c, 0), c) And SameColor(Lighten(c, 1), Color(1, 1, 1, c.a)))
+	Check("Darken/scales-rgb-preserves-alpha", SameColor(Darken(Color(0.2, 0.4, 0.6, 0.25), 0.5), Color(0.1, 0.2, 0.3, 0.25)))
+	Check("Darken/endpoints", SameColor(Darken(c, 0), c) And SameColor(Darken(c, 1), Color(0, 0, 0, c.a)))
+End Sub
+
+Sub CheckImages()
+	Dim transparent As Color = Color(0, 0, 0, 0)
+	Dim red As Color = Color(1, 0, 0, 1)
+	Dim blue As Color = Color(0, 0, 1, 1)
+	Dim img As Object = CreateImage(7, 5, transparent)
+	Check("CreateImage/explicit-transparent-every-pixel", Solid(img, 7, 5, transparent))
+	Check("CreateImage/omitted-fill-transparent-black", Solid(CreateImage(2, 3), 2, 3, transparent))
+	Check("CreateTexture/omitted-fill-transparent-black", Solid(GetTextureImage(CreateTexture(2, 3)), 2, 3, transparent))
+	Check("ImageWidth/non-square", ImageWidth(img) = 7)
+	Check("ImageHeight/non-square", ImageHeight(img) = 5)
+	Dim tiny As Object = CreateImage(1, 1, Color8(17, 89, 201, 63))
+	Check("CreateImage/one-pixel-fill-rgba", Solid(tiny, 1, 1, Color8(17, 89, 201, 63)))
+	Check("CreateImage/maximum-width-strip", Solid(CreateImage(4096, 1, blue), 4096, 1, blue))
+	Check("CreateImage/maximum-height-strip", Solid(CreateImage(1, 4096, red), 1, 4096, red))
+	FillImage img, red
+	Check("FillImage/whole-buffer", Solid(img, 7, 5, red))
+	SetImagePixel img, 0, 0, blue
+	SetImagePixel img, 6, 4, Color8(17, 89, 201, 63)
+	Check("SetImagePixel/opposite-corners-alpha", SameColor(GetImagePixel(img, 0, 0), blue) And SameColor(GetImagePixel(img, 6, 4), Color8(17, 89, 201, 63)))
+	Check("GetImagePixel/unchanged-interior", SameColor(GetImagePixel(img, 3, 2), red))
+	Dim expected As Object = CreateImage(7, 5, red)
+	Dim x As Integer
+	Dim y As Integer
+	SetImagePixel expected, 0, 0, blue
+	SetImagePixel expected, 6, 4, Color8(17, 89, 201, 63)
+	Check("SetImagePixel/no-neighbor-mutation", SameImage(img, expected))
+	FillImageRect img, 2, 1, 3, 2, blue
+	For y = 1 To 2
+		For x = 2 To 4
+			SetImagePixel expected, x, y, blue
+		Next x
+	Next y
+	Check("FillImageRect/scalar-half-open-region", SameImage(img, expected))
+	FillImageRect img, Rect2i(0, 3, 2, 2), transparent
+	For y = 3 To 4
+		For x = 0 To 1
+			SetImagePixel expected, x, y, transparent
+		Next x
+	Next y
+	Check("FillImageRect/rect2i-and-alpha", SameImage(img, expected))
+	FillImageRect img, Rect2i(-1, -1, 2, 2), red
+	SetImagePixel expected, 0, 0, red
+	Check("FillImageRect/clips-negative-origin", SameImage(img, expected))
+	Dim stamp As Object = CreateImage(3, 2, blue)
+	SetImagePixel stamp, 1, 0, transparent
+	SetImagePixel stamp, 2, 1, red
+	BlitImage img, stamp, Rect2i(1, 0, 2, 2), Vector2i(4, 2)
+	SetImagePixel expected, 4, 2, transparent
+	SetImagePixel expected, 5, 2, blue
+	SetImagePixel expected, 4, 3, blue
+	SetImagePixel expected, 5, 3, red
+	Check("BlitImage/crop-placement-and-transparent-copy", SameImage(img, expected))
+	Check("BlitImage/source-unchanged", SameColor(GetImagePixel(stamp, 1, 0), transparent) And SameColor(GetImagePixel(stamp, 2, 1), red))
+	BlitImage img, stamp, Rect2i(0, 0, 3, 2), Vector2i(6, 4)
+	SetImagePixel expected, 6, 4, blue
+	Check("BlitImage/clips-destination-edge", SameImage(img, expected))
+	Dim saved As Boolean = SaveImage(img, "user://contract-images.png")
+	Check("SaveImage/png-success", saved)
+	Dim loaded As Object = LoadImage("user://contract-images.png")
+	Check("LoadImage/png-dimensions-and-every-rgba-pixel", SameImage(loaded, expected))
+	FillImage loaded, transparent
+	Check("LoadImage/independent-mutable-buffer", Solid(loaded, 7, 5, transparent) And SameImage(img, expected))
+	Check("SaveImage/mutated-buffer-round-trip", SaveImage(loaded, "user://contract-images.png") And Solid(LoadImage("user://contract-images.png"), 7, 5, transparent))
+	Dim raw As Variant = Array(2, 2, 0, 0, 0, 1, 2, 0)
+	Dim baked As Object = SpriteDataToImage(raw)
+	Check("SpriteDataToImage/dimensions-nes-palette-and-transparent-key", ImageWidth(baked) = 2 And ImageHeight(baked) = 2 And SameColor(GetImagePixel(baked, 0, 0), transparent) And SameColor(GetImagePixel(baked, 1, 0), Color8(0, 0, 252)) And SameColor(GetImagePixel(baked, 0, 1), Color8(0, 0, 188)) And SameColor(GetImagePixel(baked, 1, 1), transparent))
+End Sub
+
+Function QbMode(mode As Integer, width As Integer, height As Integer) As Boolean
+	Screen mode
+	Cls
+	QbMode = ScreenMode() = mode And Point(0, 0) = 0 And Point(width - 1, height - 1) = 0 And Point(width, 0) = -1 And Point(0, height) = -1
+End Function
+
+Sub CheckQb()
+	Check("SCREEN/cga-mode1-dimensions", QbMode(1, 320, 200))
+	Check("SCREEN/mono-mode2-dimensions", QbMode(2, 640, 200))
+	Check("SCREEN/ega-mode7-dimensions", QbMode(7, 320, 200))
+	Check("SCREEN/ega-mode8-dimensions", QbMode(8, 640, 200))
+	Check("SCREEN/ega-mode9-dimensions", QbMode(9, 640, 350))
+	Check("SCREEN/vga-mode14-dimensions", QbMode(14, 320, 240))
+	Check("SCREEN/classic-mode100-dimensions", QbMode(100, 160, 200))
+	Check("SCREEN/classic-mode121-dimensions", QbMode(121, 128, 96))
+	Check("SCREEN/classic-mode150-dimensions", QbMode(150, 320, 256))
+	Screen 13
+	Cls
+	Check("SCREEN/mode13-exact-boundaries", Point(319, 199) = 0 And Point(320, 0) = -1 And Point(0, 200) = -1)
+	Check("ScreenMode/active-mode", ScreenMode() = 13)
+	Check("Point (QB)/negative-coordinates", Point(-1, 0) = -1 And Point(0, -1) = -1)
+	PSet (100, 100), 4
+	Check("PSet/qb-palette-index-and-neighbors", Point(100, 100) = 4 And Point(99, 100) = 0 And Point(100, 101) = 0)
+	Line (100, 110)-(104, 110), 6
+	Check("LINE/horizontal-inclusive-endpoints", Point(100, 110) = 6 And Point(102, 110) = 6 And Point(104, 110) = 6 And Point(105, 110) = 0)
+	Line (110, 110)-(114, 114), 9, B
+	Check("LINE/hollow-box", Point(112, 110) = 9 And Point(114, 112) = 9 And Point(112, 112) = 0)
+	Line (120, 110)-(124, 114), 2, BF
+	Check("LINE/filled-box", Point(120, 110) = 2 And Point(122, 112) = 2 And Point(124, 114) = 2 And Point(125, 114) = 0)
+	Circle (140, 140), 6, 14
+	Check("CIRCLE/outline-cardinals-and-hollow-center", Point(140, 134) = 14 And Point(146, 140) = 14 And Point(140, 146) = 14 And Point(134, 140) = 14 And Point(140, 140) = 0)
+	Paint (140, 140), 3, 14
+	Check("PAINT/bounded-fill-preserves-border-outside", Point(140, 140) = 3 And Point(142, 140) = 3 And Point(146, 140) = 14 And Point(147, 140) = 0)
+	Circle (170, 140), 6, 12, , , F
+	Check("CIRCLE/filled-center-rim-and-exterior", Point(170, 140) = 12 And Point(170, 134) = 12 And Point(177, 140) = 0)
+	Line (80, 120)-(84, 124), 14, B
+	Paint (82, 122), 1
+	Check("PAINT/seed-color-fill-without-explicit-border", Point(82, 122) = 1 And Point(80, 120) = 14 And Point(85, 122) = 0)
+	Dim sprite(0) As Integer
+	PSet (0, 190), 4
+	PSet (1, 190), 2
+	PSet (0, 191), 1
+	PSet (1, 191), 0
+	Get (0, 190)-(1, 191), sprite
+	Check("GET (QB)/dimensions-and-row-major-pixels", UBound(sprite) = 5 And sprite(0) = 2 And sprite(1) = 2 And sprite(2) = 4 And sprite(3) = 2 And sprite(4) = 1 And sprite(5) = 0)
+	Put (30, 190), sprite, PSET
+	Check("PUT (QB)/pset-copy-zero-and-nonzero", Point(30, 190) = 4 And Point(31, 190) = 2 And Point(30, 191) = 1 And Point(31, 191) = 0)
+	Line (40, 190)-(41, 191), 7, BF
+	Put (40, 190), sprite
+	Dim first As Boolean = Point(40, 190) = 3 And Point(41, 190) = 5 And Point(40, 191) = 6 And Point(41, 191) = 7
+	Put (40, 190), sprite, XOR
+	Check("PUT (QB)/default-and-explicit-xor-involution", first And Point(40, 190) = 7 And Point(41, 190) = 7 And Point(40, 191) = 7 And Point(41, 191) = 7)
+	Put (40, 190), sprite, AND
+	Check("PUT (QB)/and", Point(40, 190) = 4 And Point(41, 190) = 2 And Point(40, 191) = 1 And Point(41, 191) = 0)
+	Line (50, 190)-(51, 191), 8, BF
+	Put (50, 190), sprite, OR
+	Check("PUT (QB)/or", Point(50, 190) = 12 And Point(51, 190) = 10 And Point(50, 191) = 9 And Point(51, 191) = 8)
+	Put (50, 190), sprite, TRANS
+	Check("PUT (QB)/transparent-zero-skipped", Point(50, 190) = 4 And Point(51, 190) = 2 And Point(50, 191) = 1 And Point(51, 191) = 8)
+	Cls
+	Dim cleared As Boolean = True
+	Dim x As Integer
+	Dim y As Integer
+	For y = 0 To 199
+		For x = 0 To 319
+			If Point(x, y) <> 0 Then cleared = False
+		Next x
+	Next y
+	Check("CLS/entire-framebuffer-cleared", cleared)
+	Screen 12
+	Check("SCREEN/mode12-exact-boundaries", Point(639, 479) = 0 And Point(640, 0) = -1 And Point(0, 480) = -1 And ScreenMode() = 12)
+	Dim page As Integer = _NewImage(7, 5, 32)
+	Check("_NewImage/negative-handle-and-nonsquare-size", page < 0 And _Width(page) = 7 And _Height(page) = 5)
+	Check("_RGB32/packed-opaque-byte-order", _RGB32(17, 89, 201) = &HFF1159C9)
+	_Dest page
+	Dim untouched As Variant = Point(5, 4)
+	PSet (6, 4), _RGB32(17, 89, 201)
+	Check("_Dest/offscreen-write-and-read-target", Point(6, 4) = &HFF1159C9 And Point(5, 4) = untouched And Point(7, 4) = -1)
+	Screen page
+	Check("_Width/visible-and-explicit-width", _Width = 7 And _Width(page) = 7)
+	Dim second As Integer = _NewImage(9, 8, 32)
+	_Dest second
+	_PutImage (1, 2), page
+	_Source second
+	Check("_PutImage/offset-rgba-copy-and-neighbors", Point(7, 6) = &HFF1159C9 And Point(6, 6) = untouched And Point(8, 6) = untouched)
+	Dim rgba As Object = CreateImage(2, 3, Color8(17, 89, 201, 63))
+	Dim saved As Boolean = SaveImage(rgba, "user://qb64-contract.png")
+	Dim loadedPage As Integer = _LoadImage("user://qb64-contract.png")
+	_Source loadedPage
+	Check("_LoadImage/png-page-dimensions-and-packed-alpha", saved And loadedPage < 0 And _Width(loadedPage) = 2 And _Height(loadedPage) = 3 And Point(0, 0) = &H3F1159C9 And Point(1, 2) = &H3F1159C9 And Point(2, 0) = -1)
+	_Dest 0
+	_Source 0
+	Screen 13
+	Screen 0
+	Check("_Width/handles-survive-screen-hide", _Width(page) = 7 And _Width(second) = 9 And _Width(loadedPage) = 2)
+	_FreeImage page
+	_FreeImage second
+	_FreeImage loadedPage
+	Check("_FreeImage/removes-handles", _Width(page) = 0 And _Width(second) = 0 And _Width(loadedPage) = 0)
+	' Color arms PRINT-to-screen, so this runs last.
+	Screen 13
+	Cls
+	Color 6
+	PSet (60, 120)
+	Line (60, 125)-(65, 125)
+	Dim defaultPset As Boolean = Point(60, 120) = 6
+	Dim defaultLine As Boolean = Point(60, 125) = 6 And Point(65, 125) = 6
+	Check("Color/qb-default-pset-attribute", defaultPset)
+	Check("Color/qb-default-line-attribute", defaultLine)
+End Sub
+
+Sub _Ready()
+	CheckColors()
+	CheckImages()
+	CheckQb()
+	Print "TEST_COMPLETE"
+End Sub

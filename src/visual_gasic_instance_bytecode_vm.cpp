@@ -3020,11 +3020,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     else if (ps.nocasecmp_to("Fix") == 0) entry.pure_builtin = MemberNameCacheEntry::PB_FIX;
                     else if (ps.nocasecmp_to("LerpF") == 0) entry.pure_builtin = MemberNameCacheEntry::PB_LERPF;
                 } else if (plen == 4 || plen == 7) {
-                    // Same entry as call_builtin_expr_evaluated: vb_to_integer,
-                    // which does not raise on a bad string (that raise is
-                    // builtin_clng, a different call path).
-                    if (ps.nocasecmp_to("CLng") == 0 || ps.nocasecmp_to("CInt") == 0 ||
-                            ps.nocasecmp_to("CLngLng") == 0) {
+                    if (ps.nocasecmp_to("CLng") == 0 || ps.nocasecmp_to("CLngLng") == 0) {
                         entry.pure_builtin = MemberNameCacheEntry::PB_TO_I64;
                     }
                 }
@@ -3937,6 +3933,14 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 success = false;
                 goto cleanup;
             }
+        }
+        // End stops every frame; debug-line markers may be stripped.
+        if (application_ended) {
+            if (vm.inline_frame_count > inline_base_count) {
+                inline_frame_return(false);
+                continue;
+            }
+            goto cleanup;
         }
         uint8_t op = code[vm.ip++];
         current_opcode = op;
@@ -4988,6 +4992,8 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     existing_ptr = &variables[key_name];
                 }
                 const bool had_existing = existing_ptr != nullptr;
+                const bool wire_events = !with_events_vars.is_empty() && with_events_vars.has(name);
+                const Variant with_events_old = wire_events && had_existing ? *existing_ptr : Variant();
                 if (had_existing) {
                     snapshot_global_before_write(idx, name, true, *existing_ptr);
                 }
@@ -5036,7 +5042,9 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     Variant &target = *existing_ptr;
                     const Variant::Type target_type = vgfast::vtype(target);
                     const Variant::Type value_type = vgfast::vtype(value);
-                    if (target_type == Variant::INT) {
+                    if (target_type == Variant::INT && value_type == Variant::NIL && ast_decl_is_class(name)) {
+                        target = Variant();
+                    } else if (target_type == Variant::INT) {
                         vgfast::set_int(target, to_int(value));
                     } else if (target_type == Variant::FLOAT) {
                         vgfast::set_float(target, to_double(value));
@@ -5080,6 +5088,10 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     }
                 }
                 
+                if (wire_events && variables.has(key_name)) {
+                    wire_with_events(name, with_events_old, variables[key_name]);
+                }
+
                 if (evidence_on && variables.has(key_name)) {
                     vg_evidence_note_module_write(script.ptr(), current_sub, debug_state.current_line, "bytecode", name, evidence_old, variables[key_name]);
                 }
@@ -7564,7 +7576,10 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                                 else _pb_done = false;
                                 break;
                             case MemberNameCacheEntry::PB_TO_I64:
-                                if (arg_count == 1) push_value(vb_to_integer(args_ptr[0]));
+                                if (arg_count == 1 && (args_ptr[0].get_type() == Variant::INT ||
+                                        args_ptr[0].get_type() == Variant::BOOL || args_ptr[0].get_type() == Variant::NIL)) {
+                                    push_value(vb_to_integer(args_ptr[0]));
+                                }
                                 else _pb_done = false;
                                 break;
                             default:
@@ -11463,44 +11478,21 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 break;
             }
             VG_CASE(vg_op_load_data, OP_LOAD_DATA): {
-                // LoadData — pop path string, load file, append to data tape
                 Variant v_path = pop_value();
-                String path = v_path;
-                if (!FileAccess::file_exists(path)) {
-                    raise_error("LoadData: File not found: " + path, 200);
-                    if (try_recover_error(Variant())) break;
+                if (!load_data_file(String(v_path))) {
+                    if (try_recover_error(Variant(), false)) break;
                     success = false;
                     goto cleanup;
-                }
-                {
-                    Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
-                    if (file.is_null()) {
-                        raise_error("LoadData: Could not open file: " + path, 201);
-                        if (try_recover_error(Variant())) break;
-                        success = false;
-                        goto cleanup;
-                    }
-                    String content = file->get_as_text();
-                    file->close();
-                    Vector<ExpressionNode*> new_data = VisualGasicParser::parse_data_values_from_text(content);
-                    for (int i = 0; i < new_data.size(); i++) {
-                        data_segments.push_back(new_data[i]);
-                        runtime_data_nodes.push_back(new_data[i]);
-                    }
-                    build_data_flat_cache();
                 }
                 break;
             }
             VG_CASE(vg_op_data_from_string, OP_DATA_FROM_STRING): {
-                // DataFromString — pop string, parse as CSV data values, append to tape
                 Variant v_str = pop_value();
-                String content = v_str;
-                Vector<ExpressionNode*> new_data = VisualGasicParser::parse_data_values_from_text(content);
-                for (int i = 0; i < new_data.size(); i++) {
-                    data_segments.push_back(new_data[i]);
-                    runtime_data_nodes.push_back(new_data[i]);
+                if (!append_data_from_text(String(v_str), "DataFromString")) {
+                    if (try_recover_error(Variant(), false)) break;
+                    success = false;
+                    goto cleanup;
                 }
-                build_data_flat_cache();
                 break;
             }
             VG_CASE(vg_op_clear_data, OP_CLEAR_DATA): {
@@ -12500,13 +12492,15 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
             }
             VG_CASE(vg_op_rethrow, OP_RETHROW): {
                 String msg = "Application error";
+                String source;
                 int err_code = 0;
                 if (variables.has("Err") && variables["Err"].get_type() == Variant::DICTIONARY) {
                     Dictionary d = variables["Err"];
                     if (d.has("Description")) msg = String(d["Description"]);
+                    if (d.has("Source")) source = String(d["Source"]);
                     if (d.has("Number")) err_code = (int)d["Number"];
                 }
-                raise_error(msg, err_code);
+                raise_error(msg, err_code, source);
                 if (!try_recover_error(Variant(), false)) {
                     success = false;
                     goto cleanup;
@@ -12558,6 +12552,7 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
             }
             VG_CASE(vg_op_print_file, OP_PRINT_FILE): {
                 uint8_t arg_count = code[vm.ip++];
+                bool suppress_newline = code[vm.ip++] != 0;
                 // Pop args in reverse (they were pushed left-to-right)
                 Vector<Variant> args;
                 args.resize(arg_count);
@@ -12567,10 +12562,10 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                     Ref<FileAccess> fa = open_files[file_num];
                     String line;
                     for (int i = 0; i < args.size(); i++) {
-                        if (i > 0) line += " ";
-                        line += String(args[i]);
+                        line += vb_display_string(args[i]);
                     }
-                    fa->store_line(line);
+                    if (suppress_newline) fa->store_string(line);
+                    else fa->store_line(line);
                 } else {
                     raise_error(String("Bad file number: ") + String::num(file_num), 52);
                     if (!try_recover_error(Variant(), false)) {
@@ -12607,17 +12602,30 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 VG_BREAK;
             }
             VG_CASE(vg_op_input_file, OP_INPUT_FILE): {
+                const uint8_t hi = code[vm.ip++];
+                const uint8_t lo = code[vm.ip++];
+                const int count = (hi << 8) | lo;
                 int file_num = (int)pop_value();
+                PackedStringArray csv;
                 if (open_files.has(file_num)) {
-                    Ref<FileAccess> fa = open_files[file_num];
-                    PackedStringArray csv = fa->get_csv_line();
-                    push_value(csv.size() > 0 ? Variant(csv[0]) : Variant(String()));
+                    Ref<FileAccess> file = open_files[file_num];
+                    csv = file->get_csv_line();
                 } else {
+                    const int next_ip = vm.ip;
                     raise_error(String("Bad file number: ") + String::num(file_num), 52);
-                    push_value(String());
-                    if (!try_recover_error(Variant(), false)) {
-                        // NONE mode: error printed, continue
+                    try_recover_error(Variant(), false);
+                    // Resume Next still reaches the stores; mark all fields absent.
+                    if (vm.ip != next_ip) VG_BREAK;
+                }
+                for (int i = count - 1; i >= 0; i--) {
+                    const bool present = i < csv.size();
+                    Variant value;
+                    if (present) {
+                        const String field = csv[i];
+                        value = field.is_valid_float() ? Variant(field.to_float()) : Variant(field);
                     }
+                    push_value(value);
+                    push_value(present);
                 }
                 VG_BREAK;
             }
@@ -13050,39 +13058,14 @@ bool VisualGasicInstance::execute_bytecode(BytecodeChunk* chunk, SubDefinition* 
                 uint8_t arg_count = code[vm.ip++];
                 if (!ensure_stack(arg_count)) { success = false; goto cleanup; }
                 StringName sname = String(read_constant(name_idx));
-                if (owner) {
-                    if (arg_count == 0) {
-                        owner->emit_signal(sname);
-                    } else if (arg_count == 1) {
-                        Variant a0 = pop_value();
-                        owner->emit_signal(sname, a0);
-                    } else if (arg_count == 2) {
-                        Variant a1 = pop_value();
-                        Variant a0 = pop_value();
-                        owner->emit_signal(sname, a0, a1);
-                    } else if (arg_count == 3) {
-                        Variant a2 = pop_value();
-                        Variant a1 = pop_value();
-                        Variant a0 = pop_value();
-                        owner->emit_signal(sname, a0, a1, a2);
-                    } else if (arg_count == 4) {
-                        Variant a3 = pop_value();
-                        Variant a2 = pop_value();
-                        Variant a1 = pop_value();
-                        Variant a0 = pop_value();
-                        owner->emit_signal(sname, a0, a1, a2, a3);
-                    } else {
-                        // 5+ args: pop all, use first 5
-                        Array args;
-                        args.resize(arg_count);
-                        for (int i = arg_count - 1; i >= 0; i--) {
-                            args[i] = pop_value();
-                        }
-                        owner->emit_signal(sname, args[0], args[1], args[2], args[3], args[4]);
-                    }
-                } else {
-                    // No owner — just pop and discard args
-                    for (int i = 0; i < arg_count; i++) pop_value();
+                Array args;
+                args.resize(arg_count);
+                for (int i = arg_count - 1; i >= 0; i--) {
+                    args[i] = pop_value();
+                }
+                if (!raise_class_event(sname, args) && owner) {
+                    args.push_front(sname);
+                    owner->callv("emit_signal", args);
                 }
                 VG_BREAK;
             }

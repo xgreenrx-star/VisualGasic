@@ -1,0 +1,161 @@
+Attribute VB_Name = "TestFileIOContracts"
+
+Sub Check(label As String, passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub CheckSequentialFiles()
+    Dim path As String = "user://vg_contract_file_io_lines.txt"
+    Dim otherPath As String = "user://vg_contract_file_io_other.txt"
+    Dim f As Integer = FreeFile()
+    Open path For Output As #f
+    Check("FreeFile/first-range", f >= 1 And f <= 255)
+    Check("LOF/empty-length", LOF(f) = 0)
+    Dim g As Integer = FreeFile()
+    Open otherPath For Output As #g
+    Check("FreeFile/distinct-open-numbers", g <> f And g >= 1 And g <= 255)
+    Check("FreeFile/upper-range", FreeFile(1) >= 256 And FreeFile(1) <= 511)
+    Print #f, "alpha"
+    Print #f, ""
+    Print #f, "beta"
+    Print #g, "other"
+    Close #g
+    Check("Close/reuses-file-number", FreeFile() = g)
+    Check("Close/preserves-other-open-file", LOF(f) = 12)
+    Close #f
+
+    Open path For Input As #f
+    Check("LOF/input-length", LOF(f) = 12)
+    Check("EOF/before-first-read", Not EOF(f))
+    Dim startPos As Long = Loc(f)
+    Dim line As String
+    Line Input #f, line
+    Check("Line Input/first-line", line = "alpha")
+    Check("Print/writes-line", line = "alpha")
+    Check("Loc/read-advances-position", Loc(f) > startPos)
+    Line Input #f, line
+    Check("Line Input/blank-line", line = "")
+    Line Input #f, line
+    Check("Line Input/last-line", line = "beta")
+    Check("EOF/after-last-line", EOF(f))
+    Close #f
+    Open path For Input As #f
+    Check("Open/reopen-rewinds-position", Loc(f) = startPos And Not EOF(f))
+    Line Input #f, line
+    Check("Line Input/after-reopen", line = "alpha")
+    Close #f
+
+    Open path For Append As #f
+    Print #f, "tail"
+    Close #f
+    Open path For Input As #f
+    Line Input #f, line
+    Check("Open/append-preserves-first-line", line = "alpha" And LOF(f) = 17)
+    Line Input #f, line
+    Line Input #f, line
+    Line Input #f, line
+    Check("Open/append-adds-line", line = "tail" And EOF(f))
+    Close #f
+
+    Open path For Output As #f
+    Close #f
+    Open path For Input As #f
+    Check("Open/output-truncates", LOF(f) = 0 And EOF(f))
+    Close #f
+    Kill path
+    Kill otherPath
+End Sub
+
+Sub CheckFilePrint()
+    Dim path As String = "user://vg_contract_file_io_print.txt"
+    Dim f As Integer = FreeFile()
+    Open path For Output As #f
+    Print #f, "prefix";
+    Print #f, "-suffix="; 42; "/"; True
+    Close #f
+    Check("ReadAllText/whole-file-includes-newline", ReadAllText(path) = "prefix-suffix=42/True" & Chr(10))
+    Open path For Input As #f
+    Dim value As String
+    Line Input #f, value
+    Check("Print/trailing-semicolon-joins-lines", value = "prefix-suffix=42/True" And EOF(f))
+    Close #f
+    Kill path
+End Sub
+
+Sub CheckCsv()
+    Dim path As String = "user://vg_contract_file_io_csv.txt"
+    Dim f As Integer = FreeFile()
+    Open path For Output As #f
+    Write #f, "a,b", 42, "last"
+    Write #f, "", -7, "end"
+    Write #f, "short"
+    Close #f
+
+    Open path For Input As #f
+    Dim line As String
+    Line Input #f, line
+    Check("Write/quotes-and-commas", line = """a,b"",42,""last""")
+    Close #f
+
+    Open path For Input As #f
+    Dim first As String
+    Input #f, first
+    Check("Input/quoted-field", first = "a,b")
+    Input #f, first
+    Check("Input/empty-field", first = "")
+    Close #f
+
+    Open path For Input As #f
+    Dim number As Integer
+    Dim last As String
+    Input #f, first, number, last
+    Check("Input/three-fields-one-row", first = "a,b" And number = 42 And last = "last")
+    Input #f, first, number, last
+    Check("Input/empty-and-negative", first = "" And number = -7 And last = "end")
+    Input #f, first, number, last
+    Check("Input/short-row-preserves-other-destinations", first = "short" And number = -7 And last = "end")
+    Close #f
+    Kill path
+End Sub
+
+Sub CheckBinaryRecords()
+    Dim path As String = "user://vg_contract_file_io_records.dat"
+    Dim f As Integer = FreeFile()
+    Open path For Output As #f
+    Close #f
+    Open path For Random As #f
+    Put #f, 1, "alpha" & Space(123)
+    Put #f, 2, "beta" & Space(124)
+    Check("Put/random-record-length", LOF(f) = 256)
+    Close #f
+
+    Open path For Binary As #f
+    Dim value As String
+    Get #f, 2, value
+    Check("Get/second-record", value = "beta" & Space(124))
+    Get #f, 1, value
+    Check("Get/first-record", value = "alpha" & Space(123))
+    Check("LOF/binary-length", LOF(f) = 256)
+    Dim otherPath As String = "user://vg_contract_file_io_close_all.txt"
+    Dim g As Integer = FreeFile()
+    Open otherPath For Output As #g
+    Close
+    Check("Close/all-releases-file-number", FreeFile() = f)
+    Open path For Input As #f
+    Check("Close/all-releases-second-file", FreeFile() = g)
+    Close #f
+    Kill path
+    Kill otherPath
+End Sub
+
+Sub _Ready()
+    CheckSequentialFiles()
+    CheckFilePrint()
+    CheckCsv()
+    CheckBinaryRecords()
+    Print "TEST_COMPLETE"
+End Sub

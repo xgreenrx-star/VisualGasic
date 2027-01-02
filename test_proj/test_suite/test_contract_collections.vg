@@ -1,0 +1,269 @@
+' Contracts: Language Reference Array, LBound, UBound, ReDim and RemoveAt;
+' BUILTIN_FUNCTIONS_REFERENCE Array and Dictionary Functions.
+Attribute VB_Name = "TestContractCollections"
+Option Explicit
+
+Sub CheckValue(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant, ByVal expectedType As String)
+	Dim actualType As String
+	actualType = TypeName(actual)
+	If actualType <> expectedType Then
+		Print "FAIL: " & label
+		Print "DETAIL: type expected=" & expectedType & " got=" & actualType
+	ElseIf CStr(actual) <> CStr(expected) Then
+		Print "FAIL: " & label
+		Print "DETAIL: expected=" & CStr(expected) & " got=" & CStr(actual)
+	Else
+		Print "PASS: " & label
+	End If
+End Sub
+
+Sub CheckArray(ByVal label As String, ByVal actual As Variant, ByVal expected As Variant)
+	If TypeName(actual) <> "Array" Then
+		Print "FAIL: " & label
+		Print "DETAIL: expected Array, got " & TypeName(actual)
+		Exit Sub
+	End If
+	If actual.Size() <> expected.Size() Then
+		Print "FAIL: " & label
+		Print "DETAIL: size expected=" & CStr(expected.Size()) & " got=" & CStr(actual.Size())
+		Exit Sub
+	End If
+	Dim i As Integer
+	For i = 0 To expected.Size() - 1
+		If TypeName(actual(i)) <> TypeName(expected(i)) Then
+			Print "FAIL: " & label
+			Print "DETAIL: index=" & CStr(i) & " type expected=" & TypeName(expected(i)) & " got=" & TypeName(actual(i))
+			Exit Sub
+		End If
+		If CStr(actual(i)) <> CStr(expected(i)) Then
+			Print "FAIL: " & label
+			Print "DETAIL: index=" & CStr(i) & " expected=" & CStr(expected(i)) & " got=" & CStr(actual(i))
+			Exit Sub
+		End If
+	Next
+	Print "PASS: " & label
+End Sub
+
+Sub CheckArraySize(ByVal label As String, ByVal actual As Variant, ByVal expected As Integer)
+	If TypeName(actual) <> "Array" Then
+		Print "FAIL: " & label
+		Print "DETAIL: expected Array, got " & TypeName(actual)
+	Else
+		Call CheckValue(label, actual.Size(), expected, "Integer")
+	End If
+End Sub
+
+Sub CheckArrayElement(ByVal label As String, ByVal actual As Variant, ByVal index As Integer, ByVal expected As Variant)
+	If TypeName(actual) <> "Array" Then
+		Print "FAIL: " & label
+		Print "DETAIL: expected Array, got " & TypeName(actual)
+		Exit Sub
+	End If
+	If actual.Size() <= index Then
+		Print "FAIL: " & label
+		Print "DETAIL: missing index=" & CStr(index)
+		Exit Sub
+	End If
+	Call CheckArray(label, actual(index), expected)
+End Sub
+
+Sub TestBounds()
+	Dim a As Variant
+	a = Array(7, "blue", True)
+	Call CheckValue("Array/type", TypeName(a), "Array", "String")
+	Call CheckValue("Array/integer-element", a(0), 7, "Integer")
+	Call CheckValue("Array/string-element", a(1), "blue", "String")
+	Call CheckValue("Array/boolean-element", a(2), True, "Boolean")
+	Call CheckValue("LBound/array", LBound(a), 0, "Integer")
+	Call CheckValue("UBound/array", UBound(a), 2, "Integer")
+	Call CheckValue("UBound/empty", UBound(Array()), -1, "Integer")
+	Call CheckValue("UBound/uninitialized", UBound(Nothing), -1, "Integer")
+	Call CheckValue("LBound/uninitialized", LBound(Nothing), 0, "Integer")
+	Call CheckValue("IsArray/array", IsArray(a), True, "Boolean")
+	Call CheckValue("IsArray/scalar", IsArray(7), False, "Boolean")
+	Call CheckValue("Count/array", Count(a), 3, "Integer")
+	Call CheckValue("Count/empty-array", Count(Array()), 0, "Integer")
+
+	Dim fixed(2, 4) As Integer
+	Call CheckValue("LBound/matrix-first", LBound(fixed, 1), 0, "Integer")
+	Call CheckValue("LBound/matrix-second", LBound(fixed, 2), 0, "Integer")
+	Call CheckValue("UBound/matrix-first", UBound(fixed, 1), 2, "Integer")
+	Call CheckValue("UBound/matrix-second", UBound(fixed, 2), 4, "Integer")
+	fixed(0, 4) = 4
+	fixed(2, 4) = 24
+	Call CheckValue("Array/matrix-first-row-last-element", fixed(0, 4), 4, "Integer")
+	Call CheckValue("Array/matrix-last-element", fixed(2, 4), 24, "Integer")
+
+	Dim cube(1, 2, 3) As Integer
+	Call CheckValue("UBound/cube-third", UBound(cube, 3), 3, "Integer")
+	Call CheckValue("LBound/cube-third", LBound(cube, 3), 0, "Integer")
+	Dim nested As Variant
+	nested = Array(Array(1, 2, 3), Array(4, 5, 6))
+	Call CheckValue("UBound/nested-second", UBound(nested, 2), 2, "Integer")
+	Call CheckValue("LBound/nested-second", LBound(nested, 2), 0, "Integer")
+	Dim observedError As Integer = 0
+	Try
+		Dim invalidBound As Variant = UBound(Array(Array(1), Array(1, 2)), 2)
+	Catch ex
+		observedError = ex.Number
+	End Try
+	Call CheckValue("UBound/ragged-dimension-error", observedError, 9, "Integer")
+	observedError = 0
+	Try
+		Dim invalidLower As Variant = LBound(nested, 0)
+	Catch ex
+		observedError = ex.Number
+	End Try
+	Call CheckValue("LBound/zero-dimension-error", observedError, 9, "Integer")
+	Dim packed As Variant
+	packed = PackedInt32Array(Array(3, 5, 7))
+	Call CheckValue("UBound/packed-int32", UBound(packed), 2, "Integer")
+	Call CheckValue("LBound/packed-int32", LBound(packed), 0, "Integer")
+	Dim strings As PackedStringArray
+	strings = PackedStringArray(Array("a", "b"))
+	Call CheckValue("UBound/packed-string", UBound(strings), 1, "Integer")
+	Dim typed As Array
+	typed = Array(10, 20, 30)
+	Call CheckValue("UBound/typed-array", UBound(typed), 2, "Integer")
+
+	Dim dynamic() As Integer
+	ReDim dynamic(2)
+	dynamic(0) = 11
+	dynamic(2) = 33
+	ReDim Preserve dynamic(4)
+	Call CheckValue("ReDim/grow-ubound", UBound(dynamic), 4, "Integer")
+	Call CheckValue("ReDim/grow-first", dynamic(0), 11, "Integer")
+	Call CheckValue("ReDim/grow-last-old", dynamic(2), 33, "Integer")
+	ReDim Preserve dynamic(1)
+	Call CheckValue("ReDim/shrink-ubound", UBound(dynamic), 1, "Integer")
+	Call CheckValue("ReDim/shrink-first", dynamic(0), 11, "Integer")
+End Sub
+
+Sub TestArrayFunctions()
+	Dim a As Variant
+	Dim b As Variant
+	a = Array(1, 2, 3, 4, 5)
+	b = Push(a, 6)
+	Call CheckArray("Push/result", b, Array(1, 2, 3, 4, 5, 6))
+	Call CheckArray("Push/original", a, Array(1, 2, 3, 4, 5))
+	Call CheckValue("Pop/last", Pop(a), 5, "Integer")
+	Call CheckArray("Pop/original", a, Array(1, 2, 3, 4, 5))
+	Dim emptyPop As Variant
+	emptyPop = Pop(Array())
+	Call CheckValue("Pop/empty-nothing", emptyPop Is Nothing, True, "Boolean")
+	Call CheckArray("Slice/end-exclusive", Slice(a, 1, 3), Array(2, 3))
+	Call CheckArray("RemoveAt/middle", RemoveAt(a, 1), Array(1, 3, 4, 5))
+	Call CheckArray("RemoveAt/original", a, Array(1, 2, 3, 4, 5))
+	a = Array(1, 2, 3, 4, 5)
+	Call CheckArray("RemoveAt/negative", RemoveAt(a, -1), Array(1, 2, 3, 4))
+	a = Array(1, 2, 3, 4, 5)
+	Call CheckArray("RemoveAt/out-of-range", RemoveAt(a, 99), Array(1, 2, 3, 4, 5))
+	a = Array(1, 2, 3, 4, 5)
+	Call CheckArray("Array.RemoveAt/negative", Array.RemoveAt(a, -1), Array(1, 2, 3, 4))
+	Call CheckArray("Array.RemoveAt/original", a, Array(1, 2, 3, 4, 5))
+	a = Array(1, 2, 3, 4, 5)
+	Call CheckValue("IndexOf/found", IndexOf(a, 3), 2, "Integer")
+	Call CheckValue("IndexOf/missing", IndexOf(a, 99), -1, "Integer")
+	Call CheckValue("Contains/found", Contains(a, 2), True, "Boolean")
+	Call CheckValue("Contains/missing", Contains(a, 99), False, "Boolean")
+	Call CheckArray("Reverse/basic", Reverse(Array(1, 2, 3)), Array(3, 2, 1))
+	Call CheckArray("Sort/basic", Sort(Array(5, 2, 8, 1)), Array(1, 2, 5, 8))
+	Call CheckArray("Unique/basic", Unique(Array(1, 2, 2, 3)), Array(1, 2, 3))
+	Call CheckArray("Flatten/basic", Flatten(Array(Array(1, 2), Array(3))), Array(1, 2, 3))
+	Call CheckArray("Repeat/basic", Repeat("X", 3), Array("X", "X", "X"))
+	Call CheckArray("Range/step", Range(0, 10, 2), Array(0, 2, 4, 6, 8, 10))
+	Call CheckArray("Range/descending", Range(5, 1, -2), Array(5, 3, 1))
+	Call CheckArray("Array.Fill/basic", Array.Fill(3, "z"), Array("z", "z", "z"))
+	Dim original As Variant
+	Dim copied As Variant
+	original = Array(Array(1, 2), 3)
+	copied = Array.Copy(original)
+	copied(1) = 8
+	copied(0)(1) = 9
+	Call CheckValue("Array.Copy/top-level-independent", original(1), 3, "Integer")
+	Call CheckValue("Array.Copy/nested-shared", original(0)(1), 9, "Integer")
+	Dim transposed As Variant
+	transposed = Array.Transpose(Array(Array(1, 2, 3), Array(4, 5, 6)))
+	Call CheckValue("Array.Transpose/type", TypeName(transposed), "Array", "String")
+	Call CheckArraySize("Array.Transpose/rows", transposed, 3)
+	Call CheckArrayElement("Array.Transpose/first-row", transposed, 0, Array(1, 4))
+	Call CheckArrayElement("Array.Transpose/second-row", transposed, 1, Array(2, 5))
+	Call CheckArrayElement("Array.Transpose/third-row", transposed, 2, Array(3, 6))
+	Dim zipped As Variant
+	zipped = Zip(Array(1, 2), Array("a", "b"))
+	Call CheckValue("Zip/type", TypeName(zipped), "Array", "String")
+	Call CheckArraySize("Zip/size", zipped, 2)
+	Call CheckArrayElement("Zip/first-pair", zipped, 0, Array(1, "a"))
+	Call CheckArrayElement("Zip/second-pair", zipped, 1, Array(2, "b"))
+End Sub
+
+Sub TestDictionary()
+	Dim d As New Dictionary
+	d.Add "name", "Alice"
+	d.Add "age", 30
+	Call CheckValue("Dictionary/type", TypeName(d), "Dictionary", "String")
+	Call CheckValue("IsDict/dictionary", IsDict(d), True, "Boolean")
+	Call CheckValue("IsDict/array", IsDict(Array()), False, "Boolean")
+	Call CheckValue("Count/dictionary", Count(d), 2, "Integer")
+	Call CheckValue("HasKey/found", HasKey(d, "name"), True, "Boolean")
+	Call CheckValue("HasKey/missing", HasKey(d, "missing"), False, "Boolean")
+	Call CheckValue("Dictionary.Item/string-value", d("name"), "Alice", "String")
+	Call CheckValue("Dictionary.Item/integer-value", d("age"), 30, "Integer")
+	Dim ks As Variant
+	Dim vs As Variant
+	ks = Keys(d)
+	vs = Values(d)
+	Call CheckValue("Keys/type", TypeName(ks), "Array", "String")
+	Call CheckValue("Values/type", TypeName(vs), "Array", "String")
+	Call CheckValue("Keys/count", Count(ks), 2, "Integer")
+	Call CheckValue("Values/count", Count(vs), 2, "Integer")
+	Call CheckValue("Keys/name", Contains(ks, "name"), True, "Boolean")
+	Call CheckValue("Keys/age", Contains(ks, "age"), True, "Boolean")
+	Call CheckValue("Values/name", Contains(vs, "Alice"), True, "Boolean")
+	Call CheckValue("Values/age", Contains(vs, 30), True, "Boolean")
+	Dim extra As New Dictionary
+	extra.Add "age", 31
+	extra.Add "city", "NYC"
+	Dim merged As Variant
+	merged = Merge(d, extra)
+	Call CheckValue("Merge/type", TypeName(merged), "Dictionary", "String")
+	Call CheckValue("Merge/retained", merged("name"), "Alice", "String")
+	Call CheckValue("Merge/overwrite", merged("age"), 31, "Integer")
+	Call CheckValue("Merge/added", merged("city"), "NYC", "String")
+	Dim removed As Variant
+	removed = Remove(merged, "age")
+	Call CheckValue("Remove/key", HasKey(removed, "age"), False, "Boolean")
+	Call CheckValue("Remove/other-key", removed("name"), "Alice", "String")
+	removed = DictClear(removed)
+	Call CheckValue("DictClear/type", TypeName(removed), "Dictionary", "String")
+	Call CheckValue("DictClear/count", Count(removed), 0, "Integer")
+End Sub
+
+Sub TestCollection()
+	Dim c As New Collection
+	c.Add "first", "a"
+	c.Add "second", "b"
+	c.Add "third", "c"
+	Call CheckValue("Collection.Add/count", c.Count, 3, "Integer")
+	Call CheckValue("Collection.Item/first-index", c.Item(1), "first", "String")
+	Call CheckValue("Collection.Item/key", c.Item("b"), "second", "String")
+	c.Remove 2
+	Call CheckValue("Collection.Remove/count", c.Count, 2, "Integer")
+	Call CheckValue("Collection.Remove/order", c.Item(2), "third", "String")
+	Call CheckValue("Collection.Remove/key", c.Item("c"), "third", "String")
+	c.Clear
+	Call CheckValue("Collection.Clear/empty", c.Count, 0, "Integer")
+	Dim typed As Collection(Of Integer)
+	typed.Add 12
+	typed.Add 34
+	Call CheckValue("Collection.Add/typed-count", typed.Count, 2, "Integer")
+	Call CheckValue("Collection.Item/typed-value", typed.Item(2), 34, "Integer")
+End Sub
+
+Sub _Ready()
+	Call TestBounds()
+	Call TestArrayFunctions()
+	Call TestDictionary()
+	Call TestCollection()
+	Print "TEST_COMPLETE"
+End Sub

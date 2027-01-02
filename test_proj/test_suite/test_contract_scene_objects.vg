@@ -1,0 +1,124 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim cam As Object = Camera2D.new()
+    Me.add_child(cam)
+    Camera.Position Vector2(12, 24), cam
+    Check("Camera.Position/explicit-2d", cam.position = Vector2(12, 24))
+    Camera.Zoom 2, cam
+    Check("Camera.Zoom/scalar", cam.zoom = Vector2(2, 2))
+    Camera.Zoom Vector2(3, 4), cam
+    Check("Camera.Zoom/vector", cam.zoom = Vector2(3, 4))
+    Camera.Limits -10, -20, 300, 400, cam
+    Check("Camera.Limits/edges", cam.limit_left = -10 And cam.limit_top = -20 And cam.limit_right = 300 And cam.limit_bottom = 400)
+    Camera.Rotation 0.5, cam
+    Check("Camera.Rotation/2d-radians", Abs(cam.rotation - 0.5) < 0.001)
+    Camera.MakeCurrent cam
+    Check("Camera.MakeCurrent/2d", cam.is_current())
+    Camera.Position Vector2(8, 9)
+    Check("Camera.Position/active-2d", cam.position = Vector2(8, 9))
+    Dim cam3 As Object = Camera3D.new()
+    Me.add_child(cam3)
+    Camera.Position Vector3(3, 4, 5), cam3
+    Camera.Rotation Vector3(0.1, 0.2, 0.3), cam3
+    Camera.FOV 60, cam3
+    Check("Camera.Position/explicit-3d", cam3.position.distance_to(Vector3(3, 4, 5)) < 0.001)
+    Check("Camera.Rotation/3d-radians", cam3.rotation.distance_to(Vector3(0.1, 0.2, 0.3)) < 0.001)
+    Check("Camera.FOV/explicit-3d", Abs(cam3.fov - 60) < 0.001)
+    Camera.MakeCurrent cam3
+    Check("Camera.MakeCurrent/3d", cam3.is_current())
+    cam3.clear_current()
+    Dim target As Object = Node2D.new()
+    target.name = "Target"
+    Me.add_child(target)
+    target.position = Vector2(70, 80)
+    Camera.Follow target, cam
+    target.position = Vector2(75, 85)
+    Await GetTree().process_frame
+    Check("Camera.Follow/mirrors-position", cam.global_position.distance_to(target.global_position) < 0.001)
+    Camera.Follow Nothing, cam
+    Await GetTree().process_frame
+    Dim stopped = cam.global_position
+    target.position = Vector2(90, 100)
+    Check("Camera.Follow/stop", cam.global_position = stopped)
+    Dim branch As Object = Node2D.new()
+    branch.name = "Branch"
+    Me.add_child(branch)
+    Dim nested As Object = Node2D.new()
+    nested.name = "Nested"
+    branch.add_child(nested)
+    Camera.Follow nested, cam
+    nested.position = Vector2(30, 40)
+    Await GetTree().process_frame
+    Camera.Follow Nothing, cam
+    Await GetTree().process_frame
+    Dim nested_stopped = cam.global_position
+    nested.position = Vector2(110, 120)
+    Await GetTree().process_frame
+    Check("Camera.Follow/stop-nested-target", cam.global_position = nested_stopped)
+    Dim skel As Object = Skeleton3D.new()
+    Me.add_child(skel)
+    skel.add_bone("root")
+    skel.add_bone("head")
+    skel.set_bone_parent(1, 0)
+    Check("Skeleton.Count/two-bones", Skeleton.Count(skel) = 2)
+    Check("Skeleton.Name/index-one", Skeleton.Name(skel, 1) = "head")
+    Check("Bone.Find/present-and-absent", Bone.Find(skel, "head") = 1 And Bone.Find(skel, "missing") = -1)
+    Bone.SetPos skel, 1, Vector3(1, 2, 3)
+    Check("Bone.SetPos/pose", skel.get_bone_pose_position(1) = Vector3(1, 2, 3))
+    Check("Bone.Pos/pose", Bone.Pos(skel, 1) = Vector3(1, 2, 3))
+    Dim rot = Quaternion(Vector3(0, 0, 1), 0.5)
+    Bone.SetRot skel, 1, rot
+    Check("Bone.SetRot/pose", Abs(skel.get_bone_pose_rotation(1).z - rot.z) < 0.001)
+    Check("Bone.Rot/pose", Abs(Bone.Rot(skel, 1).z - rot.z) < 0.001)
+    Bone.SetScale skel, 1, Vector3(2, 3, 4)
+    Check("Bone.SetScale/pose", skel.get_bone_pose_scale(1) = Vector3(2, 3, 4))
+    Check("Bone.Scale/pose", Bone.Scale(skel, 1) = Vector3(2, 3, 4))
+    Skeleton.Reset skel
+    Check("Skeleton.Reset/all-poses", skel.get_bone_pose_position(1) = Vector3(0, 0, 0) And skel.get_bone_pose_scale(1) = Vector3(1, 1, 1) And Abs(skel.get_bone_pose_rotation(1).w - 1) < 0.001)
+    skel.position = Vector3(10, 0, 0)
+    Bone.LookAt skel, 0, Vector3(10, 0, 10)
+    Dim aimed = skel.global_transform.basis * (skel.get_bone_global_pose(0).basis * Vector3(0, 1, 0))
+    Check("Bone.LookAt/world-target", aimed.normalized().distance_to(Vector3(0, 0, 1)) < 0.001)
+    Dim layer As Object = TileMapLayer.new()
+    Dim tiles As Object = TileSet.new()
+    Dim atlas As Object = TileSetAtlasSource.new()
+    Dim img As Object = Image.create(16, 16, False, 5)
+    Dim tex As Object = ImageTexture.create_from_image(img)
+    atlas.texture = tex
+    atlas.texture_region_size = Vector2i(16, 16)
+    atlas.create_tile(Vector2i(0, 0))
+    atlas.create_alternative_tile(Vector2i(0, 0), 3)
+    tiles.add_source(atlas, 2)
+    layer.tile_set = tiles
+    Me.add_child(layer)
+    Check("Cell.Get/empty", Cell.Get(layer, 4, 7)("Source") = -1)
+    Cell.Set layer, 4, 7, 2, 0, 0
+    Dim tile_data = Cell.Get(layer, 4, 7)
+    Check("Cell.Set/native-tile", layer.get_cell_source_id(Vector2i(4, 7)) = 2)
+    Check("Cell.Get/fields", tile_data("Source") = 2 And tile_data("AtlasX") = 0 And tile_data("AtlasY") = 0 And tile_data("Alt") = 0)
+    Dim used = Cell.Used(layer)
+    Check("Cell.Used/coordinate", used.size() = 1 And used(0) = Vector2(4, 7))
+    Cell.Set layer, 8, 9, 2, 0, 0, 3
+    Dim alternate = Cell.Get(layer, 8, 9)
+    Check("Cell.Set/alternative-id", alternate("Alt") = 3 And layer.get_cell_alternative_tile(Vector2i(8, 9)) = 3)
+    Cell.Set layer, 8, 9, -1, 0, 0
+    Check("Cell.Set/negative-source-erases", layer.get_cell_source_id(Vector2i(8, 9)) = -1)
+    Cell.Clear layer, 4, 7
+    Check("Cell.Clear/removes-one", layer.get_cell_source_id(Vector2i(4, 7)) = -1)
+    Cell.Set layer, 1, 1, 2, 0, 0
+    Cell.Set layer, 2, 2, 2, 0, 0
+    Cell.ClearAll layer
+    Check("Cell.ClearAll/removes-all", layer.get_used_cells().size() = 0)
+    Print "TEST_COMPLETE"
+End Sub

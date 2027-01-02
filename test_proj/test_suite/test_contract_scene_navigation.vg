@@ -1,0 +1,48 @@
+' MAX_FRAMES: 600
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim region As Object = NavigationRegion2D.new()
+    Dim polygon As Object = NavigationPolygon.new()
+    polygon.set_vertices(PackedVector2Array(Array(Vector2(0, 0), Vector2(100, 0), Vector2(100, 20), Vector2(20, 20), Vector2(20, 100), Vector2(0, 100), Vector2(0, 20))))
+    polygon.add_polygon(PackedInt32Array(Array(0, 1, 2, 3, 6)))
+    polygon.add_polygon(PackedInt32Array(Array(6, 3, 4, 5)))
+    region.navigation_polygon = polygon
+    Me.add_child(region)
+    Dim unit As Object = Node2D.new()
+    unit.position = Vector2(90, 10)
+    Dim agent As Object = NavigationAgent2D.new()
+    unit.add_child(agent)
+    Me.add_child(unit)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Await 0.3
+    Nav.SetTarget agent, Vector2(10, 90)
+    Check("Nav.SetTarget/position", agent.target_position = Vector2(10, 90))
+    Dim next_point = Nav.NextPos(agent)
+    Dim path = Nav.Path(agent)
+    Dim route_ok = False
+    Dim next_ok = False
+    If path.size() >= 2 Then
+        route_ok = path.size() >= 3 And path(path.size() - 1).distance_to(Vector2(10, 90)) < 0.1
+        next_ok = next_point.distance_to(path(1)) < 0.1
+    End If
+    Check("Nav.Path/routes-around-corner", route_ok)
+    Check("Nav.NextPos/on-computed-path", next_ok)
+    Check("Nav.Reached/not-yet", Not Nav.Reached(agent))
+    Check("Nav.Distance/path-distance", Nav.Distance(agent) > 125)
+    unit.position = Vector2(10, 90)
+    Dim final_point = Nav.NextPos(agent)
+    Check("Nav.Reached/at-target", Nav.Reached(agent))
+    Print "TEST_COMPLETE"
+End Sub

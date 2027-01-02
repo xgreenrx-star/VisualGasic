@@ -7,13 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Using name = resource … End Using` releases resources on every exit path (`Dispose`/`Close`, `queue_free` for plain Nodes) and sets the variable to `Nothing`. The editor indents and auto-closes the block.
+
+### Testing
+
+- CI also runs the rendered canvas and QB presentation contracts under Xvfb and counts them in the command report.
+- CI and release validation now check explicit command results, types, and error codes rather than just whether examples parse. The command-contract report distinguishes passing, failing, and untested commands. Linux contract fixtures get a separate `user://` directory for each mode, so files from prior runs cannot make an assertion pass.
+
 ### Fixed
 
+- `Dim a = 1, b = 2` (also `Public`, `Static`, and class members) declares every name immediately, including inside `If`, `For`, and other blocks. Before, later names were only set after the block.
+- Assigning `Nothing` to a class-typed module variable, member, or parameter now clears it instead of storing `0`.
+- `CInt`, `CLng`, `CDbl` and `CSng` reject invalid numeric text consistently, including when an argument is a literal. `CInt` reports overflow outside its signed 32-bit range. `CSng` now rounds runtime values to single precision, and the AST interpreter keeps Boolean variables Boolean when assigning text.
+- `InStrRev` finds the last match correctly; `InStr`, `Replace`, `Split`, and `Join` honor their documented optional arguments.
+- `Round` rounds exact halfway cases to even. `Rnd(upperBound)` honors a positive bound, and `Randomize seed` also repeats the sequence in the AST interpreter.
+- `LBound` and `UBound` honor the requested dimension of a rectangular array. `RemoveAt(array, index)` and `Array.RemoveAt(array, index)` return a new array without modifying the original.
+- Date and time functions normalize overflowing components, handle leap years and month-end rollover, and count calendar boundaries consistently.
+- Compiled `Print #` respects a trailing semicolon, and `Input #` fills multiple destinations from the same CSV row instead of advancing to a new row for each field.
+- `Err.Raise` retains the supplied source through catches and rethrows. In compiled code, a rethrow from `Catch` runs the matching `Finally` before propagating to an outer handler.
+- `Global name As Type` now accepts the documented shorthand without `Dim`. Compiled procedures no longer silently discard undeclared assignments under `Option Explicit`.
+- `Transform2D` preserves the supplied origin and scale in compiled code, and `Plane(normal)` preserves the supplied normal.
 - `"&H…"`, `"&O…"` and `"&B…"` strings convert to the same numbers as the matching literals. Before, `Val`, `CInt` and `CLng` returned 0 or raised a type mismatch, and `IsNumeric` was `False`. This also applies to `CDbl`, `CSng`, `CByte` and assignment to numeric variables and parameters. Fixture: `test_radix_strings.vg`.
 - `Dim d As Double = text` (or `As Single`) converts a string to a number. Before, the variable kept the String.
 - `Val` reads the leading number, so `Val("42 cats")` is 42. Before, it returned 0 unless the whole string was a number. Fixture: `test_val_cbool.vg`.
 - `CBool("False")`, `CBool("No")` and `CBool("0")` are `False`. Before, any non-empty string was `True`.
 - A string stored in a `Boolean` variable or parameter converts like `CBool`. Before, a variable kept the String and a parameter received `True` for `"False"`.
+- Negative numbers loaded through `LoadData`, `DataFile` or `DataFromString` keep their value. Before, they could read back as 0.
+- `LoadData` and `DataFile` read every row of a multi-line text or CSV file. A missing, unreadable or malformed file is an error and leaves the DATA tape unchanged.
+- The QB `Color foreground, background` statement takes effect in compiled code. Before, it was treated as a call to the `QBColor` function.
+- `DrawTextureRect` applies its modulate color in compiled code.
+- `PSet x, y, color` draws on the Godot canvas when no QB `Screen` is active.
+- `InKey$` returns each key press once. Before, keys arrived twice whenever a QB screen was open.
+- `_SndOpen` returns 0 for a missing file without printing engine errors.
+- `Signal Name(...)` and `Emit Name(...)`, used in the manual, now work: module events are Godot signals. Before, `Signal` was ignored and `Emit` stopped with "Sub or Function not defined".
+- The legacy `ConnectSignal` and `DisconnectSignal` commands listed in help work again.
+- In the AST interpreter, property-style reads such as `Screen.Orientation`, `Screen.DPI`, `GPS.Lat` and `Steps.Total` return their values instead of nothing.
+- `Crypto.Hex` accepts byte arrays, and `Crypto.FromHex` returns a byte array (it returned text before) and ignores whitespace, as documented. Use `.get_string_from_utf8()` for text.
+- `Crypto.HMAC` supports `"md5"`, and hashing empty input no longer prints engine errors.
+- `Joypad.Stick(device, side)` and `Theme.Get`/`Theme.Set` with a `kind` argument now work as documented. The older argument orders still work.
+- `Material.New(shaderCode)`, and `Theme.Color`, `Screen.DPI`, `Screen.Orientation` and `Screen.IsFullScreen` with forced AST, call the right built-in.
+- `IsKeyJustPressed`/`IsKeyJustReleased` stay correct when a key is not queried on every frame.
+- `Animation.Loop(name, looped [, player])` works as documented, and `Animation.Resume` keeps the speed given to `Animation.Play`.
+- `PlaySound` applies its pitch argument.
+- With forced AST, `Speaker.Bus.*` works, and `SoundGen.*` is case-insensitive and includes the buffer helpers.
+- Class methods and class properties can change module-level variables. Before, the change was discarded when the method returned.
+- `Property Get`, `Let` and `Set` work at module level. Before, they were silently ignored. Module-level properties take no index parameters.
+- `RaiseEvent` inside a class calls the `WithEvents` handlers for that instance, and events accept more than five arguments.
+- `WithEvents` handlers are connected and disconnected in compiled code.
+- `MyBase.Method()` calls the parent class method.
+- A class `Property Get` can assign its own name under `Option Explicit`.
+- `End` stops the application at once. Before, the statements after it still ran.
+- `InputBox` keeps leading and trailing spaces in the entered text.
+- `x = Await task` is now a compile error. Before, it compiled and `x` was never assigned. Write `Await task`, then read `task.Result`.
+- `Camera.Follow`, `Camera.Shake`, `Camera.Bounce`, `Bone.LookAt`, `Physics.Gravity`, `Physics.Bounce`, `Physics.Ray`, `Ray.Cast2D`/`Cast3D`, `Nav.Distance` and `CreateActor2D(name, x, y [, texture])` behave as their help describes.
+
+### Changed
+
+- `CreateImage(width, height)` and `CreateTexture(width, height)` fill with transparent black, as the manual describes. Before, they filled with opaque white. Pass `Color.White` if you rely on a white background.
 
 ## [5.8.2-beta.4] - 2026-12-30
 

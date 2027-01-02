@@ -1,0 +1,119 @@
+' Media contracts: vg_command_help.gd and VisualGasic_Language_Reference.md.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaAudio"
+Option Explicit
+Inherits Node
+
+Dim ticks As Integer
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim audio As Object
+	Set audio = Engine.get_singleton("AudioServer")
+	Dim oldMaster As Double
+	oldMaster = audio.GetBusVolumeDb(0)
+	audio.AddBus()
+	Dim bus As Integer
+	bus = audio.BusCount - 1
+	audio.SetBusName(bus, "ContractMedia")
+	Call Check("Speaker.Count/server-count", Speaker.Count() = audio.BusCount And Speaker.Count() >= 2)
+	Call Check("Speaker.Name/server-name", Speaker.Name(bus) = "ContractMedia")
+	Call Check("Speaker.Exists/present-and-absent", Speaker.Exists("ContractMedia") And Not Speaker.Exists("MissingContractBus"))
+	Speaker.Volume "ContractMedia", 50
+	Call Check("Speaker.Volume/set", Abs(audio.GetBusVolumeDb(bus) - -6.0206) < 0.01)
+	Call Check("Speaker.Volume/get", Abs(Speaker.Volume("ContractMedia") - 50) < 0.01)
+	Speaker.Mute "ContractMedia", True
+	Call Check("Speaker.Mute/mute", audio.IsBusMute(bus))
+	Call Check("Speaker.IsMuted/muted", Speaker.IsMuted("ContractMedia"))
+	Speaker.Mute "ContractMedia", False
+	Call Check("Speaker.Mute/unmute", Not audio.IsBusMute(bus))
+	Call Check("Speaker.IsMuted/unmuted", Not Speaker.IsMuted("ContractMedia"))
+	Speaker.Solo "ContractMedia", True
+	Call Check("Speaker.Solo/solo", audio.IsBusSolo(bus))
+	Speaker.Solo "ContractMedia", False
+	Call Check("Speaker.Solo/unsolo", Not audio.IsBusSolo(bus))
+
+	Dim wav As Object
+	Dim bytes As PackedByteArray
+	Dim saver As Object
+	Set wav = ClassDB.Instantiate("AudioStreamWAV")
+	bytes = PackedByteArray()
+	bytes.resize(441000)
+	wav.Format = 1
+	wav.MixRate = 44100
+	wav.Data = bytes
+	Set saver = Engine.get_singleton("ResourceSaver")
+	Dim saved As Integer
+	saved = saver.save(wav, "user://contract_media_sound.tres")
+	Dim h As Long
+	h = Sound.Play("user://contract_media_sound.tres", "ContractMedia")
+	Dim audioPlayer As Object
+	Set audioPlayer = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("Sound.Play/stream-bus-playing", saved = 0 And h = audioPlayer.GetInstanceId() And audioPlayer.Stream IsNot Nothing And audioPlayer.Bus = "ContractMedia" And audioPlayer.Playing)
+	Call Check("Sound.IsPlaying/playing", Sound.IsPlaying(h) And audioPlayer.Playing)
+	Sound.Pause h
+	Call Check("Sound.Pause/paused", audioPlayer.StreamPaused)
+	Sound.Resume h
+	Call Check("Sound.Resume/unpaused", Not audioPlayer.StreamPaused)
+	Sound.Pitch 1.25, h
+	Call Check("Sound.Pitch/player-scale", Abs(audioPlayer.PitchScale - 1.25) < 0.001)
+	Sound.Volume 50, h
+	Call Check("Sound.Volume/player", Abs(audioPlayer.VolumeDb - -6.0206) < 0.01)
+	Sound.Volume 25
+	Call Check("Sound.Volume/master", Abs(audio.GetBusVolumeDb(0) - -12.0412) < 0.01)
+	Sound.Seek h, 2.0
+	Call Check("Sound.Seek/position", audioPlayer.GetPlaybackPosition() >= 1.9 And audioPlayer.GetPlaybackPosition() < 3.0)
+	Call Check("Sound.Position/player-position", Abs(Sound.Position(h) - audioPlayer.GetPlaybackPosition()) < 0.1 And Sound.Position(h) > 1.9)
+	Sound.Stop h
+	Call Check("Sound.Stop/stopped-and-queued", Not audioPlayer.Playing And audioPlayer.IsQueuedForDeletion())
+	Call Check("Sound.IsPlaying/stopped", Not Sound.IsPlaying(h))
+	Dim defaultHandle As Long
+	defaultHandle = Sound.Play("user://contract_media_sound.tres")
+	Dim defaultPlayer As Object
+	Set defaultPlayer = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("Sound.Play/default-master", defaultHandle = defaultPlayer.GetInstanceId() And defaultPlayer.Bus = "Master" And defaultPlayer.Playing)
+	Sound.Stop defaultHandle
+
+	Dim countBefore As Integer
+	countBefore = Me.GetChildCount()
+	PlaySound "user://contract_media_sound.tres", 25
+	Dim oneShot As Object
+	Set oneShot = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("PlaySound/volume-and-stream", Me.GetChildCount() = countBefore + 1 And oneShot.Stream IsNot Nothing And oneShot.Playing And Abs(oneShot.VolumeDb - -12.0412) < 0.01)
+
+	countBefore = Me.GetChildCount()
+	PlaySound "user://contract_media_sound.tres"
+	Dim defaultShot As Object
+	Set defaultShot = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("PlaySound/default-volume", Me.GetChildCount() = countBefore + 1 And defaultShot.Stream IsNot Nothing And defaultShot.Playing And Abs(defaultShot.VolumeDb) < 0.01)
+	countBefore = Me.GetChildCount()
+	PlaySound "user://contract_media_sound.tres", 0.8, 1.2
+	Dim referenceShot As Object
+	Set referenceShot = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("PlaySound/reference-percent-volume", Me.GetChildCount() = countBefore + 1 And Abs(referenceShot.VolumeDb - -41.9382) < 0.01)
+	Call Check("PlaySound/reference-pitch", Abs(referenceShot.PitchScale - 1.2) < 0.001)
+	referenceShot.stop()
+	referenceShot.queue_free()
+	defaultShot.stop()
+	defaultShot.queue_free()
+	oneShot.stop()
+	oneShot.queue_free()
+	audio.SetBusVolumeDb(0, oldMaster)
+	audio.RemoveBus(bus)
+	OS.delay_msec(250)
+End Sub
+
+Sub _Process(ByVal delta As Single)
+	ticks = ticks + 1
+	If ticks = 3 Then
+		Call Check("Sound.Stop/freed", Me.GetChildCount() = 0)
+		Print "TEST_COMPLETE"
+	End If
+End Sub

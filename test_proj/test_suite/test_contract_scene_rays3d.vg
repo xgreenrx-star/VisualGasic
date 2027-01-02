@@ -1,0 +1,48 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node3D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim obstacle As Object = StaticBody3D.new()
+    obstacle.position = Vector3(0, 0, -10)
+    obstacle.collision_layer = 2
+    Dim shape_node As Object = CollisionShape3D.new()
+    Dim shape As Object = BoxShape3D.new()
+    shape.size = Vector3(2, 2, 2)
+    shape_node.shape = shape
+    obstacle.add_child(shape_node)
+    Me.add_child(obstacle)
+    Dim scanner As Object = RayCast3D.new()
+    scanner.collision_mask = 2
+    Me.add_child(scanner)
+    Ray.Enable scanner, False
+    Check("Ray.Enable/disable-3d", Not scanner.enabled)
+    Ray.Enable scanner, True
+    Ray.Target scanner, Vector3(0, 0, -20)
+    Check("Ray.Target/relative-3d", scanner.target_position = Vector3(0, 0, -20))
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Ray.ForceUpdate scanner
+    Check("Ray.ForceUpdate/hit-3d", scanner.is_colliding())
+    Check("Ray.Hit/collision-3d", Ray.Hit(scanner))
+    Check("Ray.Collider/body-3d", Ray.Collider(scanner) = obstacle)
+    Check("Ray.Point/entry-3d", Ray.Point(scanner).distance_to(Vector3(0, 0, -9)) < 0.1)
+    Check("Ray.Normal/entry-3d", Ray.Normal(scanner).distance_to(Vector3(0, 0, 1)) < 0.01)
+    Dim hit = Physics.Ray(Vector3(0, 0, 0), Vector3(0, 0, -20), 2)
+    Check("Physics.Ray/hit-3d", hit.get("Hit", False) And hit.get("Collider") = obstacle And hit.get("Point").distance_to(Vector3(0, 0, -9)) < 0.1 And Abs(hit.get("Distance") - 9) < 0.1)
+    Dim miss = Physics.Ray(Vector3(0, 0, 0), Vector3(0, 0, -20), 1)
+    Check("Physics.Ray/mask-miss-3d", Not miss.get("Hit", True))
+    Dim raw = Ray.Cast3D(Vector3(0, 0, 0), Vector3(0, 0, -20), 2)
+    Check("Ray.Cast3D/godot-dictionary-hit", raw.has("position") And raw.get("collider") = obstacle)
+    Dim raw_miss = Ray.Cast3D(Vector3(0, 0, 0), Vector3(0, 0, -20), 1)
+    Check("Ray.Cast3D/empty-on-miss", raw_miss.is_empty())
+    Print "TEST_COMPLETE"
+End Sub

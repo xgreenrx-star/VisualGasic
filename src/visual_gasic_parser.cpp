@@ -299,8 +299,9 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
             continue;
         }
         
-        // Event Definition
-        if (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && String(t.value).to_lower() == "event") {
+        // Event Definition (`Signal` is the Godot-style spelling)
+        if ((t.type == VisualGasicTokenizer::TOKEN_KEYWORD && String(t.value).to_lower() == "event")
+                || (String(t.value).to_lower() == "signal" && peek(1).type == VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
             EventDefinition* evt = parse_event(); // We need to add this method in parser.h too or include it inline?
             // parse_event is defined above parse_statement now, but we need to declare it in the class or just add it to ModuleNode
             if (evt) {
@@ -316,6 +317,23 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
             if (ws) {
                 module->global_statements.push_back(ws);
                 unregister_node(ws);
+            }
+            continue;
+        }
+
+        const String member_word = String(t.value).to_lower();
+        const bool access_modifier = member_word == "public" || member_word == "private";
+        if ((t.type == VisualGasicTokenizer::TOKEN_KEYWORD && member_word == "property") ||
+                (access_modifier && String(peek(1).value).nocasecmp_to("Property") == 0)) {
+            if (access_modifier) advance();
+            PropertyDefinition* prop = parse_property();
+            if (prop) {
+                const int value_params = prop->property_type == PropertyDefinition::PROP_GET ? 0 : 1;
+                if (prop->parameters.size() != value_params) {
+                    error("Indexed module-level properties are not supported; use a Function and Sub");
+                }
+                module->properties.push_back(prop);
+                unregister_node(prop);
             }
             continue;
         }
@@ -432,7 +450,8 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
 
         // Variable Declaration (Dim, Public, Private)
         // But NOT if Public/Private is followed by Sub/Function — those are subs
-        if (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && (val == "public" || val == "private" || val == "dim")) {
+        const bool bare_global = pending_global && t.type == VisualGasicTokenizer::TOKEN_IDENTIFIER;
+        if (bare_global || (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && (val == "public" || val == "private" || val == "dim"))) {
             // Peek ahead: if Public/Private is followed by Sub/Function, treat as a sub definition
             if (val == "public" || val == "private") {
                 VisualGasicTokenizer::Token next_t = peek(1);
@@ -469,7 +488,7 @@ ModuleNode* VisualGasicParser::parse(const Vector<VisualGasicTokenizer::Token>& 
                 }
             }
             // Parse DimStatement logic but store as global VariableDefinition
-             DimStatement* dim = parse_dim(); // Reuse parse_dim which handles Dim A As Integer
+             DimStatement* dim = parse_dim(false, bare_global);
              if (dim) {
                  VariableDefinition* v = static_cast<VariableDefinition*>(register_node(new VariableDefinition()));
                  v->name = dim->variable_name;
@@ -1060,15 +1079,7 @@ SubDefinition* VisualGasicParser::parse_sub() {
         if (stmt) {
             sub->statements.push_back(stmt);
             unregister_node(stmt);
-            
-            // Handle any pending statements from multi-declaration (Dim a, b, c As Integer)
-            while (!pending_statements.is_empty()) {
-                Statement* pending = pending_statements[0];
-                pending_statements.remove_at(0);
-                sub->statements.push_back(pending);
-                // Note: already unregistered in parse_dim
-            }
-        } else {
+                    } else {
             current_pos++; // Skip unknown token to avoid infinite loop
         }
     }
@@ -1082,6 +1093,16 @@ SubDefinition* VisualGasicParser::parse_sub() {
 }
 
 // Helper declaration
+bool VisualGasicParser::declares_procedure(const String &p_name) const {
+    for (int i = 0; i + 1 < tokens.size(); i++) {
+        const String kind = String(tokens[i].value).to_lower();
+        if ((kind == "sub" || kind == "function") && String(tokens[i + 1].value).nocasecmp_to(p_name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 RaiseEventStatement* VisualGasicParser::parse_raise_event() {
     RaiseEventStatement* stmt = static_cast<RaiseEventStatement*>(register_node(new RaiseEventStatement()));
     
@@ -1428,7 +1449,7 @@ Statement* VisualGasicParser::try_parse_qb_graphics() {
         if (is_sound) cs->method_name = "QbSound";
         else if (is_pcopy) cs->method_name = "QbPCopy";
         else if (is_locate) cs->method_name = "QbLocate";
-        else cs->method_name = "QbColor";
+        else cs->method_name = "QbColorStmt"; // "QbColor" would collide with QBColor()
         take(cs, parse_expression());
         if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
             advance();
@@ -2275,6 +2296,15 @@ Statement* VisualGasicParser::parse_statement() {
             return set_line(parse_assignment_or_call());
         }
     }
+    if (val == "using" && (peek(1).type == VisualGasicTokenizer::TOKEN_IDENTIFIER || peek(1).type == VisualGasicTokenizer::TOKEN_KEYWORD)
+            && !declares_procedure("using")) {
+        return set_line(parse_using());
+    }
+    // `Emit Name(...)` is RaiseEvent, unless the module has its own Emit procedure.
+    if (val == "emit" && peek(1).type == VisualGasicTokenizer::TOKEN_IDENTIFIER && !declares_procedure("emit")) {
+        advance();
+        return set_line(parse_raise_event());
+    }
     if (val == "goto") {
         advance();
         if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
@@ -2580,7 +2610,6 @@ Statement* VisualGasicParser::parse_statement() {
                 unregister_node(_tmp);
             }
             // VB6 Err.Raise signature: Number, [Source], [Description]
-            // Skip optional Source parameter (second arg)
             if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
                 advance(); // Eat comma
                 // Check for empty source (double comma: Err.Raise 5, , "msg")
@@ -2590,9 +2619,10 @@ Statement* VisualGasicParser::parse_statement() {
                     s->message = _tmp;
                     unregister_node(_tmp);
                 } else if (!check(VisualGasicTokenizer::TOKEN_NEWLINE) && !check(VisualGasicTokenizer::TOKEN_EOF) && !check(VisualGasicTokenizer::TOKEN_COLON)) {
-                    // Source argument present — skip it, look for Description
+                    // Retain Source and evaluate it before Description.
                     ExpressionNode* _source = parse_expression();
-                    if (_source) { delete _source; }
+                    s->source = _source;
+                    unregister_node(_source);
                     if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
                         advance(); // Skip comma → Description
                         ExpressionNode* _tmp = parse_expression();
@@ -2612,6 +2642,18 @@ Statement* VisualGasicParser::parse_statement() {
             LabelStatement* l = static_cast<LabelStatement*>(register_node(new LabelStatement()));
             l->name = label_name;
             return set_line(l);
+        }
+
+        // Keep LoadData usable as a variable, member, or parenthesized procedure call.
+        if (val == "loaddata") {
+            VisualGasicTokenizer::Token next = peek(1);
+            bool identifier_use = next.type == VisualGasicTokenizer::TOKEN_PAREN_OPEN ||
+                (next.type == VisualGasicTokenizer::TOKEN_OPERATOR && (next.value == "=" || next.value == "."));
+            bool no_argument = next.type == VisualGasicTokenizer::TOKEN_NEWLINE ||
+                next.type == VisualGasicTokenizer::TOKEN_EOF || next.type == VisualGasicTokenizer::TOKEN_COMMENT;
+            if (!identifier_use && !no_argument) {
+                return set_line(parse_load_data());
+            }
         }
 
         return set_line(parse_assignment_or_call());
@@ -3545,6 +3587,10 @@ ExpressionNode* VisualGasicParser::parse_factor() {
     if (is_ident || is_special_base) {
         String name = peek().value;
         advance();
+
+        if (name.nocasecmp_to("Await") == 0 && (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD))) {
+            error("'Await' is a statement and does not return a value; await the task, then read its Result");
+        }
         
         ExpressionNode* left = nullptr;
 
@@ -3688,6 +3734,119 @@ WithStatement* VisualGasicParser::parse_with() {
     return stmt;
 }
 
+// Name, optional array bounds, optional type and optional initializer.
+DimStatement* VisualGasicParser::parse_declarator(bool block_scoped) {
+    if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER) && !check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+        return nullptr;
+    }
+
+    DimStatement* stmt = static_cast<DimStatement*>(register_node(new DimStatement()));
+    stmt->variable_name = peek().value;
+    stmt->is_block_scoped = block_scoped;
+    advance();
+
+    // Check for Array declaration: A(10), A(5, 5), or A() for dynamic arrays
+    if (match(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
+        if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+            stmt->is_dynamic_array = true;
+            advance();
+        } else {
+            do {
+                ExpressionNode* _tmp = parse_expression();
+                if (_tmp) { stmt->array_sizes.push_back(_tmp); unregister_node(_tmp); }
+                else break;
+                if (check(VisualGasicTokenizer::TOKEN_COMMA)) advance();
+                else break;
+            } while (!is_at_end() && !check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE));
+            if (!match(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+                UtilityFunctions::print("Parser Error: Expected ) in array declaration");
+            }
+        }
+    }
+
+    // Optional: As [New] Type
+    if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("As") == 0) {
+        advance(); // Eat As
+
+        // Check for "As New ClassName" — VB6 auto-instantiation
+        bool is_new = false;
+        if ((check(VisualGasicTokenizer::TOKEN_KEYWORD) || check(VisualGasicTokenizer::TOKEN_IDENTIFIER))
+            && String(peek().value).nocasecmp_to("New") == 0) {
+            is_new = true;
+            advance(); // Eat New
+        }
+
+        if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+            stmt->type_name = peek().value;
+            advance();
+
+            // Check for generic type parameter: Collection(Of T)
+            if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
+                // Peek ahead to see if this is (Of ...) rather than constructor args or array dims
+                int save_pos = current_pos;
+                advance(); // Eat (
+                if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("Of") == 0) {
+                    advance(); // Eat Of
+                    if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+                        stmt->generic_type_param = peek().value;
+                        advance();
+                    }
+                    if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) advance(); // Eat )
+                } else {
+                    // Not (Of ...) — rewind so the next section handles it
+                    current_pos = save_pos;
+                }
+            }
+
+            // If "As New ClassName", create a NewNode as the initializer
+            if (is_new) {
+                NewNode* nn = static_cast<NewNode*>(register_node(new NewNode()));
+                nn->class_name = stmt->type_name;
+
+                // Handle arguments for parameterized constructors: Dim x As New Class(args)
+                if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
+                    advance(); // Eat (
+                    if (!check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
+                        do {
+                            if (check(VisualGasicTokenizer::TOKEN_NEWLINE) || check(VisualGasicTokenizer::TOKEN_EOF)) break;
+                            {
+                                ExpressionNode* _tmp = parse_expression();
+                                if (_tmp) {
+                                    nn->args.push_back(_tmp);
+                                    unregister_node(_tmp);
+                                }
+                            }
+                            if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
+                                advance();
+                            } else {
+                                break;
+                            }
+                        } while (!is_at_end());
+                    }
+                    if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) advance();
+                }
+
+                stmt->initializer = nn;
+                unregister_node(nn);
+            }
+        } else {
+            UtilityFunctions::print("Parser Error: Expected type name after As");
+        }
+    }
+
+    // Optional: = Initializer
+    if (check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == "=") {
+        advance(); // Eat =
+        ExpressionNode* _tmp = parse_expression();
+        if (_tmp) {
+            stmt->initializer = _tmp;
+            unregister_node(_tmp);
+        }
+    }
+
+    return stmt;
+}
+
 DimStatement* VisualGasicParser::parse_dim(bool block_scoped, bool keyword_already_eaten) {
     if (!keyword_already_eaten) {
         advance(); // Eat Dim
@@ -3709,139 +3868,127 @@ DimStatement* VisualGasicParser::parse_dim(bool block_scoped, bool keyword_alrea
         return nullptr;
     }
     
-    // Helper to parse a single variable declaration (name, optional array bounds, optional type, optional initializer)
-    // Returns nullptr on error
-    auto parse_single_var = [this, block_scoped]() -> DimStatement* {
-        if (!check(VisualGasicTokenizer::TOKEN_IDENTIFIER) && !check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
+    const int name_pos = current_pos;
+    DimStatement* stmt = parse_declarator(block_scoped);
+    if (!stmt) return nullptr;
+    stmt->is_with_events = with_events;
+
+    if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
+        split_multi_declaration(name_pos);
+    }
+
+    return stmt;
+}
+
+// Rewrites `Dim a, b` to `Dim a : Dim b` (keeping Public, Static, Let, …) so every
+// block, class and module parser sees each declaration as its own statement.
+void VisualGasicParser::split_multi_declaration(int p_name_pos) {
+    Vector<VisualGasicTokenizer::Token> modifiers;
+    for (int i = p_name_pos - 1; i >= 0; i--) {
+        const String word = String(tokens[i].value).to_lower();
+        if (word == "withevents") continue;
+        if (word != "dim" && word != "public" && word != "private" && word != "static" &&
+                word != "let" && word != "var" && word != "global" && word != "export") {
+            break;
+        }
+        modifiers.insert(0, tokens[i]);
+    }
+
+    VisualGasicTokenizer::Token colon = tokens[current_pos];
+    colon.type = VisualGasicTokenizer::TOKEN_COLON;
+    colon.value = String(":");
+    tokens.set(current_pos, colon);
+    for (int i = 0; i < modifiers.size(); i++) {
+        tokens.insert(current_pos + 1 + i, modifiers[i]);
+    }
+}
+
+// Using r = expr [, r2 As New T] … End Using releases each resource on every exit path.
+Statement* VisualGasicParser::parse_using() {
+    advance(); // Eat Using
+
+    Vector<DimStatement*> resources;
+    while (true) {
+        DimStatement* resource = nullptr;
+        if (String(peek().value).nocasecmp_to("New") != 0) {
+            resource = parse_declarator(false);
+        }
+        if (!resource) {
+            error("Expected a variable name after Using");
             return nullptr;
         }
-        
-        DimStatement* stmt = static_cast<DimStatement*>(register_node(new DimStatement()));
-        stmt->variable_name = peek().value;
-        stmt->is_block_scoped = block_scoped;
+        resources.push_back(resource);
+        if (!check(VisualGasicTokenizer::TOKEN_COMMA)) break;
         advance();
-        
-        // Check for Array declaration: A(10), A(5, 5), or A() for dynamic arrays
-        if (match(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
-            if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
-                stmt->is_dynamic_array = true;
-                advance();
-            } else {
-                do {
-                    ExpressionNode* _tmp = parse_expression();
-                    if (_tmp) { stmt->array_sizes.push_back(_tmp); unregister_node(_tmp); }
-                    else break;
-                    if (check(VisualGasicTokenizer::TOKEN_COMMA)) advance();
-                    else break;
-                } while (!is_at_end() && !check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE));
-                if (!match(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
-                    UtilityFunctions::print("Parser Error: Expected ) in array declaration");
-                }
-            }
-        }
-        
-        // Optional: As [New] Type
-        if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("As") == 0) {
-            advance(); // Eat As
-            
-            // Check for "As New ClassName" — VB6 auto-instantiation
-            bool is_new = false;
-            if ((check(VisualGasicTokenizer::TOKEN_KEYWORD) || check(VisualGasicTokenizer::TOKEN_IDENTIFIER))
-                && String(peek().value).nocasecmp_to("New") == 0) {
-                is_new = true;
-                advance(); // Eat New
-            }
-            
-            if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
-                stmt->type_name = peek().value;
-                advance();
-                
-                // Check for generic type parameter: Collection(Of T)
-                if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
-                    // Peek ahead to see if this is (Of ...) rather than constructor args or array dims
-                    int save_pos = current_pos;
-                    advance(); // Eat (
-                    if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("Of") == 0) {
-                        advance(); // Eat Of
-                        if (check(VisualGasicTokenizer::TOKEN_IDENTIFIER) || check(VisualGasicTokenizer::TOKEN_KEYWORD)) {
-                            stmt->generic_type_param = peek().value;
-                            advance();
-                        }
-                        if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) advance(); // Eat )
-                    } else {
-                        // Not (Of ...) — rewind so the next section handles it
-                        current_pos = save_pos;
-                    }
-                }
-                
-                // If "As New ClassName", create a NewNode as the initializer
-                if (is_new) {
-                    NewNode* nn = static_cast<NewNode*>(register_node(new NewNode()));
-                    nn->class_name = stmt->type_name;
+    }
 
-                    // Handle arguments for parameterized constructors: Dim x As New Class(args)
-                    if (check(VisualGasicTokenizer::TOKEN_PAREN_OPEN)) {
-                        advance(); // Eat (
-                        if (!check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) {
-                            do {
-                                if (check(VisualGasicTokenizer::TOKEN_NEWLINE) || check(VisualGasicTokenizer::TOKEN_EOF)) break;
-                                {
-                                    ExpressionNode* _tmp = parse_expression();
-                                    if (_tmp) {
-                                        nn->args.push_back(_tmp);
-                                        unregister_node(_tmp);
-                                    }
-                                }
-                                if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
-                                    advance();
-                                } else {
-                                    break;
-                                }
-                            } while (!is_at_end());
-                        }
-                        if (check(VisualGasicTokenizer::TOKEN_PAREN_CLOSE)) advance();
-                    }
-
-                    stmt->initializer = nn;
-                    unregister_node(nn);
-                }
-            } else {
-                UtilityFunctions::print("Parser Error: Expected type name after As");
-            }
+    Vector<Statement*> body;
+    bool closed = false;
+    while (!is_at_end()) {
+        if (check(VisualGasicTokenizer::TOKEN_KEYWORD) && String(peek().value).nocasecmp_to("End") == 0 &&
+                String(peek(1).value).nocasecmp_to("Using") == 0) {
+            advance();
+            advance();
+            closed = true;
+            break;
         }
-        
-        // Optional: = Initializer
-        if (check(VisualGasicTokenizer::TOKEN_OPERATOR) && peek().value == "=") {
-            advance(); // Eat =
-            ExpressionNode* _tmp = parse_expression();
-            if (_tmp) {
-                stmt->initializer = _tmp;
-                unregister_node(_tmp);
-            }
-        }
-        
-        return stmt;
-    };
-    
-    // Parse first variable
-    DimStatement* first_stmt = parse_single_var();
-    if (!first_stmt) return nullptr;
-    first_stmt->is_with_events = with_events;
-    
-    // Check for comma-separated additional declarations
-    // VB6 style: Dim a, b, c As Integer - only c is Integer, a and b are Variant
-    // VB.NET style: Dim a As Integer, b As String - each has own type
-    while (check(VisualGasicTokenizer::TOKEN_COMMA)) {
-        advance(); // Eat comma
-        
-        DimStatement* extra = parse_single_var();
-        if (extra) {
-            pending_statements.push_back(extra);
-            unregister_node(extra);
+        Statement* stmt = parse_statement();
+        if (stmt) {
+            body.push_back(stmt);
+            unregister_node(stmt);
+        } else {
+            advance();
         }
     }
-    
-    return first_stmt;
+    if (!closed) {
+        error("Using without End Using");
+    }
+
+    for (int i = resources.size() - 1; i >= 0; i--) {
+        DimStatement* resource = resources[i];
+        const String name = resource->variable_name;
+
+        TryStatement* guard = static_cast<TryStatement*>(register_node(new TryStatement()));
+        guard->line = resource->line;
+        guard->try_block = body;
+
+        CallStatement* dispose = static_cast<CallStatement*>(register_node(new CallStatement()));
+        dispose->line = resource->line;
+        dispose->method_name = "__VgDispose";
+        VariableNode* disposed = new VariableNode();
+        disposed->name = name;
+        dispose->arguments.push_back(disposed);
+        guard->finally_block.push_back(dispose);
+        unregister_node(dispose);
+
+        AssignmentStatement* release = static_cast<AssignmentStatement*>(register_node(new AssignmentStatement()));
+        release->line = resource->line;
+        VariableNode* target = new VariableNode();
+        target->name = name;
+        release->target = target;
+        release->value = new LiteralNode();
+        guard->finally_block.push_back(release);
+        unregister_node(release);
+
+        body.clear();
+        // `Using existing` only releases; otherwise the resource is declared first.
+        if (resource->initializer || !resource->type_name.is_empty()) {
+            body.push_back(resource);
+            unregister_node(resource);
+        } else {
+            unregister_node(resource);
+            delete resource;
+        }
+        body.push_back(guard);
+        unregister_node(guard);
+    }
+
+    IfStatement* block = static_cast<IfStatement*>(register_node(new IfStatement()));
+    LiteralNode* always = new LiteralNode();
+    always->value = true;
+    block->condition = always;
+    block->then_branch = body;
+    return block;
 }
 
 IfStatement* VisualGasicParser::parse_if() {
@@ -5824,7 +5971,8 @@ ClassDefinition* VisualGasicParser::parse_class() {
         }
 
         // Event declaration
-        if (t.type == VisualGasicTokenizer::TOKEN_KEYWORD && val == "event") {
+        if ((t.type == VisualGasicTokenizer::TOKEN_KEYWORD && val == "event")
+                || (val == "signal" && peek(1).type == VisualGasicTokenizer::TOKEN_IDENTIFIER)) {
             EventDefinition* evt = parse_event();
             if (evt) {
                 cls->events.push_back(evt);
@@ -6193,8 +6341,10 @@ NameStatement* VisualGasicParser::parse_name() {
 DataStatement* VisualGasicParser::parse_data() {
     advance(); // Eat Data
     DataStatement* stmt = static_cast<DataStatement*>(register_node(new DataStatement()));
-    
-    while (!check(VisualGasicTokenizer::TOKEN_NEWLINE) && !check(VisualGasicTokenizer::TOKEN_EOF)) {
+    bool trailing_slot = false;
+
+    while (!check(VisualGasicTokenizer::TOKEN_NEWLINE) && !check(VisualGasicTokenizer::TOKEN_EOF) &&
+            !check(VisualGasicTokenizer::TOKEN_COMMENT) && !check(VisualGasicTokenizer::TOKEN_COLON)) {
         // Check for empty slot (consecutive commas: Data 1,,3)
         if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
             LiteralNode* null_lit = static_cast<LiteralNode*>(register_node(new LiteralNode()));
@@ -6202,8 +6352,10 @@ DataStatement* VisualGasicParser::parse_data() {
             stmt->values.push_back(null_lit);
             unregister_node(null_lit);
             advance(); // eat comma
+            trailing_slot = true;
             continue;
         }
+        trailing_slot = false;
         {
             ExpressionNode* _tmp = parse_expression();
             if (_tmp) { stmt->values.push_back(_tmp); unregister_node(_tmp); }
@@ -6211,9 +6363,16 @@ DataStatement* VisualGasicParser::parse_data() {
         
         if (check(VisualGasicTokenizer::TOKEN_COMMA)) {
             advance();
+            trailing_slot = true;
         } else {
             break;
         }
+    }
+    if (trailing_slot) {
+        LiteralNode* null_lit = static_cast<LiteralNode*>(register_node(new LiteralNode()));
+        null_lit->value = Variant();
+        stmt->values.push_back(null_lit);
+        unregister_node(null_lit);
     }
     return stmt;
 }
@@ -6287,37 +6446,64 @@ ClearDataStatement* VisualGasicParser::parse_clear_data() {
     return static_cast<ClearDataStatement*>(register_node(new ClearDataStatement()));
 }
 
-Vector<ExpressionNode*> VisualGasicParser::parse_data_values_from_text(const String& text) {
-    Vector<ExpressionNode*> values;
-    
-    // Wrap to hack reused parser
+bool VisualGasicParser::parse_data_values_from_text(const String& text, Vector<ExpressionNode*>& values, String& parse_error) {
     VisualGasicTokenizer tokenizer;
-    String wrapped_content = "Data " + text;
-    Vector<VisualGasicTokenizer::Token> wrapped_tokens = tokenizer.tokenize(wrapped_content);
-    
+    Vector<VisualGasicTokenizer::Token> source_tokens = tokenizer.tokenize(text);
     VisualGasicParser sub_parser;
-    ModuleNode* sub_module = sub_parser.parse(wrapped_tokens);
-    
-    if (sub_parser.errors.size() > 0) {
-        UtilityFunctions::print("Error parsing data text: " + sub_parser.errors[0].message);
-        if (sub_module) delete sub_module;
-        return values;
+    sub_parser.current_module = nullptr;
+    parse_error = String();
+    bool row_start = true;
+    for (int i = 0; i < source_tokens.size(); i++) {
+        const VisualGasicTokenizer::Token& token = source_tokens[i];
+        if (token.type == VisualGasicTokenizer::TOKEN_ERROR) {
+            parse_error = "line " + itos(token.line) + ": " + String(token.value);
+            return false;
+        }
+        if (token.type == VisualGasicTokenizer::TOKEN_NEWLINE) {
+            row_start = true;
+        } else if (token.type != VisualGasicTokenizer::TOKEN_COMMENT && token.type != VisualGasicTokenizer::TOKEN_EOF && row_start) {
+            VisualGasicTokenizer::Token header;
+            header.type = VisualGasicTokenizer::TOKEN_KEYWORD;
+            header.value = "Data";
+            header.line = token.line;
+            header.column = token.column;
+            sub_parser.tokens.push_back(header);
+            row_start = false;
+        }
+        sub_parser.tokens.push_back(token);
     }
-    
-    if (sub_module) {
-        for(int i=0; i<sub_module->global_statements.size(); i++) {
-            Statement* s = sub_module->global_statements[i];
-            if (s->type == STMT_DATA) {
-                DataStatement* ds = (DataStatement*)s;
-                for(int k=0; k<ds->values.size(); k++) {
-                    values.push_back(ds->values[k]);
-                    ds->values.write[k] = nullptr; // prevent delete by ModuleNode
-                }
+
+    Vector<DataStatement*> rows;
+    while (!sub_parser.is_at_end() && parse_error.is_empty()) {
+        if (sub_parser.check(VisualGasicTokenizer::TOKEN_NEWLINE) || sub_parser.check(VisualGasicTokenizer::TOKEN_COMMENT)) {
+            sub_parser.advance();
+            continue;
+        }
+        DataStatement* row = sub_parser.parse_data();
+        sub_parser.unregister_node(row);
+        rows.push_back(row);
+        if (!sub_parser.errors.is_empty()) {
+            const ParsingError& err = sub_parser.errors[0];
+            parse_error = "line " + itos(err.line) + ": " + err.message;
+        } else if (!sub_parser.check(VisualGasicTokenizer::TOKEN_NEWLINE) && !sub_parser.check(VisualGasicTokenizer::TOKEN_COMMENT) &&
+                !sub_parser.is_at_end()) {
+            parse_error = "line " + itos(sub_parser.peek().line) + ": Expected comma or end of DATA row";
+        }
+    }
+    // Transfer only after every row is valid.
+    for (int i = 0; i < rows.size(); i++) {
+        DataStatement* row = rows[i];
+        if (parse_error.is_empty()) {
+            for (int k = 0; k < row->values.size(); k++) {
+                values.push_back(row->values[k]);
+                row->values.write[k] = nullptr;
             }
         }
-        delete sub_module;
+        delete row;
     }
-    return values;
+    // Value trees own their children; drop the parser's tracking so its destructor doesn't free them again.
+    sub_parser.clear_tracked_nodes();
+    return parse_error.is_empty();
 }
 
 DataStatement* VisualGasicParser::parse_data_file() {
@@ -6345,6 +6531,10 @@ DataStatement* VisualGasicParser::parse_data_file() {
     }
     PackedByteArray raw = file->get_buffer(flen);
     file->close();
+    if (raw.size() != flen) {
+        error("Could not read DataFile: " + path);
+        return nullptr;
+    }
     
     DataStatement* stmt = static_cast<DataStatement*>(register_node(new DataStatement()));
     stmt->source_path = path;
@@ -6369,7 +6559,13 @@ DataStatement* VisualGasicParser::parse_data_file() {
     }
     
     String content = raw.get_string_from_utf8();
-    stmt->values = parse_data_values_from_text(content);
+    String parse_error;
+    if (!parse_data_values_from_text(content, stmt->values, parse_error)) {
+        error("DataFile '" + path + "': " + parse_error);
+        unregister_node(stmt);
+        delete stmt;
+        return nullptr;
+    }
     return stmt;
 }
 
@@ -6711,7 +6907,13 @@ RaiseStatement* VisualGasicParser::parse_raise() {
         MemberAccessNode* err_desc = new MemberAccessNode();
         err_desc->base_object = err_desc_base;
         err_desc->member_name = "Description";
+        VariableNode* err_source_base = new VariableNode();
+        err_source_base->name = "Err";
+        MemberAccessNode* err_source = new MemberAccessNode();
+        err_source->base_object = err_source_base;
+        err_source->member_name = "Source";
         s->error_code = err_number;
+        s->source = err_source;
         s->message = err_desc;
         return s;
     }

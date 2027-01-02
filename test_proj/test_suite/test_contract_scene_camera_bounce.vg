@@ -1,0 +1,20 @@
+' MAX_FRAMES: 180
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim cam As Object = Camera2D.new()
+    Me.add_child(cam)
+    Camera.Bounce Vector2(-1, 0), 18, cam
+    Await 0.06
+    Check("Camera.Bounce/directional-recoil", cam.offset.x < -1 And Abs(cam.offset.y) < 0.01)
+    Print "TEST_COMPLETE"
+End Sub

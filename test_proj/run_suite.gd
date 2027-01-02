@@ -7,6 +7,14 @@ extends SceneTree
 var max_frames: int = 120
 
 func _init():
+	var expected_root := OS.get_environment("VG_EXPECT_USER_DATA_ROOT")
+	if not expected_root.is_empty():
+		var actual_dir := OS.get_user_data_dir().simplify_path()
+		if not actual_dir.begins_with(expected_root.simplify_path().trim_suffix("/") + "/"):
+			print("ERROR: Godot user data is outside the isolated test directory: " + actual_dir)
+			quit(1)
+			return
+
 	var args = OS.get_cmdline_user_args()
 	var vg_path: String = ""
 	if not args.is_empty():

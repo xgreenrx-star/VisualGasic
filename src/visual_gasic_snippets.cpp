@@ -165,7 +165,7 @@ void SnippetHelper::initialize_parameter_hints() {
     parameter_hints->clear();
     
     // Common VisualGasic functions
-    (*parameter_hints)["CreateActor2D"] = "CreateActor2D(name As String, x As Double, y As Double) As Node2D";
+    (*parameter_hints)["CreateActor2D"] = "CreateActor2D(name As String, x As Double, y As Double, [texturePath As String]) As Node2D";
     (*parameter_hints)["LoadForm"] = "LoadForm(formName As String) As Form";
     (*parameter_hints)["MsgBox"] = "MsgBox(message As String, buttons As Integer, title As String) As Integer";
     (*parameter_hints)["Print"] = "Print(value As Variant)";
@@ -264,7 +264,7 @@ void SnippetHelper::initialize_parameter_hints() {
     (*parameter_hints)["PPmt"] = "PPmt(rate As Double, per As Double, nper As Double, pv As Double[, fv As Double][, type As Integer]) As Double  ' Principal portion of payment";
     (*parameter_hints)["MIRR"] = "MIRR(values() As Double, financeRate As Double, reinvestRate As Double) As Double  ' Modified internal rate of return";
     (*parameter_hints)["RGB"] = "RGB(red As Integer, green As Integer, blue As Integer) As Color";
-    (*parameter_hints)["PlaySound"] = "PlaySound(soundPath As String, [volumePercent As Integer 0-100])";
+    (*parameter_hints)["PlaySound"] = "PlaySound(soundPath As String, [volumePercent As Integer 0-100], [pitch As Double = 1.0])";
     (*parameter_hints)["SetTitle"] = "SetTitle(title As String)";
     (*parameter_hints)["ChangeScene"] = "ChangeScene(scenePath As String)";
     (*parameter_hints)["Sleep"] = "Sleep(milliseconds As Integer)";

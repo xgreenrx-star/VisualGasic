@@ -1,0 +1,23 @@
+' MAX_FRAMES: 300
+Attribute VB_Name = "ContractOopAsync"
+Option Explicit
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Async Sub FetchPy()
+    Dim bridge As Object = New PyBridgeFacade
+    If bridge.InitializeBridge() Then
+        Dim job = bridge.PyCallAsync("math", "sqrt", Array(144.0))
+        Await job
+        Check("PyCallAsync/documented-await-result", job.Result = 12.0)
+        bridge.shutdown()
+    End If
+    Print "TEST_COMPLETE"
+End Sub
+Sub _Ready()
+    FetchPy()
+End Sub

@@ -182,7 +182,14 @@ inline Variant construct_godot_type_by_kind(GodotCtorKind kind, const Array& arg
     }
     
     if (kind == GODOT_CTOR_TRANSFORM2D) {
-        // Transform2D() — default; Transform2D(rotation, position)
+        // Transform2D() — identity; vector forms preserve scale, skew, and origin.
+        if (args.size() == 4 && args[1].get_type() == Variant::VECTOR2 && args[3].get_type() == Variant::VECTOR2) {
+            return Transform2D((float)args[0], (Vector2)args[1], (float)args[2], (Vector2)args[3]);
+        }
+        if (args.size() == 2 && args[1].get_type() == Variant::VECTOR2) {
+            return Transform2D((float)args[0], (Vector2)args[1]);
+        }
+        // Preserve the existing scalar-position form.
         if (args.size() >= 2) {
             float rot = (float)args[0];
             Vector2 pos((float)args[1], args.size() >= 3 ? (float)args[2] : 0.0f);
@@ -224,7 +231,10 @@ inline Variant construct_godot_type_by_kind(GodotCtorKind kind, const Array& arg
     }
     
     if (kind == GODOT_CTOR_PLANE) {
-        // Plane() — at origin; Plane(normal, d) or Plane(a, b, c, d)
+        // Plane() — at origin; Plane(normal[, d]) or Plane(a, b, c, d)
+        if (args.size() == 1 && args[0].get_type() == Variant::VECTOR3) {
+            return Plane((Vector3)args[0]);
+        }
         if (args.size() >= 4) return Plane((float)args[0], (float)args[1], (float)args[2], (float)args[3]);
         if (args.size() >= 2 && args[0].get_type() == Variant::VECTOR3) {
             // Plane(normal, d), Plane(normal, point) or Plane(p1, p2, p3)

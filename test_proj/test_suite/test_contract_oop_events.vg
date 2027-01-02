@@ -1,0 +1,61 @@
+Attribute VB_Name = "ContractOopEvents"
+Option Explicit
+Event Changed(value As Integer, text As String)
+Event EmptyEvent()
+Dim hits As Integer
+Dim sum As Integer
+Dim textSeen As String
+Dim WithEvents clock As Variant
+Dim timerHits As Integer
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub First(value As Integer, text As String)
+    hits = hits + 1
+    sum = sum + value
+    textSeen = textSeen & text
+End Sub
+Sub Second(value As Integer, text As String)
+    hits = hits + 1
+    sum = sum + value * 2
+    textSeen = textSeen & text
+End Sub
+Sub EmptyHandler()
+    hits = hits + 10
+End Sub
+Sub clock_timeout()
+    timerHits = timerHits + 1
+End Sub
+Sub _Ready()
+    Check("Event/signals-declared", Me.has_signal("Changed") And Me.has_signal("EmptyEvent"))
+    Me.connect("Changed", Callable(Me, "First"))
+    Me.connect("Changed", Callable(Me, "Second"))
+    Me.connect("EmptyEvent", Callable(Me, "EmptyHandler"))
+    RaiseEvent Changed(7, "x")
+    Check("RaiseEvent/multiple-handlers-and-arguments", hits = 2 And sum = 21 And textSeen = "xx")
+    RaiseEvent EmptyEvent()
+    Check("RaiseEvent/zero-arguments", hits = 12)
+    Dim firstTimer = ClassDB.Instantiate("Timer")
+    Dim secondTimer = ClassDB.Instantiate("Timer")
+    Set clock = firstTimer
+    firstTimer.emit_signal("timeout")
+    Check("WithEvents/assign-connects-handler", timerHits = 1)
+    Set clock = secondTimer
+    Dim beforeSecond As Integer = timerHits
+    secondTimer.emit_signal("timeout")
+    Check("WithEvents/reassign-connects-new", timerHits = beforeSecond + 1)
+    Dim beforeOld As Integer = timerHits
+    firstTimer.emit_signal("timeout")
+    Check("WithEvents/reassign-disconnects-old", timerHits = beforeOld)
+    Set clock = Nothing
+    Dim beforeClear As Integer = timerHits
+    secondTimer.emit_signal("timeout")
+    Check("WithEvents/clear-disconnects", timerHits = beforeClear)
+    firstTimer.free()
+    secondTimer.free()
+    Print "TEST_COMPLETE"
+End Sub

@@ -3111,8 +3111,10 @@ Clipboard.Clear()                 ' Clear clipboard contents
 ' File operations
 Dim fileNum As Integer = FreeFile()  ' Get available file handle
 Open "data.txt" For Input As fileNum
-Dim content As String = Input(LOF(fileNum), fileNum)  ' Read entire file
+Dim firstLine As String
+Line Input #fileNum, firstLine
 Close fileNum
+Dim content As String = ReadAllText("data.txt")  ' Read entire file
 
 ' Close statement options
 Close 1           ' Close specific file handle
@@ -3268,12 +3270,18 @@ Read itemName, price, attack, defense     ' "Shield", 80, 0, 15
 
 Load data files dynamically at runtime:
 
+Both text `DataFile` and `LoadData` concatenate all nonblank LF/CRLF-delimited rows in file order, using inline `Data` syntax. Quote strings (including strings containing commas); doubled quotes escape a quote. Empty fields, including trailing fields, become `Nothing`. Blank lines and BASIC apostrophe comments are ignored; quoted fields cannot span lines.
+
+`LoadData` appends without moving the pointer, replacing existing values, or creating labels. Repeated loads append again. Missing files raise error 200, open/read failures error 201, and malformed DATA text error 5; failed loads leave the tape and pointer unchanged. `DataFile` reports malformed rows at parse time instead of loading a partial section.
+
 ```vb
 ' Load data file based on runtime conditions
 Dim difficulty As String = GetDifficulty()
+Dim appendStart As Integer = DataCount()
 LoadData "res://data/enemies_" & difficulty & ".dat"
 
-' Now Read from the loaded data
+' Skip any old unread values to read just the appended data
+SetDataPointer appendStart
 Read enemyCount
 For i = 1 To enemyCount
     Read name, hp, damage
@@ -3488,10 +3496,7 @@ Read vi, vs, vf, vb   ' vi=42, vs="hello", vf=3.14, vb=True
 **Typical use case** — load a file into a string, then feed it to the data tape:
 
 ```vb
-Open "res://data/scores.csv" For Input As #1
-Dim contents As String
-contents = Input(LOF(1), 1)
-Close #1
+Dim contents As String = ReadAllText("res://data/scores.csv")
 
 DataFromString contents
 ' Now Read values from the file contents
@@ -3513,10 +3518,7 @@ Sub LoadHighScores()
     ClearData
     
     ' Read the entire file into a string
-    Open "res://data/highscores.csv" For Input As #1
-    Dim raw As String
-    raw = Input(LOF(1), 1)
-    Close #1
+    Dim raw As String = ReadAllText("res://data/highscores.csv")
     
     ' Feed the file contents to the data tape
     DataFromString raw
@@ -3577,17 +3579,19 @@ Query the state of the data tape at runtime:
 | `DataCount()` | Integer | Total number of items in the data tape |
 | `DataCount("label")` | Integer | Number of items in a labeled section (case-insensitive) |
 | `DataRemain()` | Integer | Items remaining from current pointer to end |
-| `DataSectionCount()` | Integer | Total items in the current labeled section |
-| `DataSectionRemain()` | Integer | Remaining items in the current labeled section |
+| `DataSectionCount()` | Integer | Total items in the section containing the current pointer, including the unlabeled preamble |
+| `DataSectionRemain()` | Integer | Remaining items from the current pointer to the end of its section |
 | `DataPointer()` | Integer | Current read position (0-based) |
 | `PeekData(index)` | Variant | Read value at absolute index without moving pointer |
 | `PeekData("label", offset)` | Variant | Read value at label + offset without moving pointer |
 | `SetDataPointer(n)` | (none) | Set the read pointer to position *n* (clamped to 0..DataCount) |
-| `DataLabels()` | Array | Array of all label names in the data tape |
+| `DataLabels()` | Array | Zero-based array of lowercase label names (not guaranteed in tape order) |
 | `DataSectionName()` | String | Label name of the section the pointer is currently in ("" if preamble) |
-| `DataToArray()` | Array | Read the entire data tape into an Array |
-| `DataToArray("label")` | Array | Read all items in a labeled section into an Array |
-| `DataToArray(n)` | Array | Read *n* items from the current pointer into an Array |
+| `DataToArray()` | Array | Copy the entire data tape into a zero-based Array without moving the pointer |
+| `DataToArray("label")` | Array | Copy all items in a labeled section without moving the pointer |
+| `DataToArray(n)` | Array | Copy up to *n* items from the current pointer without moving it |
+
+The three `DataSection*()` helpers are legacy **no-argument, current-pointer** functions. `DataSectionCount()` counts values, not labels; `DataSectionName()` is not an indexed lookup, and `DataSectionRemain()` does not accept a section name. Use `DataLabels()` to enumerate/count labels and `DataCount("label")` to count values in a named section.
 
 ```vb
 Data 10, 20, 30
@@ -3980,10 +3984,7 @@ Sub _Ready()
     Print "=== LOADING DLC PACK ==="
     ClearData
     
-    Open "res://data/dlc_items.csv" For Input As #1
-    Dim raw As String
-    raw = Input(LOF(1), 1)
-    Close #1
+    Dim raw As String = ReadAllText("res://data/dlc_items.csv")
     
     DataFromString raw
     
@@ -5549,53 +5550,29 @@ As of v3.1, all multitasking primitives are backed by **real `std::thread`** wit
 
 #### Async/Await Programming
 
-Create responsive applications with non-blocking asynchronous operations using familiar async/await syntax:
+An `Async Sub` can pause at `Await` while the game keeps running. `Await`
+takes a signal or a task. It is a statement: it does not return a value, so
+read a task's `Result` on the next line.
 
 ```vb
-' Async function declaration
-Async Function LoadPlayerDataAsync() As Task(Of PlayerData)
-    ' Non-blocking database query
-    Dim result = Await DatabaseQuery("SELECT * FROM players WHERE id = ?", playerId)
-    
-    ' Process result asynchronously
-    Dim processed = Await ProcessPlayerStats(result)
-    
-    ' Async validation
-    Dim validated = Await ValidatePlayerData(processed)
-    
-    Return validated
-End Function
-
-' Calling async functions
-Sub GameInitialization()
-    ' Start loading player data
-    Dim playerTask = LoadPlayerDataAsync()
-    
-    ' Continue with other initialization
-    LoadUIElements()
-    InitializeAudio()
-    SetupGameWorld()
-    
-    ' Wait for player data when needed
-    Dim playerData = Await playerTask
-    Print "Player loaded: " & playerData.Name
+Async Sub LoadData()
+    Print "Loading..."
+    Await GetTree().create_timer(1.0).timeout
+    Print "Loaded"
 End Sub
 
-' Multiple async operations
-Async Sub LoadGameAssets()
-    ' Parallel async operations
-    Dim textureTask = LoadTexturesAsync()
-    Dim soundTask = LoadSoundsAsync()
-    Dim modelTask = LoadModelsAsync()
-    
-    ' Wait for all to complete
-    Dim textures = Await textureTask
-    Dim sounds = Await soundTask
-    Dim models = Await modelTask
-    
-    Print "All assets loaded!"
+Async Sub SquareRoot()
+    Dim bridge As Object = New PyBridgeFacade
+    If Not bridge.InitializeBridge() Then Exit Sub
+    Dim job = bridge.PyCallAsync("math", "sqrt", Array(144.0))
+    Await job
+    Print job.Result   ' 12
+    bridge.shutdown()
 End Sub
 ```
+
+The caller of an `Async Sub` continues as soon as the Sub reaches its first
+`Await`.
 
 #### Background Task Processing
 
@@ -5758,49 +5735,20 @@ Task.WaitAll(MonitoringTask1, MonitoringTask2)
 
 #### Error Handling in Async Context
 
-Robust error handling across asynchronous operations:
+`Try`/`Catch`/`Finally` works across an `Await`. Suspension inside arbitrary
+native class methods and some special loops is limited.
 
 ```vb
-Async Function RobustAsyncOperation() As Task(Of String)
+Async Sub Guarded()
     Try
-        ' Parallel async operations with error handling
-        Dim dataTask = LoadDataAsync()
-        Dim configTask = LoadConfigAsync()
-        
-        ' Wait with timeout
-        Dim result = Await dataTask.WithTimeout(5000)
-        Dim config = Await configTask.WithTimeout(3000)
-        
-        Return ProcessResultAndConfig(result, config)
-        
-    Catch timeoutEx As TimeoutException
-        Print "Operation timed out: " & timeoutEx.Message
-        Return GetCachedData()
-        
-    Catch networkEx As NetworkException
-        Print "Network error: " & networkEx.Message
-        Return GetOfflineData()
-        
-    Catch ex As Exception
-        Print "Unexpected error: " & ex.Message
-        Throw ' Re-throw for higher-level handling
-        
+        Await GetTree().create_timer(0.5).timeout
+        Err.Raise 5, , "boom"
+    Catch ex
+        Print "caught "; ex.Message
     Finally
-        ' Always cleanup resources
-        CleanupNetworkConnections()
-        CleanupTempFiles()
+        Print "cleanup"
     End Try
-End Function
-
-' Task error handling
-Task.Run RiskyOperation
-    Try
-        ProcessRiskyData()
-    Catch ex As Exception
-        LogError(ex)
-        NotifyUser("Background operation failed")
-    End Try
-End Task
+End Sub
 ```
 
 #### Performance Optimizations

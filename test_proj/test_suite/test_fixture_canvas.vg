@@ -1,0 +1,159 @@
+Extends Node2D
+Option Explicit
+
+Dim phase As Integer = 0
+Dim img As Object
+Dim tex As Object
+Dim raw As Variant
+Dim opaqueCount As Integer
+Dim translucent As Object
+Dim loaded As Object
+Dim drawCount As Integer = 0
+Dim firstDrawCount As Integer = 0
+
+Sub Check(label As String, passed As Boolean)
+	If passed Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Function Pixel(image As Object, x As Integer, y As Integer, expected As Color) As Boolean
+	Dim c As Color = GetImagePixel(image, x, y)
+	Pixel = Abs(c.r - expected.r) < 0.01 And Abs(c.g - expected.g) < 0.01 And Abs(c.b - expected.b) < 0.01 And Abs(c.a - expected.a) < 0.01
+	If Not Pixel Then Print "PIXEL_MISMATCH: " & CStr(x) & "," & CStr(y) & " got=" & CStr(c) & " expected=" & CStr(expected)
+End Function
+
+Function Region(image As Object, x As Integer, y As Integer, w As Integer, h As Integer, expected As Color) As Boolean
+	Region = False
+	Dim row As Integer
+	Dim col As Integer
+	For row = y To y + h - 1
+		For col = x To x + w - 1
+			If Not Pixel(image, col, row, expected) Then Exit Function
+		Next col
+	Next row
+	Region = True
+End Function
+
+Function Ink(image As Object, x As Integer, y As Integer, w As Integer, h As Integer, channel As Integer) As Integer
+	Ink = 0
+	Dim row As Integer
+	Dim col As Integer
+	For row = y To y + h - 1
+		For col = x To x + w - 1
+			Dim c As Color = GetImagePixel(image, col, row)
+			If channel = 0 And c.r > 0.2 And c.g < 0.01 And c.b < 0.01 Then Ink = Ink + 1
+			If channel = 1 And c.g > 0.2 And c.r < 0.01 And c.b < 0.01 Then Ink = Ink + 1
+		Next col
+	Next row
+End Function
+
+Sub _Ready()
+	img = CreateImage(2, 2, Color(1, 0, 0, 1))
+	SetImagePixel img, 1, 0, Color(0, 1, 0, 1)
+	SetImagePixel img, 0, 1, Color(0, 0, 1, 1)
+	SetImagePixel img, 1, 1, Color(1, 1, 1, 1)
+	tex = CreateTexture(img)
+	translucent = CreateTexture(1, 1, Color(1, 0, 0, 0.5))
+	Check("GetTextureImage/rgba-alpha-retained", Pixel(GetTextureImage(translucent), 0, 0, Color(1, 0, 0, 0.5)))
+	raw = Array(2, 2, 0, 0, 0, 1, 2, 0)
+	Check("CreateTexture/image-dimensions-and-all-pixels", TextureWidth(tex) = 2 And TextureHeight(tex) = 2 And Pixel(GetTextureImage(tex), 0, 0, Color(1, 0, 0, 1)) And Pixel(GetTextureImage(tex), 1, 0, Color(0, 1, 0, 1)) And Pixel(GetTextureImage(tex), 0, 1, Color(0, 0, 1, 1)) And Pixel(GetTextureImage(tex), 1, 1, Color(1, 1, 1, 1)))
+	Check("TextureWidth/non-square-convenience", TextureWidth(CreateTexture(3, 5, Color(0, 0, 1, 1))) = 3)
+	Check("TextureHeight/non-square-convenience", TextureHeight(CreateTexture(3, 5, Color(0, 0, 1, 1))) = 5)
+	Dim direct As Object = CreateTexture(3, 5, Color(0, 0, 1, 1))
+	Check("CreateTexture/dimension-overload-whole-fill", Region(GetTextureImage(direct), 0, 0, 3, 5, Color(0, 0, 1, 1)))
+	Dim aliasTex As Object = ImageToTexture(img)
+	Check("ImageToTexture/dimensions-and-pixel-data", TextureWidth(aliasTex) = 2 And TextureHeight(aliasTex) = 2 And Pixel(GetTextureImage(aliasTex), 1, 0, Color(0, 1, 0, 1)) And Pixel(GetTextureImage(aliasTex), 0, 1, Color(0, 0, 1, 1)))
+	Dim extracted As Object = GetTextureImage(tex)
+	SetImagePixel extracted, 0, 0, Color(0, 0, 0, 1)
+	Check("GetTextureImage/extracted-image-does-not-mutate-texture", Pixel(GetTextureImage(tex), 0, 0, Color(1, 0, 0, 1)))
+	loaded = LoadPicture("res://test_suite/contract_pixels.svg")
+	Check("LoadPicture/imported-image-dimensions-and-pixel-data", TextureWidth(loaded) = 2 And TextureHeight(loaded) = 2 And Pixel(GetTextureImage(loaded), 0, 0, Color(1, 0, 0, 1)) And Pixel(GetTextureImage(loaded), 1, 0, Color(0, 1, 0, 1)) And Pixel(GetTextureImage(loaded), 0, 1, Color(0, 0, 1, 1)) And Pixel(GetTextureImage(loaded), 1, 1, Color(1, 1, 1, 1)))
+End Sub
+
+Sub _Draw()
+	drawCount = drawCount + 1
+	DrawRect 0, 0, 320, 240, Color(0, 0, 0, 1)
+	If phase = 1 Then
+		DrawTextureRect tex, 10, 10, 20, 20, False
+		Exit Sub
+	End If
+	DrawRect 10, 10, 20, 20, Color(1, 0, 0, 1)
+	DrawRect Rect2(40, 10, 20, 20), Color(0, 1, 0, 1), False
+	DrawLine 70, 20, 90, 20, Color(0, 0, 1, 1), 4
+	DrawLine Vector2(100, 20), Vector2(120, 20), Color(1, 0, 0, 1), 4
+	DrawCircle 140, 20, 8, Color(0, 1, 0, 1)
+	DrawCircle Vector2(170, 20), 8, Color(0, 0, 1, 1)
+	DrawPixel 200, 20, Color(1, 0, 0, 1)
+	PSet 210, 20, Color(0, 1, 0, 1)
+	DrawPolygon Array(Vector2(10, 50), Vector2(30, 50), Vector2(20, 70)), Color(1, 0, 0, 1)
+	DrawPolyline Array(Vector2(40, 50), Vector2(60, 50), Vector2(60, 70)), Color(0, 1, 0, 1), 4
+	DrawArc 90, 60, 10, 0, 3.14159265358979, 33, Color(0, 0, 1, 1), 4
+	SetDrawTransform 120, 50, 0, 2, 2
+	DrawRect 0, 0, 10, 10, Color(1, 0, 0, 1)
+	ResetDrawTransform
+	DrawRect 150, 50, 10, 10, Color(0, 1, 0, 1)
+	DrawTexture tex, 10, 90
+	DrawTextureRect tex, Rect2(40, 90, 20, 20), False
+	DrawTextureRect tex, 70, 90, 4, 4, True
+	DrawTexture tex, Vector2(180, 90), Color(0.5, 1, 1, 1)
+	DrawTexture tex, 200, 90, Color(0.5, 1, 1, 1)
+	DrawTextureRect tex, Rect2(220, 90, 20, 20), False, Color(0.5, 1, 1, 1)
+	DrawTextureRect loaded, 270, 90, 20, 20, False
+	DrawTextureRect tex, 250, 90, 10, 10, False, Color(0.5, 1, 1, 1)
+	DrawRect 10, 190, 20, 20, Color(0, 0, 1, 1)
+	DrawTextureRect translucent, 10, 190, 20, 20, False
+	opaqueCount = DrawDataSprite(raw, 140, 90, 4)
+	DrawString "TEST", 10, 140, Color(1, 0, 0, 1), 16
+	DrawText Vector2(100, 156), "TEST", Color(0, 1, 0, 1)
+End Sub
+
+Sub VerifyRendered(image As Object, expectedPhase As Integer)
+	Dim black As Color = Color(0, 0, 0, 1)
+	Dim red As Color = Color(1, 0, 0, 1)
+	Dim green As Color = Color(0, 1, 0, 1)
+	Dim blue As Color = Color(0, 0, 1, 1)
+	If expectedPhase = 1 Then
+		Check("UpdateTexture/changed-pixels-reach-renderer", Region(image, 11, 11, 18, 18, blue))
+		Check("QueueRedraw/replaces-prior-drawing", Region(image, 130, 10, 50, 20, black) And Pixel(image, 20, 20, blue))
+		Check("_draw/redraw-callback-renders-mutated-geometry", drawCount > firstDrawCount And Region(image, 11, 11, 18, 18, blue))
+		Check("GetTextureImage/updated-whole-texture", Region(GetTextureImage(tex), 0, 0, 2, 2, blue))
+		Print "TEST_COMPLETE"
+		Exit Sub
+	End If
+	firstDrawCount = drawCount
+	Check("DrawRect/scalar-filled-interior-and-exterior", Region(image, 10, 10, 20, 20, red) And Pixel(image, 9, 20, black) And Pixel(image, 30, 20, black))
+	Check("DrawRect/rect2-outline-not-filled", Pixel(image, 50, 9, green) And Region(image, 43, 13, 14, 14, black))
+	Check("DrawLine/scalar-width-and-outside", Region(image, 72, 19, 16, 2, blue) And Pixel(image, 80, 23, black))
+	Check("DrawLine/vector-overload", Region(image, 102, 19, 16, 2, red) And Pixel(image, 110, 23, black))
+	Check("DrawCircle/scalar-filled-and-exterior", Region(image, 137, 17, 6, 6, green) And Pixel(image, 149, 20, black))
+	Check("DrawCircle/vector-filled-and-exterior", Region(image, 167, 17, 6, 6, blue) And Pixel(image, 179, 20, black))
+	Check("DrawPixel/exact-one-pixel-and-neighbors", Pixel(image, 200, 20, red) And Pixel(image, 199, 20, black) And Pixel(image, 201, 20, black) And Pixel(image, 200, 19, black) And Pixel(image, 200, 21, black))
+	Check("DrawPolygon/filled-triangle-not-bounding-box", Region(image, 18, 53, 4, 4, red) And Pixel(image, 11, 68, black))
+	Check("DrawPolyline/open-segments-not-filled", Pixel(image, 50, 50, green) And Pixel(image, 60, 60, green) And Pixel(image, 50, 60, black))
+	Check("DrawArc/lower-half-rim-not-center-or-upper", Pixel(image, 90, 70, blue) And Pixel(image, 90, 60, black) And Pixel(image, 90, 50, black))
+	Check("SetDrawTransform/translation-and-two-axis-scale", Region(image, 120, 50, 20, 20, red) And Pixel(image, 140, 60, black))
+	Check("ResetDrawTransform/subsequent-untransformed-geometry", Region(image, 150, 50, 10, 10, green) And Pixel(image, 149, 55, black))
+	Check("DrawTexture/one-to-one-all-four-pixels", Pixel(image, 10, 90, red) And Pixel(image, 11, 90, green) And Pixel(image, 10, 91, blue) And Pixel(image, 11, 91, Color(1, 1, 1, 1)) And Pixel(image, 12, 90, black))
+	Check("DrawTextureRect/rect2-stretched-quadrants", Pixel(image, 42, 92, red) And Pixel(image, 57, 92, green) And Pixel(image, 42, 107, blue) And Pixel(image, 57, 107, Color(1, 1, 1, 1)))
+	Check("DrawTextureRect/scalar-tiled-not-stretched", Pixel(image, 70, 90, red) And Pixel(image, 72, 90, red) And Pixel(image, 71, 91, Color(1, 1, 1, 1)) And Pixel(image, 73, 93, Color(1, 1, 1, 1)))
+	Check("DrawTexture/vector-position-and-modulation", Pixel(image, 180, 90, Color(0.5, 0, 0, 1)) And Pixel(image, 181, 90, green) And Pixel(image, 180, 91, blue))
+	Check("DrawTexture/scalar-position-and-modulation", Pixel(image, 200, 90, Color(0.5, 0, 0, 1)) And Pixel(image, 201, 90, green) And Pixel(image, 200, 91, blue))
+	Check("PSet/canvas-alias-bare-form", Pixel(image, 210, 20, green) And Pixel(image, 211, 20, black))
+	Check("DrawTextureRect/scalar-modulation", Pixel(image, 251, 91, Color(0.5, 0, 0, 1)) And Pixel(image, 258, 91, green))
+	Check("DrawTextureRect/rect2-modulation", Pixel(image, 222, 92, Color(0.5, 0, 0, 1)) And Pixel(image, 237, 92, green))
+	Check("LoadPicture/imported-texture-reaches-rendered-canvas", Pixel(image, 272, 92, red) And Pixel(image, 287, 92, green) And Pixel(image, 272, 107, blue) And Pixel(image, 287, 107, Color(1, 1, 1, 1)) And Pixel(image, 290, 100, black))
+	Check("DrawTextureRect/alpha-composites-over-background", Region(image, 11, 191, 18, 18, Color(0.5, 0, 0.5, 1)) And Pixel(image, 30, 200, black))
+	Check("DrawDataSprite/scaled-palette-transparency-and-count", opaqueCount = 2 And Region(image, 144, 90, 4, 4, Color8(0, 0, 252)) And Region(image, 140, 94, 4, 4, Color8(0, 0, 188)) And Region(image, 140, 90, 4, 4, black) And Region(image, 144, 94, 4, 4, black))
+	Check("DrawString/colored-glyphs-inside-text-region", Ink(image, 10, 140, 60, 20, 0) > 40 And Region(image, 10, 130, 60, 8, black))
+	Check("DrawText/colored-glyphs-at-baseline", Ink(image, 100, 140, 60, 20, 1) > 40 And Region(image, 100, 130, 60, 8, black))
+End Sub
+
+Sub Advance()
+	phase = 1
+	FillImage img, Color(0, 0, 1, 1)
+	UpdateTexture tex, img
+	QueueRedraw
+End Sub

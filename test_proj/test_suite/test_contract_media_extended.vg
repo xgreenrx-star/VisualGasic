@@ -1,0 +1,65 @@
+' Undocumented SoundGen helpers: measure their effect via SoundGen.Available.
+' MAX_FRAMES: 12
+Attribute VB_Name = "TestContractMediaExtended"
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim h As Long
+	h = SoundGen.Open(22050, 0.2)
+	Dim player As Object
+	Set player = Me.GetChild(Me.GetChildCount() - 1)
+	player.StreamPaused = True
+	Dim before As Integer
+	Dim errorNumber As Integer
+	Dim samples As PackedFloat32Array
+	before = SoundGen.Available(h)
+	samples = PackedFloat32Array(Array(0.1, 0.2, 0.3))
+	On Error Resume Next
+	Err.Clear
+	SoundGen.PushMonoBuffer h, samples
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.PushMonoBuffer/array-frames", errorNumber = 0 And SoundGen.Available(h) = before - 3)
+
+	before = SoundGen.Available(h)
+	samples = PackedFloat32Array(Array(0.1, 0.2, 0.3, 0.4, 0.5))
+	On Error Resume Next
+	Err.Clear
+	SoundGen.PushStereoBuffer h, samples
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.PushStereoBuffer/interleaved-frames", errorNumber = 0 And SoundGen.Available(h) = before - 2)
+
+	before = SoundGen.Available(h)
+	Dim voices As PackedFloat32Array
+	On Error Resume Next
+	Err.Clear
+	voices = SoundGen.FillVoices(h, 22050, 0.1, 0, False, 0.4, 1.0, False, 0.6, 1.0)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.Available/fill-voices", errorNumber = 0 And before > 0 And SoundGen.Available(h) = 0 And voices.size() = 3 And Abs(voices(1) - (0.4 + before / 22050.0)) < 0.001)
+	SoundGen.Close h
+
+	h = SoundGen.Open(22050, 0.2)
+	Set player = Me.GetChild(Me.GetChildCount() - 1)
+	player.StreamPaused = True
+	before = SoundGen.Available(h)
+	On Error Resume Next
+	Err.Clear
+	voices = SoundGen.FillVoices4(h, 22050, 0, 0.1, 0, 0.2, 0, 0.3, False, 0.4, 0.001)
+	errorNumber = Err.Number
+	On Error GoTo 0
+	Call Check("SoundGen.Available/fill-voices-four", errorNumber = 0 And before > 0 And SoundGen.Available(h) = 0 And voices.size() = 4)
+	SoundGen.Close h
+	OS.delay_msec(250)
+	Print "TEST_COMPLETE"
+End Sub

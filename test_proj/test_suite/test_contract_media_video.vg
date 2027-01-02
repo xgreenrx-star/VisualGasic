@@ -1,0 +1,115 @@
+' Media contracts: generated 64x64 Theora clip, 10 fps, 3.7 seconds.
+' MAX_FRAMES: 20
+Attribute VB_Name = "TestContractMediaVideo"
+Option Explicit
+Inherits Node
+
+Dim videoPlayer As Object
+Dim ticks As Integer
+Dim pausedPosition As Double
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim encoded As String
+	encoded = encoded & "T2dnUwACAAAAAAAAAABJXcoCAAAAAGpy/XoBKoB0aGVvcmEDAgEABAAEAABAAABAAAAAAAAKAAAAAQAAAQAAAQAAAAAYwE9nZ1MA"
+	encoded = encoded & "AAAAAAAAAAAASV3KAgEAAADRxI9DDj////////////////+QgXRoZW9yYQ0AAABMYXZmNTkuMjcuMTAwAQAAAB8AAABlbmNvZGVy"
+	encoded = encoded & "PUxhdmM1OS4zNy4xMDAgbGlidGhlb3JhgnRoZW9yYb7NKPe5zWsYtalJShBznOYxjFKUpCEIMYxiEIQhCEAAAAAAAAAAAAARba5T"
+	encoded = encoded & "Z5LI/FYS/Hg5W2zmKvVoq1QoEykkWhD+eTmbjWZTCXiyVSmTiSSCGQh8PB2OBqNBgLxWKhQJBGIhCHw8HAyGAsFAiDgVFtrlNnks"
+	encoded = encoded & "j8VhL8eDlbbOYq9WirVCgTKSRaEP55OZuNZlMJeLJVKZOJJIIZCHw8HY4Go0GAvFYqFAkEYiEIfDwcDIYCwUCIOBQLDw8PDw8PDw"
+	encoded = encoded & "8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8MDA8SFBQVDQ0OERIVFRQODg"
+	encoded = encoded & "8SFBUVFQ4QERMUFRUVEBEUFRUVFRUSExQVFRUVFRQVFRUVFRUVFRUVFRUVFRUQDAsQFBkbHA0NDhIVHBwbDg0QFBkcHBwOEBMWGx"
+	encoded = encoded & "0dHBETGRwcHh4dFBgbHB0eHh0bHB0dHh4eHh0dHR0eHh4dEAsKEBgoMz0MDA4TGjo8Nw4NEBgoOUU4DhEWHTNXUD4SFiU6RG1nTR"
+	encoded = encoded & "gjN0BRaHFcMUBOV2d5eGVIXF9icGRnYxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEx"
+	encoded = encoded & "MTExMTExMTExMTExMSEhUZGhoaGhIUFhoaGhoaFRYZGhoaGhoZGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGh"
+	encoded = encoded & "oaERIWHyQkJCQSFBgiJCQkJBYYISQkJCQkHyIkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJBESGC9jY2NjEh"
+	encoded = encoded & "UaQmNjY2MYGjhjY2NjYy9CY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2MVFRUVFRUVFRUVFRUVFRUVFRUVFR"
+	encoded = encoded & "UVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVEhISFRcYGRsSEhUXGBkbHBIVFxgZGxwdFRcYGRscHR"
+	encoded = encoded & "0XGBkbHB0dHRgZGxwdHR0eGRscHR0dHh4bHB0dHR4eHhERERQXGhwgEREUFxocICIRFBcaHCAiJRQXGhwgIiUlFxocICIlJSUaHC"
+	encoded = encoded & "AiJSUlKRwgIiUlJSkqICIlJSUpKioQEBAUGBwgKBAQFBgcICgwEBQYHCAoMEAUGBwgKDBAQBgcICgwQEBAHCAoMEBAQGAgKDBAQE"
+	encoded = encoded & "BggCgwQEBAYICAB8Xlx0fV7c7D8vrrAaZid8hRvB1RN7csxFuo43wH7lEkS9wbGS+tVSNMyuxdiECcjB7R1Ml85htasNjKpSvPt3"
+	encoded = encoded & "D8k7iGmZXYuxBC+RR4arUGxkvH5y7mJXR7R5Jwn3VUhBiuap91VIrsaCM5TSg9o867khwMrWY2+cP4rwvBLzt/wnHaYe0edSRMYC"
+	encoded = encoded & "6tZmU1BrvhktIUf2gXoU8bHMuyNA7lB7R51ym213sFcFKowIviT/i0Wscg+4RDubX+4haRsMxZWgN05K5FD3bzqS9VSVCPM4TpWs"
+	encoded = encoded & "2C43ihFdgaSByeKHu3Xf/2TG8tgpB7PAtOs7jixWYw+Ayo5GjUTSybX/1KW52RxYfB8nBNLJtHgt4DPq6BZWBFpjyZX/1KW5Ca0e"
+	encoded = encoded & "vOwG1EX/A9j5fQm5hOz6W2CtcCaWTXTFAeZO71VIgCTX69y9TiaXag3Os2ES1DcLKw0/xR5HfnCqkpQF0Z1kxKNfhZWLycml2ked"
+	encoded = encoded & "uHMQh3HubB/pbUUoCK5wxetZRZWPJF/bdyE21H2YjMOhP/pkthqKUCOEWVm68+1J5n7ahES5sOhaZPdOC5j4kc91FVIsrF8ofe+A"
+	encoded = encoded & "2on/16Z4RiKQZcMU3NouO9N4YAvrWaiA6h4bfLqhTitbnnJ2iPSVRNJH+aZGE+YXzq7Ah/OncW2K59AKamlocOUYTSvaJPNcjDfM"
+	encoded = encoded & "GrmG9pOV2MbgI9v3B3ECZ7RLJ51UpzMn0C1huA87Ngom9lkiaw3t5yvFZmDl1HpkuP+PiqlawgD69jAT5Nxr2i6cwiytcwHhK2KJ"
+	encoded = encoded & "vZI9C1m/4VUil8RvO/ydxmgsFdzdgGpMbUeyyRNOi1k5hMb6hVSMuTrOE/xuDhGExQ219l07sV2kG5fOEnkWHwgqUkbvC0P2KTyt"
+	encoded = encoded & "Y4nHLqJDc3DMGlDbX2aXK/4UuJxizaIkZITS7a3HN5374PrVlYKIcP9xl1BUKqQ7aAml2k1o5uGcN8A+tPz1HF1YVnmE7cyx4FIi"
+	encoded = encoded & "UA2ml1k0hX9HB7l4tMO+R9YrMWcf5Anub1BZXUp3Ce4jBM21l0kyhcF/vg6FGeHa345MYv4BVSciTJhj5AbuD2K0dfIXc4jKAbaz"
+	encoded = encoded & "aS53rv1lYqpIVr2fcgcPox4u/WVnRfJ25GGING2s2cqjKIVUtwGbRtrljLd9CQOHhewUTfiKxWk7Olr2dHyIKlLgejEbasmmdGF/"
+	encoded = encoded & "dhuhVrU9xGi6Hksgm/+5Bw813T3mJyRNqIYGdYspVZFzQ6dhNLJ7H+fYWh8Q+cMbzLc/O0evM4srXGjpECaXaT2jApqM4LRavgPn"
+	encoded = encoded & "H7ecDRQSErabX3zC4EcXfOVZZUpYs3UIfMsKVR+6hgFzHhvWWWl4EqZtrJpHnyeO0T2icPrqVRyyDRKmbayexv7wdolGfh1hwtsK"
+	encoded = encoded & "4G5jDOIHz/lTULUM47PaBmNJm2ssmTq+ssXeHBjgij3G5P+u5QVFIGQ21TNM5aGOHbqKssQ/HiM9kvcWjdCtF6gZNMzbXFhNP2gV"
+	encoded = encoded & "2FNQi+OpOR+S+3RvOBVSOr+E5hjyPrQho7/QDNEG2qRNLpHl6WVl3m4p3POFvwEWUN0ByvCQTSttdM48H7tjQWVk73qoUvhiSDbV"
+	encoded = encoded & "K0mzyohbuHXofmEaK/xXYJ+Vq7tBUN6lMAdrouC3p96IS8kMzbVK0myY4f+HKdRGsrG9SlDwEfQkXsGLIbapmmcv/sA5TrqC36t4"
+	encoded = encoded & "sRdjylU4JC9KwG2plM0zxuT2iFFzAPXyj9ZWRu+tx5UpFv0jn0gQrKyMF5MyaZsDbXG7/qIdp0tHG4jOQumLzBliaZttaLfZFUBS"
+	encoded = encoded & "Ou7FaUn/+IXETfwUj2E0o6gJ2HB/l8N7jFnzWWBESErabWPvy9bUKqS4y78CME0rbXSTNFRf8H7r1wwxQbltish5nFVIRkhKaTNt"
+	encoded = encoded & "c6L3LHAh8+B2yi/tHvXG4nusVwAKMb/0/MCmoWrvASDM0mbay5YRI+7CtC96OPtxudDEyTGmbbWVRgkvR8qaiA8+rLCft7cW8H8U"
+	encoded = encoded & "I3E8nzmJVSQIT3+0srHfUbgKA21ZNM8WEy+W7wbj9OuBpm21MKGWN80kaA5PZfoSqkRPLa1h31wIEjiUhcnX/e5VSWVkQnPhtqoY"
+	encoded = encoded & "XrjLFpn7M8tjB17xSqfWgoA21StJpM48eSG+5A/dsGUQn8sV7impA4dQjxPyrsBfHd8tUGBIJWkxtrnljE3eu/xTUO/nVsA9I4uV"
+	encoded = encoded & "lZ5uQvy9IwYjbWUmaZ5XE9HAWVkXUKmoI3y4vDKZpnKNtccJHK2iA83ej+fvgI3KR9P6qpG/kBCUdxHFisLkq8aZttTCZlj/b0G8"
+	encoded = encoded & "XoLX/3fHhZWCVcMsWmZtqmYXz0cpOiBHCqpKUZu76iICRxYVuSULpmF/421MsWmfyhbP4ew1FVKAjFlY437JXImUTm2r/4ZYtMy6"
+	encoded = encoded & "1hf16RPJIRA8tU1BDc5/JzAkEzTM21lyx7sK9wojRX/OHXoOv05IDbUymaZyscL7qlMA8c/CiK3csceqzuOEU1EPpbz4QEahIShp"
+	encoded = encoded & "m21MJmWN924f98WKyf51EEYBli0zNtUzC+6X9P9ysrU1CHyA3RJFFr1w67HpyULT+YMsWmZtquYXz97oKil44sI1bpL8hRSDeMkh"
+	encoded = encoded & "iIBwOgxwZ5Fs6+5M+NdH+3Kjv0sreSqqRvGSQxEA4HQY4M8i2dfcmfGuj/blR36WVvJVVI3jJIYiAcDoMcGeRbOvuTPjXR/tyo79"
+	encoded = encoded & "LK3kqqkVUnCfqAES8EzTM21lykY4Q+LKxby+9F3ZHR/uC2OGpS9cv6BZXAebhckMGIymaZm2st8/B38i6A/n58pVLKwfURet4UBw"
+	encoded = encoded & "SF6UaZttSZljhd2jW9BZWcrX0/hG4Sdt/SBCdH6UMJmWK80zba3URKaik8iB9PR2459CuyOAbi0/GWLTMmYXm2t0vUkNQhRPVldK"
+	encoded = encoded & "pAN5HgHyZfdOtGuj/YxwZ5S8u3CjqMgQoyQJRdawvJlE530/+sVg21c8GWLTPf3yJVSVUoCMWVjjfslciZRObav/hli0zLrWF/Xp"
+	encoded = encoded & "E8khT2dnUwAAQAAAAAAAAABJXcoCAgAAACRCNwwBDAYGc4mQP16PSisQAE9nZ1MAAEoAAAAAAAAASV3KAgMAAADDg+LHCgAAAAAA"
+	encoded = encoded & "AAAAAABPZ2dTAABLAAAAAAAAAEldygIEAAAA2qN8hgEAT2dnUwAAQAMAAAAAAABJXcoCBQAAAAG6OCYBDAYGc4mQP16PSisQAE9n"
+	encoded = encoded & "Z1MAAEoDAAAAAAAASV3KAgYAAABqaM8+CgAAAAAAAAAAAABPZ2dTAABLAwAAAAAAAEldygIHAAAApxQHSQEAT2dnUwAAQAYAAAAA"
+	encoded = encoded & "AABJXcoCCAAAAH9LYZsBDAYGc4mQP16PSisQAE9nZ1MAAEoGAAAAAAAASV3KAgkAAAAmSXgxCgAAAAAAAAAAAABPZ2dTAABLBgAA"
+	encoded = encoded & "AAAAAEldygIKAAAAc6XLCwEAT2dnUwAEQAkAAAAAAABJXcoCCwAAAD9RdvIBDAYGc4mQP16PSisQAA=="
+	Dim marsh As Object
+	Set marsh = Engine.get_singleton("Marshalls")
+	Dim f As Object
+	Set f = FileAccess.open("user://contract_media.ogv", FileAccess.WRITE)
+	f.store_buffer(marsh.base64_to_raw(encoded))
+	f.close()
+	Dim stream As Object
+	Set stream = ClassDB.Instantiate("VideoStreamTheora")
+	stream.File = "user://contract_media.ogv"
+	Set videoPlayer = ClassDB.Instantiate("VideoStreamPlayer")
+	videoPlayer.Stream = stream
+	Me.add_child(videoPlayer)
+	Video.Volume videoPlayer, 50
+	Call Check("Video.Volume/player-volume", Abs(videoPlayer.VolumeDb - -6.0206) < 0.01)
+	Video.Play videoPlayer
+	Call Check("Video.Play/playing", videoPlayer.IsPlaying())
+	Call Check("Video.IsPlaying/playing", Video.IsPlaying(videoPlayer) And videoPlayer.IsPlaying())
+	Video.Pause videoPlayer
+	Call Check("Video.Pause/paused", videoPlayer.Paused)
+End Sub
+
+Sub _Process(ByVal delta As Single)
+	ticks = ticks + 1
+	If ticks = 1 Then
+		pausedPosition = videoPlayer.StreamPosition
+		OS.delay_msec(200)
+	ElseIf ticks = 2 Then
+		Call Check("Video.Pause/position-frozen", Abs(videoPlayer.StreamPosition - pausedPosition) < 0.01)
+		Video.Resume videoPlayer
+		Call Check("Video.Resume/unpaused", Not videoPlayer.Paused And videoPlayer.IsPlaying())
+		OS.delay_msec(250)
+	ElseIf ticks = 3 Then
+		OS.delay_msec(200)
+	ElseIf ticks = 6 Then
+		Call Check("Video.Resume/position-advances", videoPlayer.StreamPosition > pausedPosition + 0.05)
+		Call Check("Video.Position/native-position", Video.Position(videoPlayer) > 0.05 And Abs(Video.Position(videoPlayer) - videoPlayer.StreamPosition) < 0.05)
+		Call Check("Video.Length/stream-length", Abs(Video.Length(videoPlayer) - videoPlayer.GetStreamLength()) < 0.001 And Abs(Video.Length(videoPlayer) - 3.7) < 0.02)
+		Video.Seek videoPlayer, 2.0
+		Call Check("Video.Seek/position", Abs(videoPlayer.StreamPosition - 2.0) < 0.1)
+		Video.Stop videoPlayer
+		Call Check("Video.Stop/stopped-reset", Not videoPlayer.IsPlaying() And videoPlayer.StreamPosition = 0)
+		Call Check("Video.IsPlaying/stopped", Not Video.IsPlaying(videoPlayer))
+		Print "TEST_COMPLETE"
+	End If
+End Sub

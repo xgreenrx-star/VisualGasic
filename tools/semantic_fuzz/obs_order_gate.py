@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 from .path_contract import parse_path_event_line
+from .runner import isolate_user_data
 
 MODES = ("forced_ast", "interpreter", "default", "tier3")
 
@@ -430,14 +431,11 @@ def _run_one(
         env["VG_JIT"] = "3"
     elif mode != "default":
         raise ValueError(mode)
-    user_dir.mkdir(parents=True, exist_ok=True)
     cmd = [
         str(godot),
         "--headless",
         "--path",
         str(project),
-        "--user-data-dir",
-        str(user_dir),
         "-s",
         "run_suite.gd",
         "--",
@@ -445,7 +443,7 @@ def _run_one(
     ]
     proc = subprocess.run(
         cmd,
-        env=env,
+        env=isolate_user_data(env, user_dir),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

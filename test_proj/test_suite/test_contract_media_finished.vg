@@ -1,0 +1,50 @@
+' Short generated WAV checks automatic cleanup after playback finishes.
+' MAX_FRAMES: 30
+Attribute VB_Name = "TestContractMediaFinished"
+Option Explicit
+Inherits Node
+
+Dim soundPlayer As Object
+Dim shotPlayer As Object
+Dim ticks As Integer
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim wav As Object
+	Set wav = ClassDB.Instantiate("AudioStreamWAV")
+	Dim data As PackedByteArray
+	data = PackedByteArray()
+	data.resize(8820)
+	wav.Format = 1
+	wav.MixRate = 44100
+	wav.Data = data
+	Dim saver As Object
+	Set saver = Engine.get_singleton("ResourceSaver")
+	Dim saved As Integer
+	saved = saver.save(wav, "user://contract_media_short.tres")
+	Dim h As Long
+	h = Sound.Play("user://contract_media_short.tres")
+	Set soundPlayer = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("Sound.Play/short-clip-started", saved = 0 And h = soundPlayer.GetInstanceId() And soundPlayer.Playing)
+	PlaySound "user://contract_media_short.tres"
+	Set shotPlayer = Me.GetChild(Me.GetChildCount() - 1)
+	Call Check("PlaySound/short-clip-started", shotPlayer.Playing And shotPlayer <> soundPlayer)
+End Sub
+
+Sub _Process(ByVal delta As Single)
+	ticks = ticks + 1
+	If ticks = 1 Then
+		OS.delay_msec(700)
+	ElseIf ticks = 6 Then
+		Call Check("Sound.Play/auto-free-on-finish", Not IsInstanceValid(soundPlayer))
+		Call Check("PlaySound/auto-free-on-finish", Not IsInstanceValid(shotPlayer))
+		Print "TEST_COMPLETE"
+	End If
+End Sub

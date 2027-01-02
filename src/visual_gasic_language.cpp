@@ -3908,6 +3908,7 @@ String VisualGasicLanguage::format_source_code(const String &p_code) const {
             line_lower.begins_with("end with") ||
             line_lower.begins_with("end whenever") ||
             line_lower.begins_with("end try") ||
+            line_lower.begins_with("end using") ||
             line_lower == "next" || line_lower.begins_with("next ") ||
             line_lower == "wend" ||
             line_lower == "loop" || line_lower.begins_with("loop ")) {
@@ -3946,6 +3947,7 @@ String VisualGasicLanguage::format_source_code(const String &p_code) const {
                 core.begins_with("type ") || core == "type" ||
                 core.begins_with("enum ") || core == "enum" ||
                 line_lower.begins_with("whenever ") ||
+                (line_lower.begins_with("using ") && !line_lower.substr(6).strip_edges().begins_with("=")) ||
                 line_lower == "try" || line_lower.begins_with("try ") ||
                 (line_lower.begins_with("if ") && line_lower.ends_with(" then")) ||
                 line_lower == "else" || line_lower.begins_with("else ") ||

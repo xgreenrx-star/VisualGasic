@@ -25,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y scons build-essential python3 python3-pip libopenmpt-dev pkg-config gdb
+          sudo apt-get install -y scons build-essential python3 python3-pip libopenmpt-dev pkg-config gdb xvfb libgl1-mesa-dri
 
       - name: Dim linter
         run: |
@@ -51,12 +51,33 @@ jobs:
         env:
           DISPLAY: ""
           GODOT: ${{ github.workspace }}/Godot_v4.6.1-stable_linux.x86_64
-          VG_GODOT_USER_DATA_DIR: ${{ runner.temp }}/vg-godot-user
         run: |
-          echo "res://test_suite/test_arr_simple.vg" > test_proj/current_test.txt
-          out=$(timeout 30 "$GODOT" --headless --path test_proj --user-data-dir "$VG_GODOT_USER_DATA_DIR" -s run_suite.gd 2>&1) || true
+          user_data=$(mktemp -d "$RUNNER_TEMP/vg-load-smoke.XXXXXX")
+          out=$(XDG_DATA_HOME="$user_data" VG_EXPECT_USER_DATA_ROOT="$user_data" \
+            timeout 30 "$GODOT" --headless --path test_proj -s run_suite.gd -- \
+            res://test_suite/test_arr_simple.vg 2>&1)
           echo "$out" | tail -20
           echo "$out" | grep -q "^PASS:"
+
+      - name: Verify documented command behavior
+        id: command_contracts
+        timeout-minutes: 10
+        env:
+          GODOT: ${{ github.workspace }}/Godot_v4.6.1-stable_linux.x86_64
+        run: |
+          python3 scripts/test_command_contracts.py
+          python3 scripts/test_canvas_contracts.py
+          timeout 120 "$GODOT" --headless --editor --path test_proj --import
+          xvfb-run -a python3 scripts/run_canvas_contracts.py --report "$RUNNER_TEMP/vg-canvas-contracts.json"
+          python3 scripts/run_command_contracts.py --canvas-report "$RUNNER_TEMP/vg-canvas-contracts.json" \
+            --report "$RUNNER_TEMP/vg-command-contracts.json"
+
+      - name: Upload command contract coverage
+        if: always() && steps.command_contracts.conclusion != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: command-contract-coverage
+          path: ${{ runner.temp }}/vg-command-contracts.json
 
       # Bounded semantic smoke (Phase 1 harness). Release workflow calls this job
       # via workflow_call — do not duplicate in release.yml. Measured local
@@ -218,8 +239,10 @@ jobs:
           for t in test_py_msgpack_typed.vg test_py_await.vg test_py_range_int.vg test_py_large_array.vg; do
             ./run_test_suite.sh "$t"
           done
-          echo "res://test_suite/test_py_large_array.vg" > test_proj/current_test.txt
-          out=$(timeout 40 "$GODOT" --headless --path test_proj --user-data-dir "$VG_GODOT_USER_DATA_DIR" -s run_suite.gd 2>&1) || true
+          user_data=$(mktemp -d "$RUNNER_TEMP/vg-m7-smoke.XXXXXX")
+          out=$(XDG_DATA_HOME="$user_data" VG_EXPECT_USER_DATA_ROOT="$user_data" \
+            timeout 40 "$GODOT" --headless --path test_proj -s run_suite.gd -- \
+            res://test_suite/test_py_large_array.vg 2>&1)
           echo "$out" | tail -30
           echo "$out" | grep -q "PASS: test_py_large_array"
           echo "$out" | grep -q "vg-m7-venv"

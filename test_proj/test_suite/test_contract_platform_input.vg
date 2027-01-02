@@ -1,0 +1,105 @@
+' MAX_FRAMES: 20
+Extends Node2D
+Option Explicit
+
+Sub Check(label As String, ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	InputMap.add_action("contract_platform_action")
+	Input.action_press("contract_platform_action", 0.6)
+	Check("IsActionPressed/pressed", IsActionPressed("contract_platform_action"))
+	Check("is_action_pressed/pressed", Input.is_action_pressed("contract_platform_action"))
+	Check("is_action_just_pressed/pressed-edge", Input.is_action_just_pressed("contract_platform_action"))
+	Check("GetActionStrength/analog-strength", Abs(GetActionStrength("contract_platform_action") - 0.6) < 0.0001)
+	Input.action_release("contract_platform_action")
+	Check("IsActionPressed/released", Not IsActionPressed("contract_platform_action"))
+	Check("is_action_pressed/released", Not Input.is_action_pressed("contract_platform_action"))
+	Check("is_action_just_released/released-edge", Input.is_action_just_released("contract_platform_action"))
+	Dim key As InputEventKey = InputEventKey.new()
+	key.keycode = KEY_Z
+	key.physical_keycode = KEY_Z
+	key.pressed = True
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	Check("IsKeyPressed/key-code-pressed", IsKeyPressed(KEY_Z))
+	Check("IsKeyPressed/key-name-pressed", IsKeyPressed("Z"))
+	Check("GetKey/key-code-pressed", GetKey(KEY_Z))
+	Check("GetKey/key-name-pressed", GetKey("Z"))
+	Check("IsKeyJustPressed/press-edge", IsKeyJustPressed(KEY_Z))
+	Await GetTree().process_frame
+	Await GetTree().process_frame
+	Check("IsKeyJustPressed/held-next-frame", Not IsKeyJustPressed(KEY_Z))
+	Await GetTree().process_frame
+	Dim keyUp As InputEventKey = InputEventKey.new()
+	keyUp.keycode = KEY_Z
+	keyUp.physical_keycode = KEY_Z
+	keyUp.pressed = False
+	Input.parse_input_event(keyUp)
+	Input.flush_buffered_events()
+	Check("IsKeyPressed/key-released", Not IsKeyPressed(KEY_Z))
+	Check("IsKeyJustReleased/release-edge", IsKeyJustReleased(KEY_Z))
+	Dim untracked As InputEventKey = InputEventKey.new()
+	untracked.keycode = KEY_X
+	untracked.pressed = True
+	Input.parse_input_event(untracked)
+	Input.flush_buffered_events()
+	Check("IsKeyPressed/held-before-edge-query", IsKeyPressed(KEY_X))
+	Await GetTree().process_frame
+	Await GetTree().process_frame
+	Dim untrackedUp As InputEventKey = InputEventKey.new()
+	untrackedUp.keycode = KEY_X
+	untrackedUp.pressed = False
+	Input.parse_input_event(untrackedUp)
+	Input.flush_buffered_events()
+	Check("IsKeyJustReleased/first-query-after-held-poll", IsKeyJustReleased(KEY_X))
+	Dim mouse As InputEventMouseButton = InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = True
+	Input.parse_input_event(mouse)
+	Input.flush_buffered_events()
+	Check("IsMouseButtonPressed/pressed", IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+	Dim mouseUp As InputEventMouseButton = InputEventMouseButton.new()
+	mouseUp.button_index = MOUSE_BUTTON_LEFT
+	mouseUp.pressed = False
+	Input.parse_input_event(mouseUp)
+	Input.flush_buffered_events()
+	Check("IsMouseButtonPressed/released", Not IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+	Dim motion As InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.position = Vector2(33, 47)
+	motion.global_position = Vector2(33, 47)
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	Check("GetMousePosition/viewport", GetMousePosition() = Me.get_viewport().get_mouse_position())
+	Check("GetMousePosition/injected-location", GetMousePosition() = Vector2(33, 47))
+	Dim viewportMouse As Vector2 = Me.get_viewport().get_mouse_position()
+	Me.get_viewport().set_canvas_transform(Transform2D(0, Vector2(12, 21)))
+	Check("get_global_mouse_position/canvas", get_global_mouse_position() = viewportMouse - Vector2(12, 21))
+	Me.get_viewport().set_canvas_transform(Transform2D(0, Vector2(0, 0)))
+	Check("GetLastMouseVelocity/native-input", GetLastMouseVelocity() = Input.get_last_mouse_velocity())
+	Dim axis As InputEventJoypadMotion = InputEventJoypadMotion.new()
+	axis.device = 7
+	axis.axis = 0
+	axis.axis_value = 0.75
+	Input.parse_input_event(axis)
+	Input.flush_buffered_events()
+	Check("Joypad.Axis/injected-axis", Abs(Joypad.Axis(7, 0) - 0.75) < 0.0001)
+	Check("Joypad.Stick/documented-device-and-left", Abs(Joypad.Stick(7, 0).x - 0.75) < 0.0001)
+	Dim button As InputEventJoypadButton = InputEventJoypadButton.new()
+	button.device = 7
+	button.button_index = 0
+	button.pressed = True
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+	Check("Joypad.Button/injected-pressed", Joypad.Button(7, 0))
+	Check("Joypad.Connected/unconnected", Not Joypad.Connected(7))
+	Check("Joypad.IsConnected/unconnected", Not Joypad.IsConnected(7))
+	Check("Joypad.Name/unconnected", Joypad.Name(7) = "")
+	InputMap.erase_action("contract_platform_action")
+	Print "TEST_COMPLETE"
+End Sub

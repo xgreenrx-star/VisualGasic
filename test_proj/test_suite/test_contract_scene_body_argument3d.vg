@@ -1,0 +1,35 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node3D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim body As Object = CharacterBody3D.new()
+    Dim col As Object = CollisionShape3D.new()
+    Dim shape As Object = BoxShape3D.new()
+    shape.size = Vector3(2, 2, 2)
+    col.shape = shape
+    body.add_child(col)
+    Me.add_child(body)
+    Dim floor_body As Object = StaticBody3D.new()
+    floor_body.position = Vector3(0, -10, 0)
+    Dim floor_col As Object = CollisionShape3D.new()
+    Dim floor_shape As Object = BoxShape3D.new()
+    floor_shape.size = Vector3(100, 2, 100)
+    floor_col.shape = floor_shape
+    floor_body.add_child(floor_col)
+    Me.add_child(floor_body)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    body.velocity = Vector3(0, -1200, 0)
+    MoveAndSlide body
+    Check("MoveAndSlide/explicit-body-3d", body.position.y < -7 And body.position.y > -9 And body.is_on_floor())
+    Print "TEST_COMPLETE"
+End Sub

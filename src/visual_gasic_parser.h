@@ -29,7 +29,6 @@ public:
     static const int MAX_ERRORS = 100;  // Stop parsing after this many errors
     
     // Pending statements from multi-declaration parsing (e.g., Dim a, b, c As Integer)
-    Vector<Statement*> pending_statements;
 
     VisualGasicParser();
     ~VisualGasicParser();
@@ -37,7 +36,7 @@ public:
     ModuleNode* current_module; // Store reference to module being parsed
     
     ModuleNode* parse(const Vector<VisualGasicTokenizer::Token>& p_tokens);
-    static Vector<ExpressionNode*> parse_data_values_from_text(const String& text);
+    static bool parse_data_values_from_text(const String& text, Vector<ExpressionNode*>& values, String& parse_error);
 
 private:
     void error(const String& message, int p_line = -1);
@@ -62,6 +61,10 @@ private:
     DimStatement* parse_dim(bool block_scoped = false, bool keyword_already_eaten = false);
     ConstStatement* parse_const();
     RaiseEventStatement* parse_raise_event(); // Helper
+    bool declares_procedure(const String &p_name) const;
+    DimStatement* parse_declarator(bool block_scoped);
+    void split_multi_declaration(int p_name_pos);
+    Statement* parse_using();
     IfStatement* parse_if();
     Statement* parse_for();
     WhileStatement* parse_while();

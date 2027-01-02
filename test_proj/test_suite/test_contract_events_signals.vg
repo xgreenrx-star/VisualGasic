@@ -1,0 +1,41 @@
+' MAX_FRAMES: 5
+Option Explicit
+Inherits Node
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Signal Health(value As Integer)
+Event Ping()
+
+Dim total As Integer
+Dim pings As Integer
+
+Sub OnHealth(value As Integer)
+    total = total + value
+End Sub
+
+Sub OnPing()
+    pings = pings + 1
+End Sub
+
+Sub _Ready()
+    Connect Me, "Health", "OnHealth"
+    Emit Health(5)
+    Check("Event/signal-spelling-declares-godot-signal", Me.has_signal("Health") And total = 5)
+    EmitSignal "Health", 2
+    Check("RaiseEvent/emit-spelling-delivers-arguments", total = 7)
+
+    ConnectSignal "Ping", "OnPing"
+    RaiseEvent Ping
+    Check("ConnectSignal/legacy-two-argument-connect", pings = 1)
+    DisconnectSignal "Ping", "OnPing"
+    RaiseEvent Ping
+    Check("DisconnectSignal/legacy-two-argument-disconnect", pings = 1)
+    Print "TEST_COMPLETE"
+End Sub

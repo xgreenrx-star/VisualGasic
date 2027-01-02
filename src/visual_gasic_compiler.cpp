@@ -4,6 +4,7 @@
 #include "vg_autoloads.h"
 #include "vg_classdb_globals.h"
 #include "vg_engine_builtins.h"
+#include "visual_gasic_builtins.h"
 #include "visual_gasic_godot_ctors.h"
 #include "visual_gasic_instance.h"
 #include <godot_cpp/classes/engine.hpp>
@@ -769,6 +770,12 @@ bool VisualGasicCompiler::compile(ModuleNode* module, const String& entry_point,
     block_scope_stack.clear();
     temp_local_id = 0;
     current_sub = nullptr;
+
+    // Module-level properties are routed by the AST interpreter.
+    if (!module->properties.is_empty()) {
+        ast_fallback_reason = "module-level properties";
+        return false;
+    }
     
     // Find the entry point sub (supports overloading via $N arity suffix)
     SubDefinition* sub = nullptr;
@@ -2389,6 +2396,7 @@ void VisualGasicCompiler::collect_used_vars_stmt(Statement* stmt) {
         case STMT_RAISE: {
             RaiseStatement* s = (RaiseStatement*)stmt;
             if (s->code) collect_used_vars_expr(s->code);
+            if (s->source) collect_used_vars_expr(s->source);
             if (s->msg) collect_used_vars_expr(s->msg);
             break;
         }
@@ -6603,7 +6611,8 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
         }
         String name = ((VariableNode*)aa->base)->name.to_lower();
         if (name == "cdbl" || name == "clng" || name == "cint" || name == "csng") {
-            return aa->indices.size() == 1 && is_constant_expr(aa->indices[0]);
+            return aa->indices.size() == 1 && is_constant_expr(aa->indices[0]) &&
+                    eval_constant_expr(expr).get_type() != Variant::NIL;
         }
         if (name == "color") {
             if (aa->indices.size() == 1) {
@@ -6633,7 +6642,8 @@ bool VisualGasicCompiler::is_constant_expr(ExpressionNode* expr) const {
         }
         String name = call->method_name.to_lower();
         if (name == "cdbl" || name == "clng" || name == "cint" || name == "csng") {
-            return call->arguments.size() == 1 && is_constant_expr(call->arguments[0]);
+            return call->arguments.size() == 1 && is_constant_expr(call->arguments[0]) &&
+                    eval_constant_expr(expr).get_type() != Variant::NIL;
         }
         if (name == "color") {
             if (call->arguments.size() == 1) {
@@ -6701,16 +6711,16 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
         if (aa->base && aa->base->type == ExpressionNode::VARIABLE) {
             String name = ((VariableNode*)aa->base)->name.to_lower();
             if (name == "cdbl" && aa->indices.size() == 1) {
-                return Variant(VisualGasicInstance::vb_to_double(eval_constant_expr(aa->indices[0])));
+                return VisualGasicBuiltins::builtin_cdbl(eval_constant_expr(aa->indices[0]), nullptr);
             }
             if (name == "clng" && aa->indices.size() == 1) {
-                return VisualGasicInstance::vb_to_integer(eval_constant_expr(aa->indices[0]));
+                return VisualGasicBuiltins::builtin_clng(eval_constant_expr(aa->indices[0]), nullptr);
             }
             if (name == "cint" && aa->indices.size() == 1) {
-                return Variant((int64_t)VisualGasicInstance::vb_round_half_even(VisualGasicInstance::vb_to_double(eval_constant_expr(aa->indices[0]))));
+                return VisualGasicBuiltins::builtin_cint(eval_constant_expr(aa->indices[0]), nullptr);
             }
             if (name == "csng" && aa->indices.size() == 1) {
-                return Variant((float)VisualGasicInstance::vb_to_double(eval_constant_expr(aa->indices[0])));
+                return VisualGasicBuiltins::builtin_csng(eval_constant_expr(aa->indices[0]), nullptr);
             }
             if (name == "color" && aa->indices.size() == 1) {
                 Array ctor_args;
@@ -6743,16 +6753,16 @@ Variant VisualGasicCompiler::eval_constant_expr(ExpressionNode* expr) const {
         if (!call->base_object) {
             String name = call->method_name.to_lower();
             if (name == "cdbl" && call->arguments.size() == 1) {
-                return Variant(VisualGasicInstance::vb_to_double(eval_constant_expr(call->arguments[0])));
+                return VisualGasicBuiltins::builtin_cdbl(eval_constant_expr(call->arguments[0]), nullptr);
             }
             if (name == "clng" && call->arguments.size() == 1) {
-                return VisualGasicInstance::vb_to_integer(eval_constant_expr(call->arguments[0]));
+                return VisualGasicBuiltins::builtin_clng(eval_constant_expr(call->arguments[0]), nullptr);
             }
             if (name == "cint" && call->arguments.size() == 1) {
-                return Variant((int64_t)VisualGasicInstance::vb_round_half_even(VisualGasicInstance::vb_to_double(eval_constant_expr(call->arguments[0]))));
+                return VisualGasicBuiltins::builtin_cint(eval_constant_expr(call->arguments[0]), nullptr);
             }
             if (name == "csng" && call->arguments.size() == 1) {
-                return Variant((float)VisualGasicInstance::vb_to_double(eval_constant_expr(call->arguments[0])));
+                return VisualGasicBuiltins::builtin_csng(eval_constant_expr(call->arguments[0]), nullptr);
             }
             if (name == "color" && call->arguments.size() == 1) {
                 Array ctor_args;
@@ -7377,7 +7387,8 @@ bool VisualGasicCompiler::try_emit_draw_circle_f64(const Vector<ExpressionNode*>
 }
 
 bool VisualGasicCompiler::try_emit_draw_texture_rect_f64(const Vector<ExpressionNode*> &args) {
-    if (args.size() < 5) {
+    // The F64 opcode carries no modulate color.
+    if (args.size() < 5 || args.size() > 6) {
         return false;
     }
     double w = 0.0;
@@ -7850,7 +7861,7 @@ bool VisualGasicCompiler::try_compile_grid_draw_for_fusion(ForStatement *p_for) 
         emit_const_index(cidx);
         emit_i32((int32_t)cs_add);
     } else if (draw->method_name.nocasecmp_to("DrawTextureRect") == 0) {
-        if (draw->arguments.size() < 5) {
+        if (draw->arguments.size() < 5 || draw->arguments.size() > 6) {
             return false;
         }
         if (draw->arguments[1]->type != ExpressionNode::VARIABLE ||
@@ -8489,7 +8500,7 @@ bool VisualGasicCompiler::try_compile_grid_draw_fusion(const Vector<Statement*> 
         emit_f32((float)radius);
         emit_const_index(cidx);
     } else if (draw->method_name.nocasecmp_to("DrawTextureRect") == 0) {
-        if (draw->arguments.size() < 5) {
+        if (draw->arguments.size() < 5 || draw->arguments.size() > 6) {
             return false;
         }
         if (draw->arguments[1]->type != ExpressionNode::VARIABLE ||
@@ -9109,6 +9120,7 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 }
                 emit_byte(OP_PRINT_FILE);
                 emit_byte((uint8_t)arg_count);
+                emit_byte(s->suppress_newline ? 1 : 0);
             } else if (s->expression) {
                 // AST concatenates every comma/semicolon argument. Bytecode
                 // used to print only the first expression, so `Print "n=", n`
@@ -9435,6 +9447,17 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                  // the body never reads it, so `Name = "literal"` is not dead.
                  bool is_fn_return = current_sub && current_sub->type == SubDefinition::TYPE_FUNCTION
                      && name.nocasecmp_to(current_sub->name) == 0;
+                 if (current_module && current_module->option_explicit &&
+                         !is_fn_return && !non_local_names.has(name) && !param_vars.has(name)) {
+                     int frame = 0, offset = 0;
+                     const int slot = local_slots.has(name) ? local_slots[name] : -1;
+                     if ((slot < 0 || !current_chunk->local_declared[slot]) &&
+                             !lookup_block_local(name, frame, offset)) {
+                         // Resolve owner properties and undeclared names in the AST before DCE can hide the store.
+                         bail_to_ast("Option Explicit assignment requires runtime name resolution");
+                         break;
+                     }
+                 }
                  // Parameters live in local slots (slot-call convention) but a
                  // ByRef param is read by the CALLER through the write-back
                  // capture, so `x = 100` in `Sub S(x As Integer)` is never dead.
@@ -12630,6 +12653,17 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                 // so the compiler recognizes ex("Number") as a dict access.
                 dictionary_vars.insert(s->catch_var_name.to_lower());
             }
+
+            int catch_rethrow_slot = -1;
+            if (!s->finally_block.is_empty()) {
+                catch_rethrow_slot = get_or_add_local(String("__vg_catch_rethrow_") + String::num_int64(temp_local_id++), VT_INT);
+                if (catch_rethrow_slot < 0 || catch_rethrow_slot > 255) {
+                    bail_to_ast("Catch/Finally rethrow slot");
+                    break;
+                }
+                emit_constant((int64_t)0);
+                emit_bytes(OP_SET_LOCAL, (uint8_t)catch_rethrow_slot);
+            }
             
             compile_goto_ids.push_back(s->goto_region_id);
             compile_goto_phases.push_back(0);
@@ -12665,8 +12699,26 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             }
             
             compile_goto_phases.write[compile_goto_phases.size() - 1] = 1;
+            int setup_catch = -1;
+            if (catch_rethrow_slot >= 0) {
+                // The original handler was popped on entry to Catch. A Catch
+                // error must run this Finally before reaching an outer handler.
+                setup_catch = emit_jump(OP_SETUP_TRY);
+                try_exit_frames.write[try_exit_frames.size() - 1].handler_still_pushed = true;
+            }
             for (int i = 0; i < s->catch_block.size(); i++) {
                 compile_statement(s->catch_block[i]);
+            }
+
+            if (setup_catch >= 0) {
+                emit_byte(OP_POP_TRY);
+                note_try_handler_popped();
+                int jump_catch_success = emit_jump(OP_JUMP);
+                patch_jump(setup_catch);
+                emit_byte(OP_POP);
+                emit_constant((int64_t)1);
+                emit_bytes(OP_SET_LOCAL, (uint8_t)catch_rethrow_slot);
+                patch_jump(jump_catch_success);
             }
             
             // --- Finally block ---
@@ -12680,11 +12732,35 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
             compile_goto_ids.remove_at(compile_goto_ids.size() - 1);
             compile_goto_phases.remove_at(compile_goto_phases.size() - 1);
             emit_try_exit_dispatch(exit_fr);
+            if (catch_rethrow_slot >= 0) {
+                emit_bytes(OP_GET_LOCAL, (uint8_t)catch_rethrow_slot);
+                int skip_rethrow = emit_jump(OP_JUMP_IF_FALSE);
+                emit_byte(OP_RETHROW);
+                patch_jump(skip_rethrow);
+            }
             break;
         }
         case STMT_RAISE: {
-            // Raise / Throw — push error_code and message, emit OP_THROW
             RaiseStatement* s = (RaiseStatement*)stmt;
+            if (s->source) {
+                // Reuse Err.Raise's source-aware builtin without changing the
+                // two-operand OP_THROW contract used by other compiler paths.
+                emit_byte(OP_GET_GLOBAL);
+                emit_const_index(current_chunk->add_constant(String("Err")));
+                compile_expression(s->code);
+                compile_expression(s->source);
+                if (s->msg) {
+                    compile_expression(s->msg);
+                } else {
+                    emit_constant(String("Application error"));
+                }
+                emit_byte(OP_METHOD_CALL);
+                emit_const_index(current_chunk->add_constant(String("Raise")));
+                emit_byte(3);
+                emit_byte(OP_POP);
+                break;
+            }
+            // Raise / Throw — push error_code and message, emit OP_THROW
             if (s->code) {
                 compile_expression(s->code);
             } else {
@@ -12764,11 +12840,14 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                     emit_byte(OP_POP); // discard result if target unknown
                 }
             } else if (s->file_number) {
-                // Input #n, var1, var2...
+                // Each Input # statement consumes one CSV row, not one row per destination.
+                compile_expression(s->file_number);
+                emit_byte(OP_INPUT_FILE);
+                emit_byte((uint8_t)(s->variables.size() >> 8));
+                emit_byte((uint8_t)s->variables.size());
                 for (int i = 0; i < s->variables.size(); i++) {
-                    compile_expression(s->file_number);
-                    emit_byte(OP_INPUT_FILE);
                     if (s->variables[i]->type == ExpressionNode::VARIABLE) {
+                        const int missing = emit_jump(OP_JUMP_IF_FALSE);
                         String vname = ((VariableNode*)s->variables[i])->name;
                         int slot = get_or_add_local(vname, VT_UNKNOWN);
                         if (slot >= 0) {
@@ -12778,7 +12857,12 @@ void VisualGasicCompiler::compile_statement_body(Statement* stmt) {
                             emit_byte(OP_SET_GLOBAL);
                             emit_const_index(idx);
                         }
+                        const int stored = emit_jump(OP_JUMP);
+                        patch_jump(missing);
+                        emit_byte(OP_POP);
+                        patch_jump(stored);
                     } else {
+                        emit_byte(OP_POP);
                         emit_byte(OP_POP);
                     }
                 }
@@ -13857,8 +13941,10 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
              CallExpression* call = (CallExpression*)expr;
              if (call->base_object) {
                  // ClassName.new() — emit OP_NEW_OBJECT instead of method call
+                 // Material.New(shaderCode) is a builtin; Godot's Material class is abstract.
                  if (call->base_object->type == ExpressionNode::VARIABLE &&
-                     call->method_name.nocasecmp_to("new") == 0) {
+                     call->method_name.nocasecmp_to("new") == 0 &&
+                     detect_namespace_call(call->base_object) != "material") {
                      if (emit_constructor_call(call->base_object, call->arguments)) {
                          break;
                      }
@@ -14121,7 +14207,7 @@ void VisualGasicCompiler::compile_expression(ExpressionNode* expr) {
                  }
              }
              if ((call_name == "cdbl" || call_name == "clng" || call_name == "cint" || call_name == "csng") &&
-                     call->arguments.size() == 1 && is_constant_expr(call->arguments[0])) {
+                     is_constant_expr(call)) {
                  emit_constant(eval_constant_expr(call));
                  break;
              }

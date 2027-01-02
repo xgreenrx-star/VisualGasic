@@ -1,0 +1,36 @@
+' MAX_FRAMES: 30
+Attribute VB_Name = "TestSceneChangesContracts"
+Option Explicit
+
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Await GetTree().process_frame
+    Dim tree = GetTree()
+    Dim root = tree.root
+    Dim prior = Node.new()
+    prior.name = "PriorScene"
+    root.add_child(prior)
+    tree.current_scene = prior
+
+    LoadForm "test_suite/contract_nodes_scene.tscn"
+    Dim form = root.get_node_or_null("ContractScene")
+    Check("LoadForm/relative-resource-path-adds-form", form IsNot Nothing)
+    Check("LoadForm/does-not-replace-current-scene", tree.current_scene = prior)
+    If form IsNot Nothing Then form.free()
+
+    ChangeScene "res://test_suite/contract_nodes_scene.tscn"
+    Await tree.process_frame
+    Await tree.process_frame
+    Dim active = tree.current_scene
+    Check("ChangeScene/loaded-scene-becomes-current", active IsNot Nothing And active.name = "ContractScene")
+    Check("ChangeScene/instantiates-new-scene-descendants", active.has_node("SceneChild"))
+    Check("ChangeScene/removes-old-scene", Not root.has_node("PriorScene"))
+    Print "TEST_COMPLETE"
+End Sub

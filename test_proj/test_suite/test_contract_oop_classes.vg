@@ -1,0 +1,71 @@
+Attribute VB_Name = "ContractOopClasses"
+Interface ICounter
+    Sub Add(value As Integer)
+    Function ReadCount() As Integer
+End Interface
+Class Counter
+    Implements ICounter
+    Private amount As Integer
+    Private storedObject As Object
+    Property Get Value() As Integer
+        Value = amount
+    End Property
+    Property Let Value(value As Integer)
+        amount = value * 2
+    End Property
+    Property Get Item() As Object
+        Set Item = storedObject
+    End Property
+    Property Set Item(value As Object)
+        Set storedObject = value
+    End Property
+    Sub Add(value As Integer)
+        amount = amount + value
+    End Sub
+    Function ReadCount() As Integer
+        ReadCount = amount
+    End Function
+    Function Kind() As String
+        Kind = "base"
+    End Function
+    Function Describe() As String
+        Describe = "base"
+    End Function
+End Class
+Class DerivedCounter
+    Inherits Counter
+    Overrides Function Kind() As String
+        Kind = "child"
+    End Function
+    Overrides Function Describe() As String
+        Describe = "child-" & MyBase.Describe()
+    End Function
+End Class
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Dim c = New Counter
+    Dim d = New DerivedCounter
+    c.Value = 4
+    Check("Property/let-then-get", c.Value = 8)
+    c.Add 3
+    Check("Interface/sub-signature-implementation", c.ReadCount() = 11)
+    Check("Implements/function-implementation", c.ReadCount() = 11)
+    Dim node = Node.new()
+    Set c.Item = node
+    Check("Property/set-object-reference", c.Item Is node)
+    Set c.Item = Nothing
+    Check("Property/set-nothing", c.Item Is Nothing)
+    node.free()
+    d.Value = 5
+    Check("Inherits/base-property-and-method", d.ReadCount() = 10)
+    Check("Inherits/separate-instances", c.Value = 11 And d.Value = 10)
+    Check("Inherits/override-dispatch", d.Kind() = "child")
+    Check("Inherits/override-and-mybase", d.Describe() = "child-base")
+    Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,13 @@
+' MAX_FRAMES: 5
+Option Explicit
+Sub Check(label As String, ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+Sub _Ready()
+    Check("Crypto.HMAC/md5", Crypto.HMAC("key", "The quick brown fox jumps over the lazy dog", "md5") = "80070713463e7749b90c2dc24911e275")
+    Print "TEST_COMPLETE"
+End Sub

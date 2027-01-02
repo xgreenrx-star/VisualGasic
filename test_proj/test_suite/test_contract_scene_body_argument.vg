@@ -1,0 +1,35 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim body As Object = CharacterBody2D.new()
+    Dim shape As Object = CollisionShape2D.new()
+    Dim circle As Object = CircleShape2D.new()
+    circle.radius = 1
+    shape.shape = circle
+    body.add_child(shape)
+    Me.add_child(body)
+    Dim floor_body As Object = StaticBody2D.new()
+    floor_body.position = Vector2(0, 10)
+    Dim floor_shape As Object = CollisionShape2D.new()
+    Dim box As Object = RectangleShape2D.new()
+    box.size = Vector2(100, 2)
+    floor_shape.shape = box
+    floor_body.add_child(floor_shape)
+    Me.add_child(floor_body)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    body.velocity = Vector2(0, 1200)
+    MoveAndSlide body
+    Check("MoveAndSlide/explicit-body-2d", body.position.y > 7 And body.position.y < 9 And body.is_on_floor())
+    Print "TEST_COMPLETE"
+End Sub

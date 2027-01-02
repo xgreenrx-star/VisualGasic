@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +42,16 @@ MODES = {
     "tier3": {"VG_FORCE_AST": None, "VG_JIT": "3"},
 }
 
+def isolate_user_data(env: dict[str, str], directory: Path) -> dict[str, str]:
+    directory.mkdir(parents=True, exist_ok=True)
+    root = str(directory.resolve())
+    env.pop("VG_EXPECT_USER_DATA_ROOT", None)
+    if sys.platform.startswith("linux"):
+        env["XDG_DATA_HOME"] = root
+        env["VG_EXPECT_USER_DATA_ROOT"] = root
+    elif os.name == "nt":
+        env["APPDATA"] = root
+    return env
 
 @dataclass
 class ParseLogResult:
@@ -429,16 +440,13 @@ def run_program(
             env[k] = v
     env["VG_SEM_PATH"] = "1"
 
-    user_dir = case_dir / "user"
-    user_dir.mkdir(exist_ok=True)
+    isolate_user_data(env, case_dir / "user")
     log_path = case_dir / "run.log"
     cmd = [
         str(godot),
         "--headless",
         "--path",
         str(test_proj),
-        "--user-data-dir",
-        str(user_dir),
         "-s",
         "run_suite.gd",
         "--",

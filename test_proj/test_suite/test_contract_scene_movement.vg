@@ -1,0 +1,63 @@
+' MAX_FRAMES: 360
+Option Explicit
+Inherits CharacterBody2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub AddWall(ByVal pos As Vector2, ByVal size As Vector2)
+    Dim wall As Object = StaticBody2D.new()
+    wall.position = pos
+    Dim col As Object = CollisionShape2D.new()
+    Dim box As Object = RectangleShape2D.new()
+    box.size = size
+    col.shape = box
+    wall.add_child(col)
+    Me.get_parent().add_child.call_deferred(wall)
+End Sub
+
+Async Sub _Ready()
+    Dim col As Object = CollisionShape2D.new()
+    Dim box As Object = RectangleShape2D.new()
+    box.size = Vector2(2, 2)
+    col.shape = box
+    Me.add_child(col)
+    AddWall Vector2(0, 10), Vector2(100, 2)
+    AddWall Vector2(10, 0), Vector2(2, 100)
+    AddWall Vector2(0, -10), Vector2(100, 2)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    SetVelocity 12, 34
+    Check("SetVelocity/scalar-components", Me.velocity = Vector2(12, 34))
+    Check("GetVelocity/owner", GetVelocity() = Vector2(12, 34))
+    SetVelocity Vector2(0, 1200)
+    Check("SetVelocity/vector", Me.velocity = Vector2(0, 1200))
+    Dim collided = MoveAndSlide()
+    Check("MoveAndSlide/owner-floor-collision", collided And Me.position.y > 7 And Me.position.y < 9)
+    Check("is_on_floor/floor", is_on_floor())
+    Check("is_on_wall/not-wall", Not is_on_wall())
+    Me.position = Vector2(0, 0)
+    SetVelocity Vector2(1200, 0)
+    move_and_slide
+    Check("move_and_slide/wall-motion", Me.position.x > 7 And Me.position.x < 9)
+    Check("is_on_wall/wall", is_on_wall())
+    Me.position = Vector2(0, 0)
+    SetVelocity Vector2(0, -1200)
+    MoveAndSlide
+    Check("IsOnCeiling/ceiling", IsOnCeiling() And Me.position.y < -7 And Me.position.y > -9)
+    Me.position = Vector2(0, 0)
+    Dim hit = MoveAndCollide(Vector2(0, 20))
+    Check("MoveAndCollide/stops-at-floor", hit IsNot Nothing And Me.position.y > 7 And Me.position.y < 9)
+    Me.position = Vector2(0, 0)
+    Dim miss = MoveAndCollide(Vector2(-3, 0))
+    Check("MoveAndCollide/free-motion", miss Is Nothing And Abs(Me.position.x + 3) < 0.01)
+    Me.position = Vector2(0, 0)
+    look_at Vector2(0, 10)
+    Check("look_at/points-at-target", Abs(Me.rotation - 1.5707963) < 0.001)
+    Print "TEST_COMPLETE"
+End Sub

@@ -1,0 +1,28 @@
+' MAX_FRAMES: 120
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Await GetTree().process_frame
+    Dim tree = GetTree()
+    Dim packed = Load("res://test_suite/contract_nodes_scene.tscn")
+    Dim old_scene = packed.instantiate()
+    tree.root.add_child(old_scene)
+    tree.current_scene = old_scene
+    old_scene.position = Vector2(32, 48)
+    Dim result = ReloadCurrentScene()
+    Await tree.process_frame
+    Await tree.process_frame
+    Dim new_scene = tree.current_scene
+    Check("ReloadCurrentScene/success-code", result = 0)
+    Check("ReloadCurrentScene/replaces-and-restores", new_scene IsNot Nothing And new_scene <> old_scene And new_scene.name = "ContractScene" And new_scene.position = Vector2(0, 0) And new_scene.has_node("SceneChild"))
+    Print "TEST_COMPLETE"
+End Sub

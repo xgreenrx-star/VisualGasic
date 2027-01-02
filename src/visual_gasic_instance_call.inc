@@ -1228,7 +1228,8 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
                 entry.kind = ExternalCallEntry::GUARD;
             } else {
                 entry.kind = ExternalCallEntry::NORMAL;
-                entry.note_input = (ml == "_input" || ml == "_unhandled_input");
+                entry.unhandled_input = (ml == "_unhandled_input");
+                entry.note_input = entry.unhandled_input || ml == "_input";
                 entry.redraw_on_input = ml.find("input") >= 0;
             }
         }
@@ -1244,7 +1245,7 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
         // ask the script instance first for every native method, so a miss
         // must be as cheap as possible before Godot falls back to ClassDB.
         if (_ext->note_input && p_argcount > 0) {
-            VGQbScreen::note_input(this, *p_args[0]);
+            VGQbScreen::note_input(this, *p_args[0], _ext->unhandled_input);
         }
         r_error->error = GDEXTENSION_CALL_ERROR_INVALID_METHOD;
         return;
@@ -1279,7 +1280,7 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
             resolved_p = &resolved_copy.get();
         }
         if (_ext->note_input && p_argcount > 0) {
-            VGQbScreen::note_input(this, *p_args[0]);
+            VGQbScreen::note_input(this, *p_args[0], _ext->unhandled_input);
         }
         constexpr int _EXT_INLINE = 8;
         Variant ext_inline[_EXT_INLINE];
@@ -1500,7 +1501,7 @@ void VisualGasicInstance::call(const StringName &p_method, const Variant *const 
     {
         String ml = String(p_method).to_lower();
         if (args.size() > 0 && (ml == "_input" || ml == "_unhandled_input")) {
-            VGQbScreen::note_input(this, args[0]);
+            VGQbScreen::note_input(this, args[0], ml == "_unhandled_input");
         }
     }
     
@@ -2901,11 +2902,46 @@ const GDExtensionScriptInstanceInfo3 *VisualGasicInstance::get_script_instance_i
     return &info;
 }
 
+bool VisualGasicInstance::ast_decl_is_class(const String &p_name) {
+    if (current_sub) {
+        for (int i = 0; i < current_sub->parameters.size(); i++) {
+            const Parameter &param = current_sub->parameters[i];
+            if (param.name.nocasecmp_to(p_name) == 0) return get_class_def(param.type_hint) != nullptr;
+        }
+    }
+    if (const String *type = ast_class_decls.getptr(ast_decl_key(current_sub, p_name))) {
+        return get_class_def(*type) != nullptr;
+    }
+    for (ClassDefinition *cls = current_method_class; cls;
+            cls = cls->base_class.is_empty() ? nullptr : get_class_def(cls->base_class)) {
+        for (int i = 0; i < cls->members.size(); i++) {
+            if (cls->members[i]->name.nocasecmp_to(p_name) == 0) return get_class_def(cls->members[i]->type) != nullptr;
+        }
+    }
+    const String *type = ast_class_decls.getptr(ast_decl_key(nullptr, p_name));
+    return type && get_class_def(*type) != nullptr;
+}
+
 void VisualGasicInstance::assign_variable(const String& name, Variant val) {
     if (static_method_blocks_instance_member(name)) {
         raise_error("Static method cannot access instance variable '" + name + "'");
         return;
     }
+    if (!variables.has(name)) {
+        if (find_module_property(name, PropertyDefinition::PROP_LET)) {
+            call_property_let(name, Array(), val);
+            return;
+        }
+        if (find_module_property(name, PropertyDefinition::PROP_SET)) {
+            call_property_set(name, Array(), val);
+            return;
+        }
+        if (find_module_property(name, PropertyDefinition::PROP_GET)) {
+            raise_error("Property '" + name + "' is read-only (no Property Let or Set)");
+            return;
+        }
+    }
+    const Variant with_events_old = with_events_vars.has(name) && variables.has(name) ? Variant(variables[name]) : Variant();
     const bool evidence_on = vg_evidence_recording();
     Variant evidence_old;
     if (evidence_on) {
@@ -2961,10 +2997,16 @@ void VisualGasicInstance::assign_variable(const String& name, Variant val) {
              coerce = true;
          } else if (target_type == Variant::STRING && (source_type == Variant::INT || source_type == Variant::FLOAT || source_type == Variant::BOOL) && ast_decl_is_string(name)) {
              coerce = true;
-         } else if (target_type == Variant::BOOL && (source_type == Variant::BOOL || source_type == Variant::INT || source_type == Variant::NIL)) {
+         } else if (target_type == Variant::BOOL &&
+                 (source_type == Variant::BOOL || source_type == Variant::INT || source_type == Variant::FLOAT ||
+                  source_type == Variant::STRING || source_type == Variant::NIL)) {
              coerce = true;
          }
          if (coerce && source_type != target_type && ast_decl_is_untyped(name)) {
+             coerce = false;
+         }
+         // Class instances are integer ids; Nothing must clear them, not become 0.
+         if (coerce && source_type == Variant::NIL && target_type == Variant::INT && ast_decl_is_class(name)) {
              coerce = false;
          }
          
@@ -3003,25 +3045,10 @@ void VisualGasicInstance::assign_variable(const String& name, Variant val) {
          variables[name] = val;
     }
     
-    // WithEvents auto-wiring (v3.5.0)
-    // When a WithEvents variable is Set to an object, connect its signals
-    // to any matching varname_SignalName subs in this module.
-    if (with_events_vars.has(name) && val.get_type() == Variant::OBJECT) {
-        Object *obj = val;
-        if (obj && script.is_valid() && script->ast_root) {
-            String prefix = name + String("_");
-            for (int si = 0; si < script->ast_root->subs.size(); si++) {
-                SubDefinition *sub = script->ast_root->subs[si];
-                if (sub->name.begins_with(prefix)) {
-                    String signal_name = sub->name.substr(prefix.length());
-                    if (obj->has_signal(signal_name) && !obj->is_connected(signal_name, Callable(owner, sub->name))) {
-                        obj->connect(signal_name, Callable(owner, sub->name));
-                    }
-                }
-            }
-        }
+    if (with_events_vars.has(name)) {
+        wire_with_events(name, with_events_old, val);
     }
-    
+
     // Check for data breakpoint (watchpoint) - after assignment
     if (VisualGasicLanguage::check_watchpoint(name, val)) {
         // Watchpoint hit - variable value changed

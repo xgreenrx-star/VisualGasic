@@ -1,0 +1,57 @@
+' MAX_FRAMES: 5
+Inherits Node
+
+Public pa As Integer = 1, pb As Integer = 2
+
+Class Pair
+    Dim left1, right1
+
+    Sub Fill()
+        left1 = 7
+        right1 = 8
+    End Sub
+End Class
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Function Counter() As Integer
+    Static hits As Integer, total As Integer
+    hits = hits + 1
+    total = total + 10
+    Return hits * 1000 + total
+End Function
+
+Sub _Ready()
+    Dim seen As String = ""
+    If True Then
+        Dim a As Integer = 5, b As Integer = a + 1
+        seen = CStr(a) & "," & CStr(b)
+    End If
+    Check("Dim/every-declarator-in-block", seen = "5,6")
+
+    Dim i As Integer
+    Dim sum As Integer = 0
+    For i = 1 To 2
+        Dim c = i, d = i * 10
+        sum = sum + c + d
+    Next
+    Check("Dim/every-declarator-in-loop", sum = 33)
+
+    If True Then Dim s1 = 3, s2 = 4
+    Check("Dim/every-declarator-in-single-line-if", s1 + s2 = 7)
+    Check("Public/every-module-declarator", pa = 1 And pb = 2)
+
+    Dim p As New Pair
+    p.Fill()
+    Check("Class/every-member-declarator", p.left1 = 7 And p.right1 = 8)
+
+    Counter()
+    Check("Static/every-declarator-persists", Counter() = 2020)
+    Print "TEST_COMPLETE"
+End Sub

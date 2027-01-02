@@ -140,6 +140,7 @@ void scan_await(const Vector<Statement *> &statements, bool &has_await, Vector<S
 		if (statement->type == STMT_TRY) {
 			String name = static_cast<TryStatement *>(statement)->catch_var_name;
 			if (!name.is_empty()) locals.push_back(name);
+			if (!name.is_empty() && declarations) declarations->push_back(name);
 		}
 		visit_ast_blocks(statement, [&](const Vector<Statement *> &body) { scan_await(body, has_await, locals, declarations); });
 	}
@@ -150,6 +151,12 @@ bool task_finished(Object *task) {
 			(task->has_method("get_is_failed") && (bool)task->call("get_is_failed")) ||
 			(task->has_method("get_is_cancelled") && (bool)task->call("get_is_cancelled"));
 }
+}
+
+void vg_collect_declared_names(const Vector<Statement *> &statements, Vector<String> &names) {
+	bool has_await = false;
+	Vector<String> locals;
+	scan_await(statements, has_await, locals, &names);
 }
 
 const VisualGasicInstance::AstAwaitInfo &VisualGasicInstance::get_ast_await_info(SubDefinition *function) {

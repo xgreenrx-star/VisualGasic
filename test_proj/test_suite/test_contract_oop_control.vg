@@ -1,0 +1,177 @@
+Attribute VB_Name = "ContractOopControl"
+Option Explicit
+Dim calls As Integer
+Dim total As Integer
+
+Sub Check(ByVal label As String, ByVal passed As Boolean)
+    If passed Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Function BeforeThree() As Boolean
+    calls = calls + 1
+    Return calls <= 3
+End Function
+
+Function AtThree() As Boolean
+    calls = calls + 1
+    Return calls >= 3
+End Function
+
+Function Selected() As Integer
+    calls = calls + 1
+    Return 5
+End Function
+
+Sub Increment(ByRef n As Integer, ByVal other As Integer)
+    n = n + other
+    other = 90
+End Sub
+
+Sub Early(ByRef n As Integer)
+    n = 4
+    Exit Sub
+    n = 99
+End Sub
+
+Sub _Ready()
+    calls = 0
+    total = 0
+    Do While BeforeThree()
+        total = total + 1
+        If total > 5 Then Exit Do
+    Loop
+    Check("Do/while-test-each-entry", total = 3 And calls = 4)
+    calls = 0
+    total = 0
+    Do Until AtThree()
+        total = total + 1
+        If total > 5 Then Exit Do
+    Loop
+    Check("Do/until-test-each-entry", total = 2 And calls = 3)
+    calls = 0
+    total = 0
+    Do
+        total = total + 1
+        If total > 5 Then Exit Do
+    Loop While BeforeThree()
+    Check("Loop/while-test-after-body", total = 4 And calls = 4)
+    calls = 0
+    total = 0
+    Do
+        total = total + 1
+        If total > 5 Then Exit Do
+    Loop Until AtThree()
+    Check("Loop/until-test-after-body", total = 3 And calls = 3)
+    total = 0
+    Do While False
+        total = 100
+    Loop
+    Do Until True
+        total = 100
+    Loop
+    Check("Do/preconditions-skip-body", total = 0)
+    Do
+        total = total + 1
+    Loop While False
+    Do
+        total = total + 1
+    Loop Until True
+    Check("Loop/postconditions-run-once", total = 2)
+    Dim outer As Integer = 0
+    Dim inner As Integer
+    total = 0
+    Do
+        outer = outer + 1
+        inner = 0
+        Do
+            inner = inner + 1
+            If inner = 2 Then Exit Do
+            total = total + outer
+        Loop
+        If outer = 3 Then Exit Do
+    Loop
+    Check("Exit/nested-do-innermost", outer = 3 And inner = 2 And total = 6)
+    Dim a As Integer = 3
+    Dim b As Integer = 2
+    Increment a, b
+    Check("Sub/byref-and-byval", a = 5 And b = 2)
+    Early a
+    Check("End Sub/exit-and-caller-continues", a = 4)
+    calls = 0
+    Dim branch As String = ""
+    Select Case Selected()
+        Case 1 To 4
+            branch = "bad"
+        Case 5, 6, 7
+            branch = "list"
+        Case 5
+            branch = "fallthrough"
+        Case Else
+            branch = "else"
+    End Select
+    Check("Select/expression-once-first-match", calls = 1 And branch = "list")
+    Select Case 4
+        Case 4 To 6
+            branch = "lower"
+    End Select
+    Check("Select Case/range-lower-inclusive", branch = "lower")
+    Select Case 6
+        Case 4 To 6
+            branch = "upper"
+    End Select
+    Check("Select Case/range-upper-inclusive", branch = "upper")
+    Select Case 7
+        Case Is < 7
+            branch = "bad"
+        Case Is <= 6
+            branch = "bad"
+        Case Is > 7
+            branch = "bad"
+        Case Is >= 7
+            branch = "ge"
+        Case Else
+            branch = "bad"
+    End Select
+    Check("Select Case/is-relations-and-boundary", branch = "ge")
+    Select Case 7
+        Case Is <= 7
+            branch = "le"
+        Case Else
+            branch = "bad"
+    End Select
+    Check("Select Case/is-less-equal-boundary", branch = "le")
+    Select Case 6
+        Case Is < 7
+            branch = "lt"
+    End Select
+    Check("Select Case/is-less-true", branch = "lt")
+    Select Case 8
+        Case Is > 7
+            branch = "gt"
+    End Select
+    Check("Select Case/is-greater-true", branch = "gt")
+    Select Case 7
+        Case Is = 7
+            branch = "eq"
+    End Select
+    Check("Select Case/is-equal", branch = "eq")
+    Select Case 7
+        Case Is <> 8
+            branch = "ne"
+    End Select
+    Check("Select Case/is-not-equal", branch = "ne")
+    Select Case "green"
+        Case "red", "blue"
+            branch = "bad"
+        Case Else
+            branch = "else"
+    End Select
+    Check("Select Case/string-else", branch = "else")
+    DoEvents
+    Check("DoEvents/returns-to-caller", branch = "else")
+    Print "TEST_COMPLETE"
+End Sub

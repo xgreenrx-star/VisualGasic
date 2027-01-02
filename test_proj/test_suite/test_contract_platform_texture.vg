@@ -1,0 +1,26 @@
+' MAX_FRAMES: 5
+Extends Node2D
+Option Explicit
+
+Sub Check(label As String, ok As Boolean)
+	If ok Then
+		Print "PASS: " & label
+	Else
+		Print "FAIL: " & label
+	End If
+End Sub
+
+Sub _Ready()
+	Dim img As Object = CreateImage(3, 2, Color(1, 0, 0, 1))
+	Dim tex As Object = ImageToTexture(img)
+	Dim tex2 As Object = ImageToTexture(img)
+	Check("ImageToTexture/new-textures", Not (tex Is Nothing) And Not (tex2 Is Nothing) And tex <> tex2)
+	Check("TextureWidth/non-square", TextureWidth(tex) = 3)
+	Check("TextureHeight/non-square", TextureHeight(tex) = 2)
+	Check("GetTextureImage/original-pixels", GetImagePixel(GetTextureImage(tex), 1, 1) = Color(1, 0, 0, 1))
+	SetImagePixel img, 1, 1, Color(0, 0, 1, 1)
+	Check("ImageToTexture/snapshot", GetImagePixel(GetTextureImage(tex), 1, 1) = Color(1, 0, 0, 1))
+	Dim picture As Object = LoadPicture("res://resources/Picture1.png")
+	Check("LoadPicture/imported-resource", Not (picture Is Nothing) And TextureWidth(picture) = 2 And TextureHeight(picture) = 2)
+	Print "TEST_COMPLETE"
+End Sub

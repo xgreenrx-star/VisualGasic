@@ -1,0 +1,17 @@
+' MAX_FRAMES: 30
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Sub _Ready()
+    CreateActor2D "ContractActor", 35, 45, "res://test_suite/contract_pixels.svg"
+    Check("CreateActor2D/documented-name", Me.has_node("ContractActor"))
+    Print "TEST_COMPLETE"
+End Sub

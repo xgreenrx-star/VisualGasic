@@ -210,6 +210,67 @@ scons test coverage=yes
 ```
 
 ### Writing Tests
+
+To check what a VG command returns, add a `test_contract_*.vg` fixture under
+`test_proj/test_suite/`. Use a literal label such as `Check("Val/text-prefix",
+Val("42 cats") = 42)`, print `PASS: <label>` or `FAIL: <label>` once per case,
+and print `TEST_COMPLETE` only after all cases have run. Assert the actual value,
+and the type or error number where the public contract specifies it. Test both
+literal and runtime-provided inputs: a compiler-folded call can behave
+differently from the same call on a variable.
+
+```bash
+python3 scripts/run_command_contracts.py --report /tmp/vg-command-contracts.json
+```
+
+Add `--canvas-report` to include [rendered results](#image-and-rendered-graphics-contracts).
+
+This check runs in CI and is required by the tag release workflow. The JSON
+distinguishes failures from commands without a dedicated behavior case. Its
+inventory combines editor help with a curated supplement from the manuals.
+Use `--require-all` to fail on inventory gaps as well as failing cases. A pass
+does not mean all overloads or all platforms are covered. In particular,
+enabling Tier 3 is not proof that a particular call ran in native code. Keep
+broader fuzzing and end-to-end tests alongside these explicit contracts.
+
+#### Image and rendered graphics contracts
+
+`test_contract_images.vg` checks RGBA pixels, full-buffer image mutations,
+PNG save/load round-trips, sprite palette baking, and QB framebuffer behavior.
+It runs with the normal headless command runner:
+
+```bash
+python3 scripts/run_command_contracts.py --filter test_contract_images.vg \
+  --report /tmp/vg-images-contracts.json
+```
+
+Canvas drawing and GPU texture readback need a real renderer, not Godot's
+headless dummy renderer. The separate `run_canvas_contracts.gd` host captures a
+320x240 SubViewport, checks pixels through the VG fixture, mutates the scene,
+and checks the next rendered image. `test_fixture_canvas.vg` covers canvas
+geometry, text ink, texture overloads and updates, and redraw replacement;
+`test_fixture_qb_present.vg` checks actual QB64 framebuffer presentation.
+On Linux with Xvfb and software OpenGL already installed:
+
+```bash
+# Import the two-by-two SVG resource through Godot's normal asset importer.
+./Godot_v4.6.1-stable_linux.x86_64 --headless --editor --path test_proj --import
+xvfb-run -a python3 scripts/run_canvas_contracts.py \
+  --report /tmp/vg-canvas-contracts.json --capture-dir /tmp/vg-canvas-captures
+python3 -m unittest discover -s scripts -p 'test_canvas_contracts.py'
+```
+
+The rendered runner reuses the command runner's literal-label discovery,
+result validation, `TEST_COMPLETE` requirement, and all four execution modes.
+User data is isolated per fixture and mode using `XDG_DATA_HOME` on Linux.
+Pass that report to the command runner with `--canvas-report` to credit the
+rendered cases in the command inventory; any rendered failure then fails the
+command run too. CI does this. Use exact literal command labels, including leading
+underscores and QB command suffixes, so GET/PUT, Point, and QB64 commands
+receive their own inventory credit. `_Height` is asserted through QB64 cases
+but has no standalone editor-help inventory entry. Neither selecting
+`tier3_enabled` nor observing a draw proves native JIT execution.
+
 ```cpp
 // tests/test_parser.cpp
 #include "test_framework.h"

@@ -1,0 +1,31 @@
+' MAX_FRAMES: 240
+Option Explicit
+Inherits Node2D
+
+Sub Check(ByVal label As String, ByVal ok As Boolean)
+    If ok Then
+        Print "PASS: " & label
+    Else
+        Print "FAIL: " & label
+    End If
+End Sub
+
+Async Sub _Ready()
+    Dim obstacle As Object = StaticBody3D.new()
+    obstacle.position = Vector3(0, 0, -10)
+    Dim shape_node As Object = CollisionShape3D.new()
+    Dim box As Object = BoxShape3D.new()
+    box.size = Vector3(2, 2, 2)
+    shape_node.shape = box
+    obstacle.add_child(shape_node)
+    Me.add_child(obstacle)
+    Await GetTree().physics_frame
+    Await GetTree().physics_frame
+    Dim query = PhysicsRayQueryParameters3D.create(Vector3(0, 0, 0), Vector3(0, 0, -20))
+    Dim control = obstacle.get_world_3d().direct_space_state.intersect_ray(query)
+    Dim hit = Physics.Ray(Vector3(0, 0, 0), Vector3(0, 0, -20))
+    Check("Physics.Ray/3d-from-node2d-owner", control.get("collider") = obstacle And hit.get("Hit", False) And hit.get("Collider") = obstacle)
+    Dim raw = Ray.Cast3D(Vector3(0, 0, 0), Vector3(0, 0, -20))
+    Check("Ray.Cast3D/3d-from-node2d-owner", (raw.get("collider") = obstacle Or raw.get("Collider") = obstacle))
+    Print "TEST_COMPLETE"
+End Sub
