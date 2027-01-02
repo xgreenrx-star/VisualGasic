@@ -117,6 +117,11 @@ if [[ ! -d "$ROOT/addons/visual_gasic" ]]; then
 else
 	materialize_bin "addons/visual_gasic/bin"
 fi
+# Godot 4.6 segfaults on editor exit when VG loads beside a GDExtension whose
+# library is missing; CI checkouts don't build gdsion.
+if [[ "${CI:-}" == true && ! -f addons/visual_gasic/plugins/vgmusic/bin/libgdsion.linux.template_debug.x86_64.so ]]; then
+	rm -f addons/visual_gasic/plugins/vgmusic/libgdsion.gdextension
+fi
 materialize_addon_tree "test_proj/addons/visual_gasic"
 materialize_addon_tree "engine_lab/addons/visual_gasic"
 

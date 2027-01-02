@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Transform2D` preserves the supplied origin and scale in compiled code, and `Plane(normal)` preserves the supplied normal.
 - `"&H…"`, `"&O…"` and `"&B…"` strings convert to the same numbers as the matching literals. Before, `Val`, `CInt` and `CLng` returned 0 or raised a type mismatch, and `IsNumeric` was `False`. This also applies to `CDbl`, `CSng`, `CByte` and assignment to numeric variables and parameters. Fixture: `test_radix_strings.vg`.
 - `Dim d As Double = text` (or `As Single`) converts a string to a number. Before, the variable kept the String.
+- The AST interpreter converts a string assigned to an `Integer`, `Long`, `Single` or `Double` variable or parameter, like compiled code does.
 - `Val` reads the leading number, so `Val("42 cats")` is 42. Before, it returned 0 unless the whole string was a number. Fixture: `test_val_cbool.vg`.
 - `CBool("False")`, `CBool("No")` and `CBool("0")` are `False`. Before, any non-empty string was `True`.
 - A string stored in a `Boolean` variable or parameter converts like `CBool`. Before, a variable kept the String and a parameter received `True` for `"False"`.

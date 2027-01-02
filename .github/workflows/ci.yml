@@ -52,6 +52,8 @@ jobs:
           DISPLAY: ""
           GODOT: ${{ github.workspace }}/Godot_v4.6.1-stable_linux.x86_64
         run: |
+          # The semantic-fuzz selftests require this file to exist.
+          echo "res://test_suite/test_arr_simple.vg" > test_proj/current_test.txt
           user_data=$(mktemp -d "$RUNNER_TEMP/vg-load-smoke.XXXXXX")
           out=$(XDG_DATA_HOME="$user_data" VG_EXPECT_USER_DATA_ROOT="$user_data" \
             timeout 30 "$GODOT" --headless --path test_proj -s run_suite.gd -- \

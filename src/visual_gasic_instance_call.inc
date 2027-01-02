@@ -2922,6 +2922,28 @@ bool VisualGasicInstance::ast_decl_is_class(const String &p_name) {
     return type && get_class_def(*type) != nullptr;
 }
 
+bool VisualGasicInstance::ast_decl_is_numeric(const String &p_name) const {
+    String type;
+    bool found = false;
+    if (current_sub) {
+        for (int i = 0; i < current_sub->parameters.size(); i++) {
+            const Parameter &param = current_sub->parameters[i];
+            if (param.name.nocasecmp_to(p_name) == 0) {
+                type = param.type_hint;
+                found = true;
+                break;
+            }
+        }
+    }
+    if (!found) {
+        const String *decl = ast_class_decls.getptr(ast_decl_key(current_sub, p_name));
+        if (!decl && current_sub) decl = ast_class_decls.getptr(ast_decl_key(nullptr, p_name));
+        if (decl) type = *decl;
+    }
+    const String t = type.to_lower();
+    return t == "integer" || t == "long" || t == "longlong" || t == "byte" || t == "single" || t == "double";
+}
+
 void VisualGasicInstance::assign_variable(const String& name, Variant val) {
     if (static_method_blocks_instance_member(name)) {
         raise_error("Static method cannot access instance variable '" + name + "'");
@@ -2992,6 +3014,8 @@ void VisualGasicInstance::assign_variable(const String& name, Variant val) {
          if (target_type == Variant::INT && (source_type == Variant::INT || source_type == Variant::FLOAT || source_type == Variant::BOOL || source_type == Variant::NIL)) {
              coerce = true;
          } else if (target_type == Variant::FLOAT && (source_type == Variant::INT || source_type == Variant::FLOAT || source_type == Variant::BOOL || source_type == Variant::NIL)) {
+             coerce = true;
+         } else if ((target_type == Variant::INT || target_type == Variant::FLOAT) && source_type == Variant::STRING && ast_decl_is_numeric(name)) {
              coerce = true;
          } else if (target_type == Variant::STRING && source_type == Variant::STRING) {
              coerce = true;

@@ -12,6 +12,25 @@ Sub Check(ByVal label As String, ByVal ok As Boolean)
 	End If
 End Sub
 
+' Mixing runs on the audio thread, so poll until the pushed frames arrive.
+Function Captured(ByVal capture As Object, ByVal l As Double, ByVal r As Double) As Boolean
+	Dim samples As PackedVector2Array
+	Dim frame As Vector2
+	Dim attempt As Integer
+	Dim i As Integer
+	For attempt = 1 To 40
+		OS.delay_msec(50)
+		samples = capture.GetBuffer(capture.GetFramesAvailable())
+		For i = 0 To samples.size() - 1
+			frame = samples(i)
+			If Abs(frame.x - l) < 0.03 And Abs(frame.y - r) < 0.03 Then
+				Return True
+			End If
+		Next i
+	Next attempt
+	Return False
+End Function
+
 Sub _Ready()
 	Dim audio As Object
 	Set audio = Engine.get_singleton("AudioServer")
@@ -34,33 +53,13 @@ Sub _Ready()
 	For i = 1 To n
 		SoundGen.PushMono h, 0.25
 	Next i
-	OS.delay_msec(300)
-	Dim samples As PackedVector2Array
-	samples = capture.GetBuffer(capture.GetFramesAvailable())
-	Dim frame As Vector2
-	Dim found As Boolean
-	For i = 0 To samples.size() - 1
-		frame = samples(i)
-		If Abs(frame.x - 0.25) < 0.03 And Abs(frame.y - 0.25) < 0.03 Then
-			found = True
-		End If
-	Next i
-	Call Check("SoundGen.PushMono/captured-channels", found)
+	Call Check("SoundGen.PushMono/captured-channels", Captured(capture, 0.25, 0.25))
 
 	n = SoundGen.Available(h)
 	For i = 1 To n
 		SoundGen.PushStereo h, 0.5, -0.25
 	Next i
-	OS.delay_msec(300)
-	samples = capture.GetBuffer(capture.GetFramesAvailable())
-	found = False
-	For i = 0 To samples.size() - 1
-		frame = samples(i)
-		If Abs(frame.x - 0.5) < 0.03 And Abs(frame.y + 0.25) < 0.03 Then
-			found = True
-		End If
-	Next i
-	Call Check("SoundGen.PushStereo/captured-channels", found)
+	Call Check("SoundGen.PushStereo/captured-channels", Captured(capture, 0.5, -0.25))
 	SoundGen.Close h
 	audio.RemoveBus(bus)
 	OS.delay_msec(250)

@@ -15,7 +15,7 @@
 #
 # Env:
 #   GODOT — Godot binary (auto-detected like run_test_suite.sh)
-#   TIMEOUT_SECS — per-test timeout (default 20)
+#   TIMEOUT_SECS — per-test timeout (default 60; AST runs of the stress fixtures take over 20s)
 # ============================================================================
 
 set -euo pipefail
@@ -32,7 +32,7 @@ fi
 
 TEST_DIR="test_proj/test_suite"
 RUNNER="run_suite.gd"
-TIMEOUT_SECS="${TIMEOUT_SECS:-20}"
+TIMEOUT_SECS="${TIMEOUT_SECS:-60}"
 OUT_DIR="${OUT_DIR:-${TMPDIR:-/tmp}/vg-ast-bc-diff-$$}"
 mkdir -p "$OUT_DIR"
 
@@ -206,6 +206,7 @@ for fname in "${TEST_FILES[@]}"; do
 		test_sprite_data_resolver.vg|test_vector_data_resolver.vg) reason="data fixture; run scripts/run_sprite_data_tests.sh" ;;
 		test_step_lines.vg|test_step_loop.vg) reason="debugger fixture; run tools/run_step_trace.gd" ;;
 		test_benchmark_suite.vg) reason="performance workload; run benchmark harnesses separately" ;;
+		test_fixture_canvas.vg|test_fixture_qb_present.vg|test_fixture_screen_fullscreen.vg) reason="rendered fixture; run scripts/run_canvas_contracts.py" ;;
 		test_declare_ffi_windows.vg)
 			case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) reason="" ;; *) reason="Windows DLL fixture; requires Windows" ;; esac ;;
 		*) reason="" ;;
